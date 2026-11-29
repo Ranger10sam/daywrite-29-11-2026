@@ -1,0 +1,5 @@
+{
+  "nodeModulesDir": "none",
+  "imports": { "@electric-sql/pglite": "npm:@electric-sql/pglite@0.6.1", "@electric-sql/pglite/contrib/pgcrypto": "npm:@electric-sql/pglite@0.6.1/contrib/pgcrypto" },
+  "tasks": { "smoke": "deno run --allow-read --allow-env --allow-sys run-postgres-smoke.ts" }
+}

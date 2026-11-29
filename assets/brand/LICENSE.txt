@@ -1,0 +1,9 @@
+Daywrite book-and-leaf mark, original vector artwork created for this project.
+Copyright 2026 Daywrite contributors. Licensed under the MIT License.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this artwork and associated source files, to deal in the artwork without
+restriction, including without limitation the rights to use, copy, modify,
+merge, publish, distribute, sublicense, and/or sell copies, subject to inclusion
+of this copyright and permission notice. THE ARTWORK IS PROVIDED AS IS, WITHOUT
+WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.

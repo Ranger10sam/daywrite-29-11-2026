@@ -1,0 +1,21 @@
+appId: com.ranger10sam.daywritemobile
+---
+- launchApp:
+    clearState: true
+- assertVisible: 'Every big goal starts with one small step.'
+- tapOn: "Let's take the first step"
+- tapOn: 'Reading'
+- tapOn: 'Define my success'
+- scrollUntilVisible:
+    element: 'Find my rhythm'
+- tapOn: 'Find my rhythm'
+- scrollUntilVisible:
+    element: 'Build my plan'
+- tapOn: 'Build my plan'
+- assertVisible: 'Your journey is taking shape.'
+- scrollUntilVisible:
+    element: 'Start my journey'
+- tapOn: 'Start my journey'
+- assertVisible: 'Your next small steps'
+- tapOn: 'Journeys'
+- assertVisible: 'Your journeys'

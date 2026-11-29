@@ -1,0 +1,41 @@
+# Release checklist — unreleased
+
+**Current release status: Blocked — External Configuration Required.** Source implementation and local test evidence do not satisfy the real-service, device, legal and signing gates below.
+
+## Owner configuration
+
+- [ ] Confirm the owner GitHub repository and code review; commit/push intentionally. This task does not push or force-push.
+- [ ] Review `TODO.md`, QA evidence and known limitations; resolve all P0 release gates.
+- [ ] Provision Supabase in the desired region; configure backups/retention, SMTP, verification, reset and allowed deep-link redirects.
+- [ ] Review migration; run actual Supabase pgTAP multiuser tests; deploy migrations and all functions. Configure CORS/origins and operational monitoring without private payloads.
+- [ ] Configure server provider/model/HTTPS URL/key, per-user quotas and global AI budget plus provider spending cap. Verify real model output rejection, timeout and deterministic fallback.
+- [ ] Configure optional offline entitlement signing secret and bundled public key using the documented key generator; secure the private material, plan key rotation and review the 48-hour maximum offline ticket window.
+- [ ] Configure RevenueCat Android app, public SDK key, server REST secret and webhook Authorization secret. Identify the RevenueCat customer with the authenticated Supabase UUID.
+- [ ] Create exactly monthly/yearly recurring Play options, proposed US prices $3.99/$24.99; configure an eligible seven-day trial through Play and let the store determine eligibility/local prices.
+- [ ] Verify all purchase/restore/renewal/grace/refund/revocation/transfer flows in the test track. Production server policy must reject sandbox entitlement grants.
+- [ ] Configure PostHog only if wanted; verify consent default-off and payload minimization. Define operator data-retention/support/deletion procedures.
+
+## Android application
+
+- [ ] Preserve package `com.ranger10sam.daywritemobile` and the existing Play signing identity.
+- [ ] Initialize the owner EAS project; supply its project ID through `eas init`; configure EAS secrets and environment variables.
+- [ ] Confirm version name/code. Source `versionCode: 1` must be replaced/seeded above the current Play code. Configure EAS remote versioning before auto-incrementing production.
+- [ ] Review generated target/compile SDK against current Play requirements and Expo-supported toolchain. Do not infer policy compliance from Expo selection alone.
+- [ ] Compile a development build; verify native module linkage, SQLCipher, notifications, RevenueCat, R8 and achievement rendering.
+- [ ] Test all widgets across launcher sizes, process death, OS delay, reboot, date/timezone change, subscription expiration and account switching.
+- [ ] Verify offline writes, secure sessions, encryption behavior and wrong-key recovery on Android, not merely Node SQLite.
+- [ ] Complete TalkBack, large text, reduced motion, keyboard, gestures, back-stack and unsaved-edit checks.
+- [ ] Measure performance on representative mid-range hardware and larger local histories.
+- [ ] Build preview APK, then signed production AAB. Record build IDs, logs and tested commit. No signed AAB is claimed by this task.
+
+## Public release and policies
+
+- [ ] Replace owner-review placeholders in static privacy/terms/deletion/support source with reviewed real operator/jurisdiction/effective-date/retention details.
+- [ ] Deploy and verify `https://formabit.in/privacy`, `/terms`, `/delete-account`, `/support`; monitor hello@formabit.in and staff external deletion requests.
+- [ ] Route `https://formabit.in/api` only if actual authenticated hosting/proxy is configured and tested. Existing Supabase endpoints remain the default otherwise.
+- [ ] Complete Play Data Safety, account-deletion disclosures, content rating, store listing, licensed assets and current subscription disclosure requirements.
+- [ ] Verify signing credentials/secrets are absent from Git and client bundles. Run final dependency/security checks.
+- [ ] Complete internal/closed testing and obtain owner release approval for the exact artifact. Existing Play approval is not a guarantee of update approval.
+- [ ] Prepare rollback and monitoring plan; retain database and migration backups.
+
+No release checklist box should be checked solely because mocked tests pass.

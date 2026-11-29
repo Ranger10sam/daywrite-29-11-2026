@@ -1,0 +1,134 @@
+import { useEffect, useRef, useState } from "react";
+import { ActivityIndicator, AppState, View } from "react-native";
+import { Stack } from "expo-router";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+import { StatusBar } from "expo-status-bar";
+import { useFonts } from "expo-font";
+import * as Linking from "expo-linking";
+import { useDaywriteStore } from "../src/store/useDaywriteStore";
+import { authService, startSessionRefresh } from "../src/services/auth";
+import { Button, ErrorText, Label } from "../src/components/ui";
+import { useTheme } from "../src/theme/useTheme";
+import { useServices } from "../src/hooks/useServices";
+
+export default function RootLayout() {
+  useServices();
+  const [fonts, fontError] = useFonts({
+    Nunito_500Medium: require("@expo-google-fonts/nunito/500Medium/Nunito_500Medium.ttf"),
+    Nunito_700Bold: require("@expo-google-fonts/nunito/700Bold/Nunito_700Bold.ttf"),
+    Nunito_800ExtraBold: require("@expo-google-fonts/nunito/800ExtraBold/Nunito_800ExtraBold.ttf"),
+  });
+  const ready = useDaywriteStore((s) => s.ready);
+  const error = useDaywriteStore((s) => s.error);
+  const ownerId = useDaywriteStore((s) => s.data.ownerId);
+  const t = useTheme();
+  const reducedMotion = useDaywriteStore(
+    (s) => s.data.preferences.reducedMotion,
+  );
+  const [startupError, setStartupError] = useState("");
+  const identity = useRef<string | null | undefined>(undefined);
+  const identityRevision = useRef(0);
+  useEffect(() => {
+    let active = true;
+    const store = useDaywriteStore.getState();
+    const restore = async () => {
+      const revision = identityRevision.current;
+      let ownerId: string | undefined;
+      try {
+        const session = await authService.getSession();
+        ownerId =
+          session?.user.id ?? (await authService.getOfflineAccount())?.ownerId;
+      } catch {
+        ownerId = (await authService.getOfflineAccount())?.ownerId;
+      }
+      if (!active || revision !== identityRevision.current) return;
+      identity.current = ownerId ?? null;
+      await store.initialize(ownerId);
+    };
+    void restore().catch((e) => {
+      if (active)
+        setStartupError(
+          e instanceof Error ? e.message : "Could not load your local data.",
+        );
+    });
+    const stop = authService.subscribe((event, session) => {
+      const next = session?.user.id ?? null;
+      if (event === "INITIAL_SESSION" || next === identity.current) return;
+      identityRevision.current++;
+      identity.current = next;
+      void useDaywriteStore
+        .getState()
+        .switchOwner(session?.user.id)
+        .catch((e) => setStartupError(String(e)));
+    });
+    const stopRefresh = startSessionRefresh();
+    const listener = AppState.addEventListener("change", (state) => {
+      if (state === "active" && useDaywriteStore.getState().ready)
+        void useDaywriteStore
+          .getState()
+          .refresh()
+          .catch(() => {});
+    });
+    const onUrl = (url: string) => {
+      void authService
+        .handleCallback(url)
+        .catch((e) => setStartupError(String(e)));
+    };
+    void Linking.getInitialURL().then((url) => {
+      if (url) onUrl(url);
+    });
+    const links = Linking.addEventListener("url", (event) => onUrl(event.url));
+    return () => {
+      active = false;
+      stop();
+      stopRefresh();
+      listener.remove();
+      links.remove();
+    };
+  }, []);
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <StatusBar style={t.background === "#202233" ? "light" : "dark"} />
+        {!ready || (!fonts && !fontError) ? (
+          <View
+            style={{
+              flex: 1,
+              backgroundColor: t.background,
+              justifyContent: "center",
+              padding: 32,
+              gap: 18,
+            }}
+          >
+            <ActivityIndicator color={t.strong} />
+            <Label style={{ textAlign: "center" }}>
+              Opening your next chapter…
+            </Label>
+            <ErrorText message={startupError || error} />
+            {(startupError || error) && (
+              <Button
+                label="Try again"
+                onPress={async () => {
+                  const context = await authService.getOfflineAccount();
+                  await useDaywriteStore
+                    .getState()
+                    .initialize(context?.ownerId);
+                }}
+              />
+            )}
+          </View>
+        ) : (
+          <Stack
+            key={ownerId}
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: t.background },
+              animation: reducedMotion ? "none" : "fade_from_bottom",
+            }}
+          />
+        )}
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  );
+}

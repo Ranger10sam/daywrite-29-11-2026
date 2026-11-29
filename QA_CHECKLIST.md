@@ -1,0 +1,78 @@
+# QA evidence and remaining checks
+
+Evidence labels: **local** means actually executed in this workspace; **mocked** means a platform/provider boundary was replaced; **device/external** requires the actual named environment. A mock test does not verify the corresponding real integration.
+
+## Executed locally
+
+- [x] Repository inspected and cloned before edits; both workspace and remote were empty.
+- [x] Strict TypeScript and lint executed; final post-integration rerun required below.
+- [x] Vitest pure rules, actual Zustand operations with mocked platform persistence, fake network queue and genuine Node SQLite transaction tests.
+- [x] Native service unit tests: authenticated backup roundtrip/wrong-password/tamper handling, production/sandbox entitlement boundaries, event sanitation, quiet hours, DST, and disabled/completed reminders.
+- [x] Mocked SDK races: older reminders/snapshots cannot win after newer work or account clearing. SecureStore chunk boundaries preserve Unicode.
+- [x] Actual migration executed under isolated PostgreSQL WASM with Supabase role/Auth fixtures. 53 assertions cover private ownership, cross-user writes, immutable history, expected versions, dedupe, four active Free journeys, verified Pro, downgrade selection, quota reservations, stale billing events and isolated development sandbox policy.
+- [x] Ten Edge Function entrypoints type-check. Server schemas/planning/billing/ticket unit tests executed under Deno; final count recorded after final run.
+- [x] Scoped patched fingerprint glob dependency passes its real build-tool path matching integration test.
+- [x] Android Hermes JS export succeeded and native Android prebuild generated successfully. This does not compile Kotlin, link SQLCipher or create a signed AAB.
+- [x] Android local module discovered by Expo autolinking; widget resource/manifest XML parsed.
+- [x] Final integrated `npm run check`: TypeScript passed, lint passed with zero findings, 147 tests passed in 15 files, configuration checks passed (supported Node 24.22.3; 2026-11-29).
+- [x] Final fresh network-enabled `npm audit --audit-level=moderate`: found 0 vulnerabilities after the scoped fingerprint/minimatch patch. No dependencies changed after this audit.
+- [x] Final Android prebuild passed; generated properties enable SQLCipher and the manifest disables OS backup. This is configuration generation, not native compilation.
+- [x] Final Android JavaScript/Hermes export passed: 2,326 modules, 30 assets, 8.9 MB Hermes bundle. This does not establish Kotlin/Gradle compilation or AAB success.
+- [x] Two Playwright browser scenarios passed in 3.8 minutes against fresh Metro with Node 24.22.3 and Chrome. See docs/browser-qa.md and output/playwright/report/index.html.
+
+## User flows
+
+| Flow | Source coverage / local evidence | Required external validation |
+| --- | --- | --- |
+| New user and resumable onboarding | Browser QA and persistent draft implementation | Interrupted Android activity/process restart |
+| First journey and editable plan | Rules/schema/store tests; browser QA | Android keyboard/font scaling |
+| Custom schedule and calendar | Recurrence/rest/breaks/timezone tests; browser QA | Travel, device timezone changes, actual midnight |
+| Complete mission and partial progress | Store/deduplication tests; browser QA | Native SQLite bridge/restart |
+| Miss scheduled session | Date-only missed detection excludes rest | Real reminder and midnight behavior |
+| Rescue preview, acceptance and Undo | Store/revision tests; browser QA | Android back-stack and accessibility |
+| Private note add/search/edit/delete | Store tests; browser QA | Two-device conflict UX with real Supabase |
+| Insights | Numerical unit tests, actual chart source | Device screen reader and font scaling |
+| Four active goals and fifth rejection | Store and PostgreSQL assertions | End-to-end real account roundtrip |
+| Sandbox upgrade, more journeys, restore, expiration | Billing adapter tests and server SQL lifecycle rules only | Google Play track + RevenueCat + actual device |
+| Widgets | Snapshot schema, mocked updates, native source/autolinking | All four launcher renders; force-stop/reboot/day-change/expiry |
+| Offline progress and reconnect without duplication | Transaction/outbox/fake-transport tests | Two real offline devices and real Supabase |
+| JSON/encrypted export/import | Validation/dedupe/crypto tests | Android document picker, share sheet and password performance |
+| Account deletion | Recent-auth authorization and owned cascade source/tests | Real Auth account, AMR token and cascade/cleanup |
+| AI remote fallback | Gateway validation and failure tests | Actual provider timeout/quota/response/deployment |
+
+## Explicit release gates
+
+- [ ] `supabase test db` pgTAP suite on the actual supported local Supabase stack.
+- [ ] Real email verification/password reset/session refresh, account switching and logout on Android.
+- [ ] Native SQLCipher build starts and reports a nonempty cipher version, existing DB opens with its secure key, bad/missing keys fail safely. A JS check cannot verify native encryption.
+- [ ] Signed offline entitlement binds current account, survives offline restart, expires on time, rejects tampering/clock rollback, and clears on logout/deletion. Review the bounded offline revocation delay.
+- [ ] Real purchases: monthly/yearly, eligible trial, acknowledgement, active/cancelled/grace/billing-failure/refund/revoked/expired states and restore/transfer.
+- [ ] Every reminder category and quiet-hours setting checked on a representative Android device; no rest-day reminders or exact-alarm permission.
+- [ ] All 22 brief E2E scenarios executed on the intended release build, including Pro and authenticated integrations.
+- [ ] TalkBack, touch targets, color contrast, large text, hardware back, unsaved edits and reduced motion reviewed on Android.
+- [ ] Actual device startup/memory/frame measurements. No 60 FPS or startup-time claim before measurement.
+
+Final command output, browser evidence and limitations are recorded below when checks finish.
+
+## Final observed local results — 2026-11-29
+
+| Check | Result | Scope |
+| --- | --- | --- |
+| TypeScript, ESLint, configuration validation | Passed | Full application source, tests and native build configuration |
+| Vitest | 147 passed, 15 files | Rules, store operations, actual Node SQLite transactions, mocked native/remote adapters and real cryptographic interoperability |
+| Browser E2E | 2 passed, 3.8 minutes | Onboarding, decimal/custom-date keyboard input, plan creation, reload, month/week/calendar agenda, partial/repeat progress, private notes, rescue/undo, offline completion, correct progress/adherence, responsive layout and Free limit |
+| Deno backend | 14 passed; all ten entrypoints type-check | Validation, deterministic planning, billing and signed tickets |
+| PostgreSQL WASM | 53 assertions passed | Actual migration under minimal Auth/role fixtures, owner isolation, versions/idempotence, quotas, entitlements and explicit development sandbox policy |
+| Registry audit | 0 vulnerabilities | Fresh network-enabled audit after the scoped build-tool patch |
+| Android prebuild | Passed | Package, icons, splash, SQLCipher build property, no OS backup and local module configuration |
+| Android JS/Hermes export | Passed: 2,326 modules, 30 assets, 8.9 MB | Final output is in dist-android; not Kotlin/Gradle or AAB verification |
+
+Browser screenshots include output/playwright/calendar-mobile.png and output/playwright/e2e-insights-desktop.png. A cold development bundle took approximately 185 seconds on this Windows environment; this is development compiler overhead, not a measured Android startup time. Earlier stale-cache and hidden retained-screen selector failures were corrected and are not counted as passing runs.
+
+## Additional locally tested safety boundaries
+
+- Entitlements carry an account ID; the store rejects delayed results for another account or an unauthenticated response. Subscription and Profile callbacks use the same binding as automatic refreshes.
+- Authenticated planning and sync requests verify their expected account and pin that session's bearer token. A delayed startup restore cannot replace a newer identity transition.
+- Account deletion pins the approved identity and removes only its local records and drafts; it does not clear another account's reminders, widget state or local space after a late response.
+- Native SQLCipher transactions use the original keyed connection, with serialized native reads/writes/drafts and explicit transaction/rollback recovery. Tests exercise the actual transaction helper with Node SQLite and its native integration with mocks; actual Android SQLCipher remains unverified.
+- Muted text, body text and primary controls were checked against surface/background/secondary colors across all five themes; the relevant pairs meet 4.5:1 contrast. Screen-reader and dynamic-text behavior still require device QA.

@@ -1,0 +1,33 @@
+import { PGlite } from '@electric-sql/pglite';
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
+
+// Real PostgreSQL in WASM, with minimal Auth fixtures rather than a deployed
+// Supabase stack. This catches SQL/RLS defects; it cannot prove concurrent
+// multi-connection locking, Auth service behavior or production extensions.
+const db = new PGlite({ extensions: { pgcrypto } });
+try {
+  const version = await db.query<{ version: string }>('select version()');
+  console.log(version.rows[0].version);
+  await db.exec(`
+    create role anon nologin;
+    create role authenticated nologin;
+    create role service_role nologin bypassrls;
+    create schema auth;
+    create schema extensions;
+    create table auth.users(id uuid primary key,email text);
+    create function auth.uid() returns uuid language sql stable as $$
+      select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid;
+    $$;
+    grant usage on schema auth,public,extensions to anon,authenticated,service_role;
+    grant execute on function auth.uid() to anon,authenticated,service_role;
+    alter default privileges in schema public grant all on tables to service_role;
+    alter default privileges in schema public grant all on sequences to service_role;
+  `);
+  await db.exec(await Deno.readTextFile(new URL('../migrations/202611290001_daywrite.sql', import.meta.url)));
+  const suite = (await Deno.readTextFile(new URL('./postgres-smoke.sql', import.meta.url))).replace('\\set ON_ERROR_STOP on', '');
+  const results = await db.exec(suite);
+  const assertions = suite.match(/^select pg_temp\.(assert_true|expect_error)/gm)?.length ?? 0;
+  const evidence = results.flatMap(r => r.rows).find(r => 'evidence' in r);
+  if (!evidence) throw new Error('SQL suite did not reach completion.');
+  console.log(`${assertions} SQL assertions passed. ${evidence.evidence}`);
+} finally { await db.close(); }

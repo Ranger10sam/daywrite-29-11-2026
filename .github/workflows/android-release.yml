@@ -1,0 +1,37 @@
+name: Android build (owner configured)
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        type: choice
+        description: EAS profile
+        options: [development, preview, production]
+        default: preview
+permissions:
+  contents: read
+jobs:
+  eas-build:
+    runs-on: ubuntu-latest
+    environment: android-release
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - name: Require owner configuration
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          test -n "$EXPO_TOKEN" || { echo "Configure the owner EAS project and EXPO_TOKEN before building."; exit 1; }
+      - name: Request EAS Android build
+        run: npx --yes eas-cli@27.11.0 build --platform android --profile "${{ inputs.profile }}" --non-interactive --no-wait
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+          EXPO_PUBLIC_REVENUECAT_ANDROID_KEY: ${{ vars.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY }}
+          EXPO_PUBLIC_ENTITLEMENT_PUBLIC_KEY: ${{ vars.EXPO_PUBLIC_ENTITLEMENT_PUBLIC_KEY }}
+          EXPO_PUBLIC_AI_MODE: ${{ vars.EXPO_PUBLIC_AI_MODE }}

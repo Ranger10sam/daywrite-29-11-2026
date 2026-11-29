@@ -1,0 +1,27 @@
+name: Backend checks
+on:
+  push:
+    paths: ['supabase/**', 'scripts/generate-entitlement-key.mjs', '.github/workflows/backend.yml']
+  pull_request:
+    paths: ['supabase/**', 'scripts/generate-entitlement-key.mjs', '.github/workflows/backend.yml']
+permissions:
+  contents: read
+jobs:
+  edge-and-database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.6
+      - name: Type-check authenticated Edge Functions
+        run: deno task --config supabase/functions/deno.json check
+      - name: Check owner key-generation script syntax
+        run: node --check scripts/generate-entitlement-key.mjs
+      - name: Planner and request-schema tests
+        run: deno task --config supabase/functions/deno.json test
+      - name: PostgreSQL migration, RLS and entitlement smoke tests
+        run: deno task --config supabase/tests/deno.json smoke
+      # This suite uses actual WASM PostgreSQL with minimal auth fixtures.
+      # A deployed Supabase/pgTAP run remains a separate release gate.
