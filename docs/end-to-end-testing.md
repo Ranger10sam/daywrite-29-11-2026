@@ -1,12 +1,10 @@
 # End-to-end testing with real services
 
-Use a separate Supabase development project, OpenAI project/key, Brevo sender and Google Play license-test accounts. The app now uses **direct Google Play Billing 9.1.0**, not the removed intermediary SDK. Repository code and mocked tests do not mean these external accounts are already configured.
-
-Setting everything up with new accounts? Follow the step-by-step [environment and Play Store setup guide](env-and-play-store-setup.md). It explains where every `.env` and `.env.server` value comes from, the new upload key, the Play Console setup and the production cut-over. This page focuses on test modes and the test journey.
+Use a separate Supabase development project, OpenAI project/key and Google Play license-test accounts. The app now uses **direct Google Play Billing 9.1.0**, not the removed intermediary SDK. Repository code and mocked tests do not mean these external accounts are already configured.
 
 ## 1. Choose the test mode
 
-| Command/build | Auth/email | AI | Billing |
+| Command/build | Auth | AI | Billing |
 | --- | --- | --- | --- |
 | `npm run dev` | `.env` switch; bypassed by default | `.env`; mock by default | Real purchases require sign-in and rebuilt Android client |
 | `npm run dev:local` | Bypassed | Explicit local mock | No premium granted |
@@ -50,6 +48,7 @@ OPENAI_API_KEY=YOUR-PRIVATE-OPENAI-KEY
 AI_MODEL=gpt-4.1-mini
 AI_API_BASE_URL=https://api.openai.com/v1
 AI_DAILY_TOKEN_BUDGET=2000000
+# Optional retained email adapter; Google sign-in does not need these.
 BREVO_API_KEY=YOUR-PRIVATE-BREVO-API-KEY
 BREVO_SENDER_EMAIL=YOUR-VERIFIED-SENDER
 BREVO_SENDER_NAME=Daywrite
@@ -96,45 +95,29 @@ That permits real, Google-verified license-test subscriptions to unlock server P
 
 Function gateway legacy `verify_jwt` checks are disabled for modern Supabase signing-key compatibility. Every user endpoint independently requires the Authorization token and calls Auth `getUser(token)` before reading data. Email and Pub/Sub hooks instead verify their signed webhook/OIDC identities. Do not remove those application-level checks.
 
-Enable email/password login and **Confirm email** in Supabase Auth. Add exact redirect URLs:
+Enable **Google** as the only sign-in provider in the hosted Supabase dashboard. Disable the **Email** provider and leave other sign-in providers disabled. Do not disable global new-user signups: first-time Google users still need to create accounts. Repository config does not change the hosted provider settings for you. Keep these exact app redirect URLs:
 
 - `daywrite://auth/callback`
 - `http://localhost:8081/auth/callback` for optional browser testing.
 
-The app uses PKCE: open the newest verification/reset link on the same installation/browser that requested it. The callback exchanges its one-use code once even if both the root link handler and callback screen receive it.
+The app uses PKCE and system-browser OAuth on Android, and same-tab OAuth on web. The callback exchanges its one-use code once even if the root handler and callback screen both receive it. Google sign-in creates new accounts automatically; there are no Daywrite passwords, verification emails or password-reset screens. Account deletion requires a recent Google sign-in and a separate explicit confirmation.
 
-### Google sign-in (optional)
+## 4. Configure Google sign-in
 
-The previous Daywrite app (Firebase) offered Google sign-in. This app keeps that option through **Supabase's Google provider**: the app opens Google's consent page in an in-app browser tab, and Supabase returns a one-use PKCE code to `daywrite://auth/callback`. No Android OAuth client, SHA-1 registration, `google-services.json` or Google Sign-In SDK is needed. The old Firebase project and its `google-services.json` (registered for a different package, `com.daywrite`) are not used.
+1. In Supabase **Authentication → Sign In / Providers → Google**, copy the callback URL shown there. It is normally `https://YOUR-DEV-PROJECT.supabase.co/auth/v1/callback`.
+2. In Google Cloud Console, select the intended project (an existing Firebase project is also a Google Cloud project). Open **Google Auth Platform**; complete Branding with Daywrite and your support/developer contact email.
+3. Set Audience to External for personal Google accounts. While in Testing, add your testing Google accounts as test users. Configure only the basic `openid`, email and profile scopes in Data Access; no Gmail/Drive permissions are needed.
+4. Under Clients, create an OAuth client of type **Web application**, named `Daywrite Supabase Dev`. This browser-based Supabase flow uses a Web client on Android too.
+5. Add `http://localhost:8081` to Authorized JavaScript origins for browser development. Add the exact **Supabase callback URL** from step 1 to Authorized redirect URIs. `daywrite://auth/callback` belongs in Supabase's redirect allowlist, not Google's Web-client redirect field.
+6. Copy the Google Client ID and Client Secret into Supabase's Google provider settings, enable Google, and save. Keep the client secret only in the provider settings; never put it in Expo env variables or commit it.
+7. Disable the Supabase Email provider. Keep Google nonce and email verification protections enabled. No Firebase SDK, google-services.json, Android OAuth client, or SHA fingerprint is needed for this browser-based sign-in integration. Signing is still required for your APK/AAB and Play distribution.
+8. Rebuild the Android development client because expo-web-browser was added. Use `npm run dev:e2e`; tap **Continue with Google**. Test consent/account choice, browser Back/cancel, first-time account creation, logout and returning-user login. Test two Google accounts and a second device to verify data isolation. Browser testing uses `npm run web:e2e`.
 
-1. In Google Cloud Console, use the project you created for Daywrite. Configure the **OAuth consent screen** (Google Auth Platform):
-   - External audience; app name Daywrite; support email `hello@formabit.in`.
-   - Privacy and terms URLs on `formabit.in`.
-   - The default `openid`/`email`/`profile` scopes.
-   - Add `YOUR-PROJECT.supabase.co` to the authorized domains.
-   - Publish the app to production. These scopes do not need Google's sensitive-scope verification.
-2. Under **Clients**, create a **Web application** OAuth client. Add the authorized redirect URI `https://YOUR-PROJECT.supabase.co/auth/v1/callback` exactly. Detailed steps: [setup guide §6.1](env-and-play-store-setup.md#61-google-sign-in).
-3. In Supabase → **Authentication → Sign In / Providers → Google**, enable the provider and paste that client's **Client ID** and **Client Secret**. The client secret is private: never put it in `.env`, EAS public variables or the repository.
-4. Keep `daywrite://auth/callback` (and the localhost URL for browser testing) in the redirect allowlist above.
-5. Set `EXPO_PUBLIC_GOOGLE_AUTH_ENABLED=true` in `.env` and restart Metro with `--clear`. For EAS builds, set the same variable in each EAS environment that should show the button. While it is `false`, the button stays hidden.
-6. Test: **Profile → Sign in or create an account → Continue with Google**, choose an account, and confirm you return signed in. Close the browser tab without choosing (nothing should change), then test **Profile → Account → Delete account permanently** on a Google-only test account: it confirms by asking you to choose the same Google account again.
-
-Supabase links a Google identity to an existing account automatically only when both use the same verified email address. Each account still has its own isolated local space.
-
-## 4. Connect Brevo email
-
-1. In Brevo, authenticate your sending domain using its supplied DNS records and verify a sender address. Enable transactional sending for the account.
-2. Create a **Brevo API key** and place it only in `.env.server`/Supabase secrets. An SMTP key is a different credential; this integration does not require SMTP setup.
-3. In Supabase Auth → Hooks, configure a **Send Email HTTP hook** pointing at `https://YOUR-DEV-PROJECT.supabase.co/functions/v1/send-auth-email` and generate its signing secret. Leave delivery disabled until the secret is uploaded.
-4. Copy the hook signing secret into `SEND_EMAIL_HOOK_SECRET`, upload secrets/redeploy as needed, then enable/save the hook. The hook has platform JWT verification off because it verifies the Standard Webhooks signature itself, including timestamp and body.
-5. Keep the email provider enabled. The enabled hook replaces Supabase's built-in sender; do not configure an additional active delivery path expecting a second copy.
-6. Test a fresh signup. Check Brevo's transactional log, inbox/spam and the verification link. Then request a password reset and change the password. Expired, reused or wrong-device links must not silently sign in.
-
-The hook sends signup, recovery, magic-link, invitation and email-change messages, plus verification codes/security notifications when requested by Auth. Secure email changes map the two hashes to their documented recipients. Deterministic UUID idempotency keys protect retries from duplicate delivery within Brevo's window. Authentication messages contain sensitive links/codes: never print their payloads or enable verbose body logging.
+Brevo is now optional. The retained signed `send-auth-email` backend adapter is not called by the Google sign-in flow, and no other user-facing transactional email flow is currently wired. Leave the Send Email Hook disabled for Google-only testing. Blank Brevo secret values and a negative optional email configuration check do not block authentication or AI. Configure Brevo later if a feature actually needs email; its API key belongs only in server secrets.
 
 ## 5. Configure Google Play subscriptions and server permissions
 
-1. Use the Play app for package **`com.ranger10sam.daywritemobile`**. Do not create a different package for these products. If you are starting with a new Play developer account, first check which package-name case applies to you ([setup guide §5.2](env-and-play-store-setup.md#52-decide-what-to-do-with-the-package-name)).
+1. Use the existing Play app/package **`com.ranger10sam.daywritemobile`**. Do not create a different package for these products.
 2. Create subscription product **`daywrite_pro`** with two auto-renewing base plans: **`monthly`** and **`yearly`**. Activate plans, choose countries and set your intended prices. If you use different IDs, change both app and server env values to match exactly.
 3. Optionally create the eligible seven-day free-trial offers in Play. The app displays the actual eligible phases, localized prices and renewal terms returned by Google; it does not manufacture a trial.
 4. Enable the **Google Play Android Developer API** in Google Cloud. Create a dedicated service account and grant that identity access to this app in Play Console with the permissions required to read purchases and manage subscriptions/orders (including acknowledgement). A Cloud role alone does not grant Play Console app access.
@@ -222,7 +205,7 @@ Keep at least two offline backups of the keystore and its passwords. Losing them
 
 ## 7. Complete the test journey
 
-1. **Account/email:** fresh signup → actual Brevo email → verify → logout/login → password reset → new-password login. Repeat with an expired/reused link. Confirm account A/B local data isolation.
+1. **Google account:** Continue with Google → select test account → consent → return to app → logout → login again. Cancel the browser and decline consent. Try an unlisted OAuth test user. Confirm account A/B local data isolation and recent-Google-auth deletion with explicit confirmation.
 2. **AI:** use the live connection check, then describe twelve books next year → edit the proposed roadmap → confirm. Add a 320-page book starting at page 84. Log “another eighteen pages” and then “on page 110.” Confirm exact reviewed changes. Describe several activities and check explicit contribution/habit links. An ambiguous book reference must ask before saving.
 3. **Progress:** correct a log, undo the latest change, finish a book explicitly, change a book length, and inspect separate annual/book/effort metrics. Reload/restart. Confirm a repeated save does not duplicate work.
 4. **Planning/wellbeing:** create a flexible weekly habit, record partial work, add a planned break, pause/resume and change capacity. Opt in/out of check-in use and AI context. Delete check-ins and verify they cannot be restored through undo.
@@ -244,3 +227,5 @@ Before production, use a separate production backend/keypair, restore `environme
 - [Supabase Send Email Hook](https://supabase.com/docs/guides/auth/auth-hooks/send-email-hook)
 - [Supabase signing-key migration](https://supabase.com/docs/guides/getting-started/migrating-to-new-api-keys)
 - [OpenAI GPT-4.1 mini](https://developers.openai.com/api/docs/models/gpt-4.1-mini)
+
+Google OAuth configuration reference: [Supabase Google sign-in](https://supabase.com/docs/guides/auth/social-sign-in/auth-google).

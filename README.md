@@ -45,7 +45,7 @@ EXPO_PUBLIC_AI_MODE=mock
 
 With these defaults a development bundle opens the local device space, does not restore a cloud login, hides the login entry, and uses deterministic planning. No email, Supabase account, or provider key is required. This does not grant Pro or bypass server permissions. Release builds ignore the development authentication bypass.
 
-To test real signup, email verification, password reset, cloud sync or purchases in development, set `EXPO_PUBLIC_DEV_AUTH_ENABLED=true`, fill in your development Supabase/public SDK configuration, and restart with `npm run dev -- --clear`. Your guest/device data and each signed-in account remain separate; export/import if you intentionally want to move goals between them. Supabase email verification is then governed by that project's actual Auth configuration.
+To test real Google sign-in, cloud sync or purchases in development, set `EXPO_PUBLIC_DEV_AUTH_ENABLED=true`, fill in your development Supabase/public SDK configuration, and restart with `npm run dev -- --clear`. Your guest/device data and each signed-in account remain separate; export/import if you intentionally want to move goals between them. Enable Google and disable Email in that project's Auth provider settings; follow the end-to-end guide for the Google Web OAuth client.
 
 ### Test on a physical Android device
 
@@ -86,7 +86,7 @@ Native widgets, SecureStore, notifications, Google Play Billing and achievement 
 - Start/pause/partial/complete/skip/reschedule mission actions, a stable occurrence identity and deduplicated progress history.
 - Private searchable text notes, actual personal analytics, rule-based adaptations, explicit recovery proposals and guarded Undo.
 - Owner-isolated local data, native SQLCipher configuration with a runtime cipher guard, transactional durable outbox, idempotent cloud operations, backoff and explicit mutable-record conflicts showing the latest edits.
-- Authenticated Supabase email flows, verification/reset links, SecureStore session persistence, logout and recent-auth account deletion.
+- Google-only Supabase OAuth with PKCE, SecureStore session persistence, logout and recent-auth account deletion.
 - Authenticated, schema-validated planning gateway with offline fallback, per-user/feature quotas, caching and a global daily AI reservation budget.
 - Four persistent Android widgets and timezone/quiet-hour-aware reminders. Widget refresh timing is controlled by Android.
 - Monthly/yearly Google Play offerings, actual localized prices/trials from Play, restore/manage controls and server-verified expiring Pro access.
@@ -149,7 +149,7 @@ No signing secrets belong in the repository. No build has been uploaded to Googl
 
 ## Known limits and required owner actions
 
-1. Provision Supabase, run the real pgTAP suite, configure SMTP/redirects, deploy functions and exercise real sign-in/deletion/sync from two devices.
+1. Provision Supabase, run the real pgTAP suite, configure Google OAuth/redirects, deploy functions and exercise real sign-in/deletion/sync from two devices.
 2. Configure the Play monthly/yearly products and eligible seven-day offer, direct Google subscription verification and authenticated RTDN. Test production-equivalent sandbox purchase, restore, renewal, cancellation, grace, refund, expiry and transfer. Sandbox entitlements cannot grant production server access.
 3. Install/build/test on Android. Confirm widget launcher rendering and process-death/day-transition behavior, notification permissions/quiet hours/DST, native PNG sharing, keyboard/back behavior, font scaling and reduced motion. Measure startup, memory and frame timing on representative hardware.
 4. Review and deploy policies at `formabit.in/privacy`, `/terms`, `/delete-account`, `/support`. Provide actual operator, jurisdiction, effective date, retention and support/deletion procedures. Review Data Safety and current Play requirements in the console.

@@ -26,11 +26,12 @@ major_version = 17
 [auth]
 enabled = true
 site_url = "https://formabit.in"
-additional_redirect_urls = ["daywrite://auth/callback", "daywrite://auth/reset-password", "http://localhost:8081/auth/callback"]
+additional_redirect_urls = ["daywrite://auth/callback", "http://localhost:8081/auth/callback"]
 enable_signup = true
 
 [auth.email]
-enable_signup = true
+# Google-only app: also disable Email in the hosted dashboard.
+enable_signup = false
 enable_confirmations = true
 double_confirm_changes = true
 

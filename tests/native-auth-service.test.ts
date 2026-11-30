@@ -25,14 +25,16 @@ const state = vi.hoisted(() => {
     session: a as typeof a | null,
     owner: a.user.id as string | null,
     generation: 0,
-    signIn: vi.fn(),
-    signOut: vi.fn(),
-    update: vi.fn(),
-    invoke: vi.fn(),
     oauth: vi.fn(),
-    exchange: vi.fn(async () => ({ error: null })),
+    launch: vi.fn(),
+    signOut: vi.fn(),
+    invoke: vi.fn(),
+    exchange: vi.fn(),
   };
 });
+vi.mock("../src/services/auth/google", () => ({
+  launchGoogleSignIn: state.launch,
+}));
 vi.mock("../src/services/auth/context", () => ({
   getAccountGeneration: () => state.generation,
   getOfflineAccount: async () =>
@@ -52,10 +54,8 @@ vi.mock("../src/services/auth/client", () => ({
   requireSupabase: () => ({
     auth: {
       getSession: async () => ({ data: { session: state.session } }),
-      signInWithPassword: state.signIn,
       signInWithOAuth: state.oauth,
       signOut: state.signOut,
-      updateUser: state.update,
       exchangeCodeForSession: state.exchange,
     },
     functions: { invoke: state.invoke },
@@ -67,15 +67,23 @@ beforeEach(() => {
   state.session = state.a;
   state.generation = 0;
   state.signOut.mockResolvedValue({ error: null });
-  state.update.mockResolvedValue({ error: null });
+  state.oauth.mockResolvedValue({
+    data: {
+      url: "https://project.supabase.co/auth/v1/authorize?provider=google",
+    },
+    error: null,
+  });
+  state.launch.mockResolvedValue(
+    "daywrite://auth/callback?code=google-success",
+  );
   state.invoke.mockResolvedValue({ error: null });
-  state.signIn.mockImplementation(async () => {
+  state.exchange.mockImplementation(async () => {
     state.session = state.b;
     return { data: { session: state.b }, error: null };
   });
 });
 describe("account-approved authentication mutations with mocked Supabase", () => {
-  it("exchanges a one-use email code once when the root and callback route both receive it", async () => {
+  it("exchanges a one-use OAuth code once when the root and callback route both receive it", async () => {
     await Promise.all([
       authService.handleCallback(
         "daywrite://auth/callback?code=one-use-code-test",
@@ -87,46 +95,11 @@ describe("account-approved authentication mutations with mocked Supabase", () =>
     expect(state.exchange).toHaveBeenCalledTimes(1);
     expect(state.exchange).toHaveBeenCalledWith("one-use-code-test");
   });
-  it("ignores verification codes from an unconfigured callback origin", async () => {
+  it("ignores OAuth codes from an unconfigured callback origin", async () => {
     await authService.handleCallback(
       "https://attacker.example/auth/callback?code=foreign",
     );
     expect(state.exchange).not.toHaveBeenCalled();
-  });
-  it("starts Google sign-in through the app redirect without leaving the app itself", async () => {
-    state.oauth.mockResolvedValueOnce({
-      data: { url: "https://project.supabase.co/auth/v1/authorize?provider=google" },
-      error: null,
-    });
-    await expect(authService.startGoogleSignIn()).resolves.toBe(
-      "https://project.supabase.co/auth/v1/authorize?provider=google",
-    );
-    expect(state.oauth).toHaveBeenCalledWith({
-      provider: "google",
-      options: {
-        redirectTo: "daywrite://auth/callback",
-        skipBrowserRedirect: true,
-        queryParams: { prompt: "select_account" },
-      },
-    });
-  });
-  it.each([
-    "daywrite://auth/callback?error=access_denied&error_description=User+cancelled+the+login",
-    "daywrite://auth/callback#error=access_denied&error_description=User+cancelled+the+login",
-  ])("reports a provider error redirect instead of a missing code: %s", async (url) => {
-    await expect(authService.handleCallback(url)).rejects.toThrow(
-      "Sign-in did not finish: User cancelled the login",
-    );
-    expect(state.exchange).not.toHaveBeenCalled();
-  });
-  it("asks for a fresh sign-in when the server rejects a stale session for deletion", async () => {
-    state.invoke.mockResolvedValueOnce({
-      error: { message: "Forbidden", context: { status: 403 } },
-    });
-    await expect(
-      authService.deleteAccount(state.a.user.id),
-    ).rejects.toBeInstanceOf(ReauthenticationRequiredError);
-    expect(state.signOut).not.toHaveBeenCalled();
   });
   it("refuses to sign out a different account", async () => {
     await expect(authService.signOut(state.b.user.id)).rejects.toThrow(
@@ -143,13 +116,15 @@ describe("account-approved authentication mutations with mocked Supabase", () =>
     const started = new Promise<void>((resolve) => {
       entered = resolve;
     });
-    state.signIn.mockImplementationOnce(async () => {
+    state.exchange.mockImplementationOnce(async () => {
       entered();
       await gate;
       state.session = state.b;
       return { data: { session: state.b }, error: null };
     });
-    const login = authService.signIn("b@example.test", "password");
+    const login = authService.handleCallback(
+      "daywrite://auth/callback?code=account-switch-test",
+    );
     await started;
     const logout = authService.signOut(state.a.user.id);
     const rejected = expect(logout).rejects.toThrow("account changed");
@@ -175,7 +150,9 @@ describe("account-approved authentication mutations with mocked Supabase", () =>
     });
     const deleting = authService.deleteAccount(state.a.user.id);
     await started;
-    await authService.signIn("b@example.test", "password");
+    await authService.handleCallback(
+      "daywrite://auth/callback?code=during-delete-test",
+    );
     release();
     await deleting;
     expect(state.invoke).toHaveBeenCalledWith(
@@ -187,4 +164,85 @@ describe("account-approved authentication mutations with mocked Supabase", () =>
     expect(state.signOut).not.toHaveBeenCalled();
     expect(state.owner).toBe(state.b.user.id);
   });
+});
+
+describe("Google-only OAuth", () => {
+  it("requests Google PKCE with account selection and exchanges the browser result", async () => {
+    expect(await authService.signInWithGoogle()).toBe(true);
+    expect(state.oauth).toHaveBeenCalledWith({
+      provider: "google",
+      options: {
+        redirectTo: "daywrite://auth/callback",
+        skipBrowserRedirect: true,
+        queryParams: { prompt: "select_account" },
+      },
+    });
+    expect(state.launch).toHaveBeenCalledWith(
+      expect.stringContaining("/authorize"),
+      "daywrite://auth/callback",
+    );
+    expect(state.exchange).toHaveBeenCalledWith("google-success");
+    expect(state.owner).toBe(state.b.user.id);
+  });
+  it("leaves the current account unchanged on browser cancellation", async () => {
+    state.launch.mockResolvedValueOnce(null);
+    expect(await authService.signInWithGoogle()).toBe(false);
+    expect(state.exchange).not.toHaveBeenCalled();
+    expect(state.owner).toBe(state.a.user.id);
+  });
+  it("reports provider configuration errors without opening the browser", async () => {
+    state.oauth.mockResolvedValueOnce({
+      data: { url: null },
+      error: new Error("Google provider disabled"),
+    });
+    await expect(authService.signInWithGoogle()).rejects.toThrow(
+      "provider disabled",
+    );
+    expect(state.launch).not.toHaveBeenCalled();
+  });
+  it("rejects a mismatched browser callback without exchanging its code", async () => {
+    state.launch.mockResolvedValueOnce(
+      "https://attacker.example/auth/callback?code=wrong",
+    );
+    await expect(authService.signInWithGoogle()).rejects.toThrow(
+      "configured app callback",
+    );
+    expect(state.exchange).not.toHaveBeenCalled();
+  });
+  it.each([
+    "daywrite://auth/callback?error=access_denied&error_description=private-details",
+    "daywrite://auth/callback#error=access_denied&error_description=private-details",
+  ])(
+    "handles provider denial without exposing raw provider details: %s",
+    async (url) => {
+      await expect(authService.handleCallback(url)).rejects.toThrow("declined");
+      expect(state.exchange).not.toHaveBeenCalled();
+    },
+  );
+  it("rejects a changed account and a second login while the browser is open", async () => {
+    let release!: (url: string) => void;
+    state.launch.mockImplementationOnce(
+      () =>
+        new Promise<string>((resolve) => {
+          release = resolve;
+        }),
+    );
+    const signingIn = authService.signInWithGoogle();
+    await vi.waitFor(() => expect(state.launch).toHaveBeenCalled());
+    await expect(authService.signInWithGoogle()).rejects.toThrow(
+      "already open",
+    );
+    state.generation++;
+    release("daywrite://auth/callback?code=stale-browser-result");
+    await expect(signingIn).rejects.toThrow("account changed");
+    expect(state.exchange).not.toHaveBeenCalled();
+  });
+});
+
+it("requires fresh Google authentication when deletion returns 403", async () => {
+  state.invoke.mockResolvedValueOnce({ error: { context: { status: 403 } } });
+  await expect(
+    authService.deleteAccount(state.a.user.id),
+  ).rejects.toBeInstanceOf(ReauthenticationRequiredError);
+  expect(state.signOut).not.toHaveBeenCalled();
 });

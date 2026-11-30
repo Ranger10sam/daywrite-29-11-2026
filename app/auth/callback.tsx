@@ -2,46 +2,45 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { Platform } from "react-native";
 import { authService } from "../../src/services/auth";
-import { Button, ErrorText, Label, Screen } from "../../src/components/ui";
+import { Button, Label, Screen } from "../../src/components/ui";
 export default function Callback() {
   const [error, setError] = useState("");
-  const params = useLocalSearchParams<{
+  const { code, error: providerError } = useLocalSearchParams<{
+    code?: string;
     error?: string;
-    error_description?: string;
   }>();
-  const linkError = params.error_description || params.error;
   useEffect(() => {
-    if (Platform.OS === "web" && typeof window !== "undefined")
-      void authService
-        .handleCallback(window.location.href)
-        .catch((e) =>
+    let active = true;
+    const finish = async () => {
+      const url = new URL(
+        process.env.EXPO_PUBLIC_AUTH_REDIRECT_URL || "daywrite://auth/callback",
+      );
+      if (code) url.searchParams.set("code", code);
+      if (providerError) url.searchParams.set("error", providerError);
+      const callback =
+        Platform.OS === "web" ? window.location.href : url.toString();
+      if ((await authService.handleCallback(callback)) && active)
+        router.replace("/");
+    };
+    if (code || providerError)
+      void finish().catch(() => {
+        if (active)
           setError(
-            e instanceof Error
-              ? e.message
-              : "Account verification could not finish.",
-          ),
-        );
-  }, []);
-  const failure =
-    error || (linkError ? `Sign-in did not finish: ${linkError}` : "");
+            "Google sign-in could not finish. Return to sign-in and try again.",
+          );
+      });
+    return () => {
+      active = false;
+    };
+  }, [code, providerError]);
   return (
     <Screen
-      title={failure ? "Sign-in did not finish" : "Welcome back"}
-      subtitle={
-        failure
-          ? "Nothing changed. You can try again from account settings."
-          : "Your account link is being processed securely."
-      }
+      title="Welcome back"
+      subtitle="Your Google sign-in is being processed securely."
     >
-      <ErrorText message={failure} />
-      {!failure && (
-        <Label>
-          If you opened a password reset email, choose a new password after
-          verification finishes.
-        </Label>
-      )}
+      <Label>{error || "Returning to your progress…"}</Label>
       <Button
-        label="Open account settings"
+        label="Return to sign-in"
         onPress={() => router.replace("/auth")}
       />
       <Button

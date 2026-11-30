@@ -1,18 +1,6 @@
 # Native services and remaining device checks
 
-`src/services/auth` uses Supabase email/password, PKCE verification/reset links,
-chunked native SecureStore session persistence, and foreground-only refresh.
-Web preview sessions use browser sessionStorage. Register `daywrite://auth/callback`
-in Supabase redirect URLs. A verification/reset link must open on the device that
-started PKCE. Optional Google sign-in (`EXPO_PUBLIC_GOOGLE_AUTH_ENABLED=true`)
-uses Supabase's Google provider with the same PKCE callback. `src/services/auth/google.ts`
-opens it in an `expo-web-browser` auth session. `app/+native-intent.tsx` keeps
-that redirect from pushing the callback route over the screen that started it.
-OAuth error redirects surface as readable messages. Deletion invokes the
-authenticated server function and requires a sign-in (password or Google) within
-the previous ten minutes; Google-only accounts confirm with Google. Switch the
-local store owner on every identity change; guest data is not automatically
-uploaded into an account.
+`src/services/auth` uses Google-only Supabase OAuth with PKCE, Android system-browser authentication and chunked SecureStore session persistence. Web uses same-tab navigation and sessionStorage. Register `daywrite://auth/callback` in Supabase and configure the Google Web client using [the setup guide](end-to-end-testing.md#4-configure-google-sign-in). The native-intent handler suppresses a duplicate callback screen while an in-app browser is waiting. Deletion requires a recent Google sign-in followed by a separate explicit confirmation. Guest data is not automatically uploaded into an account.
 
 `src/services/billing` reads monthly/yearly offers directly from Google Play Billing
 9.1.0. No price or trial is invented. Configure `daywrite_pro`, its `monthly` and

@@ -6,8 +6,8 @@
 
 - [ ] Confirm the owner GitHub repository and review the published develop changes before release.
 - [ ] Review `TODO.md`, QA evidence and known limitations; resolve all P0 release gates.
-- [ ] Provision Supabase in the desired region; configure backups/retention, signed Brevo email hook, verification, reset and allowed deep-link redirects.
-- [ ] If Google sign-in is offered, configure the Google OAuth consent screen and web client, enable the Supabase Google provider, and set `EXPO_PUBLIC_GOOGLE_AUTH_ENABLED=true` in the build environment. Test sign-in, cancellation and Google-only account deletion.
+- [ ] Provision Supabase in the desired region; configure backups/retention, Google-only OAuth provider, disabled Email provider and allowed deep-link redirects.
+- [ ] Configure the Google OAuth consent screen and Web client, enable Google as the sole Supabase sign-in provider, and test login, cancellation and recent-auth account deletion.
 - [ ] Review migration; run actual Supabase pgTAP multiuser tests; deploy migrations and all functions. Configure CORS/origins and operational monitoring without private payloads.
 - [ ] Configure server provider/model/HTTPS URL/key, per-user quotas and global AI budget plus provider spending cap. Verify real model output rejection, timeout and deterministic fallback.
 - [ ] Configure optional offline entitlement signing secret and bundled public key using the documented key generator; secure the private material, plan key rotation and review the 48-hour maximum offline ticket window.

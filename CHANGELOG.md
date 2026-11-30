@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-30 — Google-only sign-in
+
+- Replaced email/password forms and service methods with Supabase Google OAuth, PKCE code exchange, Android system-browser return and web same-tab return.
+- Added cancellation, duplicate callback and account-change guards. Deletion retains recent-auth/owner checks and requires separate confirmation after Google verification.
+- Brevo is optional and unused by Google sign-in; updated setup steps to configure a Web OAuth client and disable the hosted Email provider.
+- Added expo-web-browser; Android clients must be rebuilt. Live Google OAuth still requires the owner's Google Cloud and Supabase provider configuration.
+
 ## 2026-11-30 — Setup guide for new accounts
 
 - Added docs/env-and-play-store-setup.md: a step-by-step guide that explains where every `.env` and `.env.server` value comes from (Supabase, OpenAI, Brevo, Google Play, PostHog, Google sign-in) and how to make the app Play Store upload ready with a new upload key, EAS, subscriptions, the purchase-verification service account, RTDN, testing tracks and the production cut-over.

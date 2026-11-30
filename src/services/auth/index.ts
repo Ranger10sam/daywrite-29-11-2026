@@ -1,4 +1,6 @@
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
+import { launchGoogleSignIn } from "./google";
+import { authRedirectUrl as redirectTo, isAuthCallbackUrl } from "./redirect";
 import { isLocalOnlyDevelopment } from "../../config/development";
 import { getSupabase, requireSupabase, startSessionRefresh } from "./client";
 import {
@@ -7,13 +9,12 @@ import {
   rememberAccount,
   getAccountGeneration,
 } from "./context";
-import { authRedirectUrl as redirectTo, isAuthCallbackUrl } from "./redirect";
 
 export { getSupabase, startSessionRefresh };
-const googleAuthEnabled =
-  process.env.EXPO_PUBLIC_GOOGLE_AUTH_ENABLED === "true";
+let googleSignInPending = false;
+let googleGeneration: number | undefined;
 let identityOperations: Promise<unknown> = Promise.resolve();
-let callbackAttempt: { code: string; promise: Promise<void> } | undefined;
+let callbackAttempt: { code: string; promise: Promise<boolean> } | undefined;
 function withIdentityOperation<T>(operation: () => Promise<T>): Promise<T> {
   const task = identityOperations.then(operation);
   identityOperations = task.catch(() => {});
@@ -42,8 +43,6 @@ async function rememberReturnedSession(
 }
 export const authService = {
   isConfigured: () => Boolean(getSupabase()),
-  isGoogleEnabled: () => googleAuthEnabled && Boolean(getSupabase()),
-  redirectUrl: redirectTo,
   getOfflineAccount: () =>
     isLocalOnlyDevelopment() ? Promise.resolve(null) : getOfflineAccount(),
   async getSession(): Promise<Session | null> {
@@ -81,97 +80,80 @@ export const authService = {
     });
     return () => data.subscription.unsubscribe();
   },
-  async signUp(email: string, password: string) {
-    return withIdentityOperation(async () => {
-      const startedGeneration = getAccountGeneration();
-      const { data, error } = await requireSupabase().auth.signUp({
-        email: email.trim(),
-        password,
-        options: { emailRedirectTo: redirectTo },
-      });
+  async signInWithGoogle(): Promise<boolean> {
+    if (googleSignInPending) throw new Error("Google sign-in is already open.");
+    googleSignInPending = true;
+    googleGeneration = getAccountGeneration();
+    try {
+      const { data, error } = await withIdentityOperation(() =>
+        requireSupabase().auth.signInWithOAuth({
+          provider: "google",
+          options: {
+            redirectTo,
+            skipBrowserRedirect: true,
+            queryParams: { prompt: "select_account" },
+          },
+        }),
+      );
       if (error) throw error;
-      if (data.session)
-        await rememberReturnedSession(data.session, startedGeneration);
-      return { session: data.session, verificationRequired: !data.session };
-    });
-  },
-  async signIn(email: string, password: string) {
-    return withIdentityOperation(async () => {
-      const startedGeneration = getAccountGeneration();
-      const { data, error } = await requireSupabase().auth.signInWithPassword({
-        email: email.trim(),
-        password,
-      });
-      if (error) throw error;
-      await rememberReturnedSession(data.session, startedGeneration);
-      return data.session;
-    });
-  },
-  /** Returns the Google consent URL; the caller opens it and passes the redirect to handleCallback. */
-  async startGoogleSignIn(): Promise<string> {
-    const { data, error } = await requireSupabase().auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo,
-        skipBrowserRedirect: true,
-        queryParams: { prompt: "select_account" },
-      },
-    });
-    if (error) throw error;
-    if (!data.url)
-      throw new Error("Google sign-in could not start. Please try again.");
-    return data.url;
-  },
-  async resetPassword(email: string): Promise<void> {
-    const { error } = await requireSupabase().auth.resetPasswordForEmail(
-      email.trim(),
-      { redirectTo },
-    );
-    if (error) throw error;
-  },
-  async updatePassword(password: string): Promise<void> {
-    const generation = getAccountGeneration();
-    return withIdentityOperation(async () => {
-      const owner = (await getOfflineAccount())?.ownerId;
-      if (!owner || generation !== getAccountGeneration())
+      if (googleGeneration !== getAccountGeneration())
         throw new AccountChangedError(
-          "Your account changed. Sign in again before changing its password.",
+          "Your account changed. Start Google sign-in again.",
         );
-      const client = requireSupabase();
-      const { data } = await client.auth.getSession();
-      if (data.session?.user.id !== owner)
-        throw new AccountChangedError(
-          "Sign in to the account whose password you want to change.",
+      if (!data.url)
+        throw new Error(
+          "Google sign-in is unavailable. Check the Supabase Google provider configuration.",
         );
-      const { error } = await client.auth.updateUser({ password });
-      if (error) throw error;
-    });
+      // Do not hold the identity queue while the browser is open: the root
+      // deep-link handler needs that queue to exchange this same one-use code.
+      const callbackUrl = await launchGoogleSignIn(data.url, redirectTo);
+      if (!callbackUrl) return false; // Browser navigation or user cancellation.
+      if (!isAuthCallbackUrl(callbackUrl))
+        throw new Error(
+          "Google did not return to the configured app callback.",
+        );
+      await authService.handleCallback(callbackUrl);
+      return true;
+    } finally {
+      googleSignInPending = false;
+      googleGeneration = undefined;
+    }
   },
-  async handleCallback(url: string): Promise<void> {
-    if (!isAuthCallbackUrl(url)) return;
+  async handleCallback(url: string): Promise<boolean> {
+    if (!isAuthCallbackUrl(url)) return false;
     const parsed = new URL(url);
-    // Supabase returns provider/link failures as query or fragment parameters.
-    const failure = [
-      parsed.searchParams,
-      new URLSearchParams(parsed.hash.replace(/^#/, "")),
-    ]
-      .map((params) => params.get("error_description") || params.get("error"))
-      .find(Boolean);
-    if (failure) throw new Error(`Sign-in did not finish: ${failure}`);
+    if (
+      parsed.searchParams.has("error") ||
+      new URLSearchParams(parsed.hash.replace(/^#/, "")).has("error")
+    )
+      throw new Error(
+        "Google sign-in was declined or could not finish. Please try again.",
+      );
     const code = parsed.searchParams.get("code");
     if (!code)
       throw new Error(
-        "The verification link is missing its code. Open the newest link on the device where you requested it.",
+        "The sign-in link is missing its code. Start Google sign-in again on this device.",
       );
     if (callbackAttempt?.code === code) return callbackAttempt.promise;
+    const expectedGeneration = googleGeneration ?? getAccountGeneration();
     const task = withIdentityOperation(async () => {
-      const { error } =
+      if (expectedGeneration !== getAccountGeneration())
+        throw new AccountChangedError(
+          "Your account changed. Start Google sign-in again.",
+        );
+      const { data, error } =
         await requireSupabase().auth.exchangeCodeForSession(code);
       if (error) throw error;
+      if (!data.session)
+        throw new Error(
+          "Google sign-in did not create a session. Please try again.",
+        );
+      await rememberReturnedSession(data.session, expectedGeneration);
+      return true;
     });
     callbackAttempt = { code, promise: task };
     try {
-      await task;
+      return await task;
     } catch (error) {
       if (callbackAttempt?.code === code) callbackAttempt = undefined;
       throw error;
@@ -223,7 +205,7 @@ export const authService = {
       (error.context as { status?: number } | undefined)?.status === 403
     )
       throw new ReauthenticationRequiredError(
-        "For account security, sign in again (with your password or Google), then return here to delete your account within ten minutes.",
+        "For account security, sign in again with Google, then return here to delete your account within ten minutes.",
       );
     if (error)
       throw new Error(

@@ -25,3 +25,7 @@
 The owner's request replaces the original intermediary billing integration with direct Google Play Billing 9.1.0. Only authenticated Google verification can grant Pro; purchase callbacks, diagnostic flags and local modes cannot. Google license purchases require an explicitly isolated development backend policy. The retired webhook returns 410 and historical billing rows remain for migration safety.
 
 OpenAI and Brevo credentials remain server-only. Brevo receives signed Supabase Send Email Hook events. Local development retains guest/mock defaults; real-service mode opts into Auth/email/AI and requires a rebuilt Android client for native billing. Configuration diagnostics report presence only and do not claim external services work.
+
+## 2026-11-30: Google-only authentication
+
+The owner subsequently chose Google as the sole sign-in provider. Use Supabase-hosted OAuth with PKCE, a Google Web client and the system browser on Android; native Google/Firebase SDK credentials and signing fingerprints are not required by this flow. Remove password/signup/reset UI and client methods. Disable Email in the hosted Auth dashboard while allowing new Google accounts. Brevo remains optional backend source, unused by current sign-in. Recent-auth account deletion remains a separate confirmed action after Google verification.

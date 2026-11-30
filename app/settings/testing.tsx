@@ -98,7 +98,7 @@ export default function Testing() {
           {(
             [
               ["AI", status.aiConfigured],
-              ["Brevo email hook", status.emailConfigured],
+              ["Brevo email hook (optional)", status.emailConfigured],
               ["Google purchase verification", status.billingConfigured],
               ["Google lifecycle notifications", status.rtdnConfigured],
               ["Offline ticket signing", status.offlineSigningConfigured],
@@ -157,10 +157,9 @@ export default function Testing() {
       />
       <Card>
         <Label>
-          Email delivery must be tested by signing up, opening the verification
-          link on this device, and requesting a password reset. Check the Brevo
-          transactional log and your inbox. Do not use live customer addresses
-          for tests.
+          Sign-in uses Google only. Test account selection, cancellation, logout
+          and signing in on another device. Brevo is optional and is not used
+          for Google sign-in.
         </Label>
         <Label>
           Use the normal Pro screen for an intentional license-test purchase.

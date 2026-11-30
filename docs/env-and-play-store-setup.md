@@ -1,6 +1,6 @@
 # Environment and Play Store setup guide
 
-This guide sets up Daywrite from scratch with **new accounts and new keys**. It covers every value in `.env` and `.env.server`, and everything needed to upload the app to Google Play. Follow it in order. Each step names the variables it fills.
+This guide sets up Daywrite from scratch with **new accounts and new keys**. It covers every value in `.env` and `.env.server`, and everything needed to upload the app to Google Play. Google is now the sole sign-in provider: configure [Google OAuth](end-to-end-testing.md#4-configure-google-sign-in) immediately after the Supabase project, skip Brevo for authentication, and keep the Supabase Email provider disabled. Each step names the variables it fills.
 
 Related documents:
 
@@ -27,8 +27,8 @@ Console menu names change over time. If a label differs slightly, look for the c
 | --- | --- | --- |
 | [Supabase](https://supabase.com) | Accounts, database, sync, server functions | Everything beyond local guest mode |
 | [OpenAI Platform](https://platform.openai.com) | AI goal setup, planning and update interpretation | `EXPO_PUBLIC_AI_MODE=remote` |
-| [Brevo](https://www.brevo.com) | Sending sign-up, verification and password-reset emails | Email sign-up |
-| [Google Cloud](https://console.cloud.google.com) | Play API service account, purchase notifications (Pub/Sub), optional Google sign-in | Subscriptions |
+| [Brevo](https://www.brevo.com) | Retained email adapter; unused by Google sign-in | Optional future email features |
+| [Google Cloud](https://console.cloud.google.com) | Play API service account, purchase notifications (Pub/Sub), Google sign-in | Subscriptions |
 | [Google Play Console](https://play.google.com/console) | Publishing, testing tracks, subscriptions | Store release |
 | [Expo / EAS](https://expo.dev) | Cloud builds, signing credentials, build-time variables | Optional if you only build locally |
 | [PostHog](https://posthog.com) | Opt-in product analytics | Optional |
@@ -49,10 +49,10 @@ Your local `.env` and `.env.server` point at **development**. Production values 
 
 1. [Supabase dev project](#1-supabase-development-project): fills `EXPO_PUBLIC_SUPABASE_*`.
 2. [OpenAI](#2-openai): fills `AI_*`, `OPENAI_API_KEY` and `ALLOWED_ORIGINS`.
-3. [Brevo and the email hook](#3-brevo-email-and-the-supabase-email-hook): fills `BREVO_*`, `SEND_EMAIL_HOOK_SECRET` and `AUTH_EMAIL_REDIRECT_ALLOWLIST`.
-4. [Upload secrets, deploy, first real test](#4-upload-secrets-deploy-and-test-login-and-ai). Login, email and AI work after this step.
+3. [Google sign-in](#61-google-sign-in) is required. Brevo is optional and unused by the current login flow.
+4. [Upload secrets, deploy, first real test](#4-upload-secrets-deploy-and-test-login-and-ai). Test Google login and AI after this step.
 5. [Play Console: account, app, upload key, first build, subscriptions, service account, notifications](#5-google-play-console). Fills the `GOOGLE_PLAY_*` values.
-6. [Optional extras](#6-optional-extras): Google sign-in, PostHog, offline Pro key.
+6. [Additional services](#6-optional-extras): Google sign-in (required), PostHog and offline Pro (optional).
 7. [Store listing and policy declarations](#7-store-listing-and-app-content).
 8. [Testing tracks and production access](#8-testing-tracks-and-going-live).
 9. [Production cut-over](#9-production-cut-over).
@@ -84,7 +84,6 @@ The workspace still holds a few old proof-of-concept credentials, copied in for 
 | `EXPO_PUBLIC_GOOGLE_PLAY_PRODUCT_IDS` | Yes | `daywrite_pro` | `daywrite_pro` | [5.8](#58-create-the-subscription) |
 | `EXPO_PUBLIC_GOOGLE_PLAY_BASE_PLAN_IDS` | Yes | `monthly,yearly` | `monthly,yearly` | [5.8](#58-create-the-subscription) |
 | `EXPO_PUBLIC_AUTH_REDIRECT_URL` | Yes | `daywrite://auth/callback` | `daywrite://auth/callback` | [1](#1-supabase-development-project) |
-| `EXPO_PUBLIC_GOOGLE_AUTH_ENABLED` | Optional | `false` until [6.1](#61-google-sign-in) is done | `true` only if Google sign-in is configured on prod | [6.1](#61-google-sign-in) |
 | `EXPO_PUBLIC_SHOW_TEST_TOOLS` | Yes | `false`. Development bundles always show the tools anyway. | `false` (set by `eas.json`) | [5.6](#56-eas-project-and-build-environments) |
 | `EXPO_PUBLIC_ENTITLEMENT_PUBLIC_KEY` | Optional | Blank | The production public key, if you enable offline Pro | [6.3](#63-offline-pro-signing-key) |
 | `EXPO_PUBLIC_API_BASE_URL` | No | Blank | Blank | Reserved; the app does not read it yet |
@@ -156,11 +155,11 @@ Fills `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and
    This lets Google license-test purchases unlock Pro and raises AI request limits for testing. A fresh project defaults to `production` with sandbox purchases off. Never run this on the production project.
 5. Under **Authentication**:
    - **Sign In / Providers → Email**:
-     - Enable the Email provider.
-     - Turn on **Confirm email** and **Secure email change**.
+     - Disable the Email provider.
+     - Configure Google as the only enabled provider, using section 6.1. Keep global signups enabled for first-time Google users.
    - **URL Configuration**:
      - Set **Site URL** to `https://formabit.in`.
-     - Under **Redirect URLs**, add `daywrite://auth/callback`, `daywrite://auth/reset-password` and `http://localhost:8081/auth/callback`.
+     - Under **Redirect URLs**, add `daywrite://auth/callback` and `http://localhost:8081/auth/callback`.
 6. Leave `EXPO_PUBLIC_AUTH_REDIRECT_URL=daywrite://auth/callback`. It must match a redirect URL from the previous step. `npm run web:e2e` swaps in the localhost URL automatically.
 7. Set `EXPO_PUBLIC_DEV_AUTH_ENABLED=true` if you want `npm run dev` to use real login. You can also leave it `false` and use `npm run dev:e2e`, which turns it on for that run only.
 
@@ -190,38 +189,7 @@ Fills `AI_PROVIDER`, `AI_MODEL`, `AI_API_BASE_URL`, `OPENAI_API_KEY`, `AI_DAILY_
 
 ## 3. Brevo email and the Supabase email hook
 
-Fills `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME`, `AUTH_EMAIL_REDIRECT_ALLOWLIST` and `SEND_EMAIL_HOOK_SECRET`.
-
-Supabase calls the `send-auth-email` function for every authentication email. That function verifies the request's signature and sends the email through Brevo.
-
-1. Create a [Brevo](https://www.brevo.com) account and complete the company profile. Brevo may review a new account before it allows sending.
-2. Authenticate your domain:
-   - Go to **Senders, Domains & Dedicated IPs → Domains → Add a domain** and enter `formabit.in`.
-   - Add the DNS records Brevo shows (Brevo code, DKIM, DMARC) at your DNS provider, then click **Authenticate**.
-3. Under **Senders**, add the sender address, for example `no-reply@formabit.in`.
-4. Go to **SMTP & API → API keys → Generate a new API key** and copy the key (`xkeysib-...`). It must be an **API key**, not an SMTP key (`xsmtpsib-...`).
-5. If Brevo has **Security → Authorised IPs** enabled for your account, deactivate IP blocking for API keys. Supabase functions call Brevo from changing IP addresses, and a blocked call makes sign-up fail with an email error.
-6. Fill `.env.server`:
-   - `BREVO_API_KEY=xkeysib-...`
-   - `BREVO_SENDER_EMAIL=no-reply@formabit.in`. It must exactly match a sender verified in Brevo.
-   - `BREVO_SENDER_NAME=Daywrite`. This is the display name in the inbox.
-   - `AUTH_EMAIL_REDIRECT_ALLOWLIST=daywrite://auth/callback,http://localhost:8081/auth/callback`
-     - Links in emails may only open these addresses. The **first** entry is the fallback when Supabase supplies none.
-     - Every entry must also be in Supabase **Redirect URLs** ([step 1.5](#1-supabase-development-project)). Otherwise Supabase falls back to the Site URL and the hook rejects the email as "Unapproved authentication redirect".
-     - Production uses only `daywrite://auth/callback`.
-7. Deploy the email function so the hook has somewhere to send requests:
-
-   ```powershell
-   npx supabase functions deploy send-auth-email
-   ```
-
-8. In Supabase, go to **Authentication → Hooks → Add hook → Send Email hook**.
-   - Hook type: **HTTPS**.
-   - URL: `https://YOUR_DEV_PROJECT_REF.supabase.co/functions/v1/send-auth-email`.
-   - Click **Generate secret** and copy the value. It looks like `v1,whsec_...`.
-   - Save the hook **disabled** for now.
-9. Paste the whole value, including `v1,whsec_`, into `SEND_EMAIL_HOOK_SECRET` in `.env.server`.
-10. Upload the secrets ([step 4](#4-upload-secrets-deploy-and-test-login-and-ai)), then return to the hook, **enable** it and save. Once enabled, the hook replaces Supabase's built-in sender, so a missing or wrong secret makes sign-up fail with an email error.
+Google-only sign-in does not send signup, confirmation or password-reset emails. Skip this service for current end-to-end testing; leave the Send Email Hook disabled. The retained backend adapter requires server-only `BREVO_*` and `SEND_EMAIL_HOOK_SECRET` settings only if an email feature is added later. No non-authentication transactional email flow is currently wired into the app.
 
 ## 4. Upload secrets, deploy and test login and AI
 
@@ -243,10 +211,10 @@ Supabase calls the `send-auth-email` function for every authentication email. Th
    ```
 
 4. Start the app with real services: `npm run dev:e2e`. Use a development build on the device or emulator.
-5. Sign up with a real email address. The Brevo email should arrive; open the link on the same device. Then log in.
-6. Open **Profile → Integration checks**. You should see `environment: development`, AI configured and email configured. Run the AI smoke check, which uses one AI request. These checks only confirm that values are present; the real email and a real AI answer are the actual proof.
+5. Complete Google OAuth configuration in section 6.1, then tap Continue with Google and choose your testing account.
+6. Open **Profile → Integration checks**. You should see `environment: development`, AI configured. Brevo is optional. Run the AI smoke check, which uses one AI request. These checks only confirm that values are present; actual Google login and a real AI answer provide live-service evidence.
 
-At this point accounts, email, sync and AI work. Billing needs [step 5](#5-google-play-console).
+Verify accounts, sync and AI at this point. Billing needs [step 5](#5-google-play-console).
 
 ## 5. Google Play Console
 
@@ -514,32 +482,9 @@ The app has **one** RTDN topic. For production, add a second push subscription o
 
 ### 6.1 Google sign-in
 
-Fills `EXPO_PUBLIC_GOOGLE_AUTH_ENABLED`.
+Required for every signed-in account. Follow [the current Google-only console instructions](end-to-end-testing.md#4-configure-google-sign-in): create a Google Web OAuth client, add the exact Supabase callback to its redirect URIs, configure the client ID/secret in Supabase, enable Google and disable Email. Keep the OAuth audience in Testing with your Google accounts listed as test users while developing. For browser testing add `http://localhost:8081` as an authorized JavaScript origin.
 
-Google sign-in goes through Supabase. No `google-services.json`, Android OAuth client or SHA-1 registration is needed.
-
-1. In the Google Cloud project, go to **Google Auth Platform** (also listed as *APIs & Services → OAuth consent screen*) → **Get started**.
-   - App name: `Daywrite`.
-   - Support email: `hello@formabit.in`.
-   - Audience: **External**.
-   - Contact email: yours.
-2. Under **Branding**:
-   - Home page: `https://formabit.in`.
-   - Privacy policy: `https://formabit.in/privacy`.
-   - Terms: `https://formabit.in/terms`.
-   - Authorized domains: `formabit.in` and `YOUR_DEV_PROJECT_REF.supabase.co`.
-   - Skip the logo for now; adding one triggers Google's brand verification.
-3. Under **Data access**, keep only `openid`, `.../auth/userinfo.email` and `.../auth/userinfo.profile`. These are non-sensitive and need no review.
-4. Under **Audience**, click **Publish app** so any Google user can sign in, not only listed test users.
-5. Under **Clients → Create client**:
-   - Type: **Web application**.
-   - Name: `Daywrite Supabase dev`.
-   - Authorized redirect URI: `https://YOUR_DEV_PROJECT_REF.supabase.co/auth/v1/callback`.
-   - Copy the **Client ID** and **Client secret**.
-6. In **Supabase → Authentication → Sign In / Providers → Google**, enable the provider, paste the ID and secret, and save. The client secret lives only in Supabase, never in `.env` or EAS.
-7. In `.env`, set `EXPO_PUBLIC_GOOGLE_AUTH_ENABLED=true`, then restart Metro with `--clear`. For EAS builds, set it in each EAS environment that should show the button.
-8. Test: **Profile → Sign in → Continue with Google**. Cancel once (nothing should change), then complete sign-in.
-9. For production, add the prod redirect URI `https://YOUR_PROD_PROJECT_REF.supabase.co/auth/v1/callback` to the same client, or make a second client. Then configure the prod project's Google provider.
+No `EXPO_PUBLIC_GOOGLE_AUTH_ENABLED` switch is needed anymore: Google is the only sign-in button. No Firebase file, Android OAuth client or SHA fingerprint is required by this browser-based flow. Build signing and Play distribution still require the registered upload key. Keep Google nonce protections enabled and request only openid/email/profile scopes.
 
 ### 6.2 PostHog analytics
 

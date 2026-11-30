@@ -4,6 +4,8 @@ Evidence labels: **local** means actually executed in this workspace; **mocked**
 
 ## Real-service integration changes — 2026-11-30
 
+- Google-only follow-up, integrated with develop 87fcb28: TypeScript and configuration checks passed; 214 Vitest tests in 21 files passed, including 18 mocked OAuth/auth/browser tests for cancellation, duplicate code exchange, owner switching and deletion identity. These do not prove live Google consent, Android browser return or native compilation; the hosted Google provider is still owner-configured.
+
 - TypeScript and ESLint passed; 201 Vitest tests passed in 20 files on Node 24. Billing tests mock the native store/server boundaries; they do not execute a Play purchase.
 - Actual PostgreSQL WASM migrations passed 78 assertions (53 original, 8 companion, 17 direct-billing/provider checks). This does not prove live Supabase behavior or concurrent database locking.
 - All 15 Edge Function entrypoints type-checked; the standard Deno test harness passed all 22 backend tests. All three Playwright Chrome scenarios passed against local Metro (1.3 minutes). These cover local app flows, not live provider calls.
