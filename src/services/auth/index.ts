@@ -9,8 +9,10 @@ import {
 } from "./context";
 
 export { getSupabase, startSessionRefresh };
-const redirectTo = "daywrite://auth/callback";
+const redirectTo =
+  process.env.EXPO_PUBLIC_AUTH_REDIRECT_URL || "daywrite://auth/callback";
 let identityOperations: Promise<unknown> = Promise.resolve();
+let callbackAttempt: { code: string; promise: Promise<void> } | undefined;
 function withIdentityOperation<T>(operation: () => Promise<T>): Promise<T> {
   const task = identityOperations.then(operation);
   identityOperations = task.catch(() => {});
@@ -128,10 +130,11 @@ export const authService = {
   },
   async handleCallback(url: string): Promise<void> {
     const parsed = new URL(url);
+    const expected = new URL(redirectTo);
     if (
-      parsed.protocol !== "daywrite:" ||
-      parsed.hostname !== "auth" ||
-      parsed.pathname !== "/callback"
+      parsed.protocol !== expected.protocol ||
+      parsed.host !== expected.host ||
+      parsed.pathname !== expected.pathname
     )
       return;
     const code = parsed.searchParams.get("code");
@@ -139,11 +142,19 @@ export const authService = {
       throw new Error(
         "The verification link is missing its code. Open the newest link on the device where you requested it.",
       );
-    await withIdentityOperation(async () => {
+    if (callbackAttempt?.code === code) return callbackAttempt.promise;
+    const task = withIdentityOperation(async () => {
       const { error } =
         await requireSupabase().auth.exchangeCodeForSession(code);
       if (error) throw error;
     });
+    callbackAttempt = { code, promise: task };
+    try {
+      await task;
+    } catch (error) {
+      if (callbackAttempt?.code === code) callbackAttempt = undefined;
+      throw error;
+    }
   },
   async signOut(expectedOwnerId?: string): Promise<void> {
     const generation = getAccountGeneration();

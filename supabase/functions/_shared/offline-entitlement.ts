@@ -4,7 +4,7 @@ export const OFFLINE_ENTITLEMENT_MAX_AGE_MS = 48 * 60 * 60 * 1000;
 export const offlineClaimsSchema = z.object({
   version: z.literal(1), sub: z.uuid(), pro: z.boolean(),
   verifiedAt: z.string().datetime(), expiresAt: z.string().datetime(),
-  aud: z.literal('daywrite-offline-v1'),
+  aud: z.literal('daywrite-google-play-offline-v1'),
 }).strict();
 export type OfflineTicket = { payload: string; signature: string };
 type VerifiedStatus = { ownerId: string; pro: boolean; verifiedAt: string; subscriptionExpiresAt: string | null };
@@ -25,7 +25,7 @@ export function offlineClaims(status: VerifiedStatus) {
   const expiry = pro ? Math.min(subscriptionExpiry, verified + OFFLINE_ENTITLEMENT_MAX_AGE_MS) : verified + OFFLINE_ENTITLEMENT_MAX_AGE_MS;
   return offlineClaimsSchema.parse({
     version: 1, sub: status.ownerId, pro, verifiedAt: new Date(verified).toISOString(),
-    expiresAt: new Date(expiry).toISOString(), aud: 'daywrite-offline-v1',
+    expiresAt: new Date(expiry).toISOString(), aud: 'daywrite-google-play-offline-v1',
   });
 }
 

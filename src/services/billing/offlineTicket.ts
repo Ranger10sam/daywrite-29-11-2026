@@ -24,7 +24,7 @@ const claimsSchema = z
     pro: z.boolean(),
     verifiedAt: z.string().datetime(),
     expiresAt: z.string().datetime(),
-    aud: z.literal("daywrite-offline-v1"),
+    aud: z.literal("daywrite-google-play-offline-v1"),
   })
   .strict();
 export type OfflineClaims = z.infer<typeof claimsSchema>;

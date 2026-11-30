@@ -36,7 +36,7 @@ const claims = {
   pro: true,
   verifiedAt: new Date(now).toISOString(),
   expiresAt: new Date(now + OFFLINE_TICKET_MAX_AGE_MS).toISOString(),
-  aud: "daywrite-offline-v1",
+  aud: "daywrite-google-play-offline-v1",
 };
 function ticketFor(patch: Record<string, unknown> = {}) {
   const payload = Buffer.from(JSON.stringify({ ...claims, ...patch }));

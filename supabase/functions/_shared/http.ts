@@ -10,15 +10,20 @@ export function env(name: string): string {
   return value;
 }
 export function adminClient() {
-  return createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), {
+  return createClient(env('SUPABASE_URL'), namedPlatformKey('SUPABASE_SECRET_KEYS') || env('SUPABASE_SERVICE_ROLE_KEY'), {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+}
+function namedPlatformKey(name:string):string|undefined {
+ const raw=Deno.env.get(name);if(!raw)return undefined;
+ try{const value=JSON.parse(raw);return Object.values(value).find((key):key is string=>typeof key==='string'&&key.length>0);}
+ catch{throw new HttpError(503,'Platform API key configuration is invalid.');}
 }
 export async function authenticated(request: Request) {
   const authorization = request.headers.get('Authorization') ?? '';
   if (!authorization.startsWith('Bearer ')) throw new HttpError(401, 'Sign in to continue.');
   const token = authorization.slice(7);
-  const client = createClient(env('SUPABASE_URL'), Deno.env.get('SUPABASE_PUBLISHABLE_KEY') || env('SUPABASE_ANON_KEY'), {
+  const client = createClient(env('SUPABASE_URL'), Deno.env.get('SUPABASE_PUBLISHABLE_KEY') || namedPlatformKey('SUPABASE_PUBLISHABLE_KEYS') || env('SUPABASE_ANON_KEY'), {
     global: { headers: { Authorization: authorization } },
     auth: { persistSession: false, autoRefreshToken: false },
   });

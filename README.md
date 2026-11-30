@@ -2,7 +2,7 @@
 
 An Android-first, local-first adaptive goal companion built with Expo SDK 58, React Native, Expo Router and strict TypeScript. Describe an ambition, review a roadmap, speak or type what happened, and confirm accurate progress without starting a timer.
 
-This is an implementation in the supplied, initially empty repository. It is **unreleased**. Working local code and test results do not imply that Supabase, Google Play, RevenueCat, legal pages or a signed Android build have been deployed or verified.
+This is an implementation in the supplied, initially empty repository. It is **unreleased**. Working local code and test results do not imply that Supabase, Google Play, Brevo, OpenAI, legal pages or a signed Android build have been deployed or verified.
 
 The adaptive revamp includes reviewed activity capture, nested roadmaps, book positions and completed-book targets, habits, optional check-ins, capacity-aware guidance, corrections/undo, versioned migration and owner-isolated cloud sync. Existing session plans remain available. See [the architecture and evidence boundaries](docs/adaptive-revamp.md) and QA_CHECKLIST.md for what has actually been verified.
 
@@ -21,6 +21,8 @@ Android voice uses the OS speech recognition service after agreement and microph
 Data upgrades from v1 to v2 without resetting journeys, progress, notes, owners or the legacy outbox. New backups are v2; v1 backups remain importable. Older app versions cannot open the newer native database safely. Keep an exported backup before upgrading across PCs. Git transfers source, not your device database.
 
 ## Run locally
+
+For real OpenAI, Brevo email, Google Play license-test purchases and two-device testing, follow the complete [end-to-end setup guide](docs/end-to-end-testing.md). Use `npm run dev:local` for guest/mock work and `npm run dev:e2e` for real Auth/AI. Private credentials belong in `.env.server` and Supabase secrets; the app `.env` contains only public configuration. The Google Play integration is direct; no RevenueCat SDK/account is required.
 
 ### Development without login (default)
 
@@ -74,7 +76,7 @@ For Android, install Android Studio/SDK and Java compatible with the selected Ex
 npm run android
 ```
 
-Native widgets, SecureStore, notifications, RevenueCat and achievement PNG sharing require a **development or release build**. Expo Go is not the verification environment for these features.
+Native widgets, SecureStore, notifications, Google Play Billing and achievement PNG sharing require a **development or release build**. Expo Go is not the verification environment for these features.
 
 ## Implemented flows
 
@@ -87,7 +89,7 @@ Native widgets, SecureStore, notifications, RevenueCat and achievement PNG shari
 - Authenticated Supabase email flows, verification/reset links, SecureStore session persistence, logout and recent-auth account deletion.
 - Authenticated, schema-validated planning gateway with offline fallback, per-user/feature quotas, caching and a global daily AI reservation budget.
 - Four persistent Android widgets and timezone/quiet-hour-aware reminders. Widget refresh timing is controlled by Android.
-- Monthly/yearly RevenueCat offerings, actual localized prices/trials from Play, restore/manage controls and server-verified expiring Pro access.
+- Monthly/yearly Google Play offerings, actual localized prices/trials from Play, restore/manage controls and server-verified expiring Pro access.
 - Optional account-bound Ed25519 tickets for up to 48 hours of verified offline Pro access; no local flag or backup can grant it.
 - Pro themes and explicit Free editable selection after downgrade; no existing data is deleted on expiration.
 - Reviewed achievement preview, native image share, portable JSON backups and password-protected authenticated encryption with import preview and deduplication.
@@ -95,18 +97,18 @@ Native widgets, SecureStore, notifications, RevenueCat and achievement PNG shari
 
 ## Configuration and secret boundaries
 
-Copy `.env.example`. All `EXPO_PUBLIC_` values are bundled into the app and must be safe to disclose. Never put an AI provider key, RevenueCat REST secret, Supabase service key or signing key there.
+Copy `.env.example`. All `EXPO_PUBLIC_` values are bundled into the app and must be safe to disclose. Never put an OpenAI/Brevo key, Google service-account key, Supabase service key or signing key there.
 
 | Configuration | Purpose |
 | --- | --- |
 | `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Cloud accounts and authenticated API access |
 | `EXPO_PUBLIC_AI_MODE=mock` | Offline rule-based app planning; default |
-| `EXPO_PUBLIC_AI_MODE=remote` | Call the authenticated gateway; deterministic fallback on failure |
+| `EXPO_PUBLIC_AI_MODE=remote` | Call the authenticated gateway; keep conversational drafts/manual entry on failure |
 | `AI_PROVIDER=mock` / `remote` | Server provider choice, independent of client mode |
-| `AI_MODEL`, `AI_API_BASE_URL`, `AI_API_KEY` | Server-only OpenAI-compatible gateway configuration |
+| `AI_MODEL`, `AI_API_BASE_URL`, `OPENAI_API_KEY` | Server-only OpenAI-compatible gateway configuration |
 | `AI_DAILY_TOKEN_BUDGET` | Server-wide daily reservation bound, in addition to per-user quotas |
-| `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` | RevenueCat public Android SDK key |
-| `REVENUECAT_SECRET_API_KEY`, `REVENUECAT_WEBHOOK_SECRET` | Server-only purchase verification and authenticated webhook |
+| `EXPO_PUBLIC_GOOGLE_PLAY_PRODUCT_IDS`, `EXPO_PUBLIC_GOOGLE_PLAY_BASE_PLAN_IDS` | Google Play product/base-plan identifiers |
+| `GOOGLE_PLAY_SERVICE_ACCOUNT_BASE64`, `GOOGLE_PLAY_RTDN_*` | Server-only direct Google verification and signed lifecycle notifications |
 | `EXPO_PUBLIC_ENTITLEMENT_PUBLIC_KEY` | Bundled raw Ed25519 public key in 64 hexadecimal characters; verifies offline tickets |
 | `OFFLINE_ENTITLEMENT_PRIVATE_KEY_PKCS8` | Server-only PKCS8 DER base64 signing key; generate using the owner-invoked script |
 | `EXPO_PUBLIC_POSTHOG_KEY`, `EXPO_PUBLIC_POSTHOG_HOST` | Optional analytics, inactive until consent |
@@ -114,7 +116,7 @@ Copy `.env.example`. All `EXPO_PUBLIC_` values are bundled into the app and must
 
 `https://formabit.in/api` has not been configured or assumed to exist. Use the Supabase functions deployment until the owner provisions and verifies authenticated domain routing. Public policy source is in `web/`; the owner must review and deploy it before linking it from a public release.
 
-See [backend setup](docs/backend.md) and [native setup](docs/native.md) for exact Supabase, Play, RevenueCat, webhook, email-link and device steps. See [architecture](ARCHITECTURE.md) for transaction, conflict and privacy boundaries.
+See [backend setup](docs/backend.md) and [native setup](docs/native.md) for exact Supabase, Play, Brevo, webhook, email-link and device steps. See [architecture](ARCHITECTURE.md) for transaction, conflict and privacy boundaries.
 
 ## Checks
 
@@ -148,7 +150,7 @@ No signing secrets belong in the repository. No build has been uploaded to Googl
 ## Known limits and required owner actions
 
 1. Provision Supabase, run the real pgTAP suite, configure SMTP/redirects, deploy functions and exercise real sign-in/deletion/sync from two devices.
-2. Configure the Play monthly/yearly products and eligible seven-day offer, RevenueCat `pro` mapping and authenticated webhook. Test production-equivalent sandbox purchase, restore, renewal, cancellation, grace, refund, expiry and transfer. Sandbox entitlements cannot grant production server access.
+2. Configure the Play monthly/yearly products and eligible seven-day offer, direct Google subscription verification and authenticated RTDN. Test production-equivalent sandbox purchase, restore, renewal, cancellation, grace, refund, expiry and transfer. Sandbox entitlements cannot grant production server access.
 3. Install/build/test on Android. Confirm widget launcher rendering and process-death/day-transition behavior, notification permissions/quiet hours/DST, native PNG sharing, keyboard/back behavior, font scaling and reduced motion. Measure startup, memory and frame timing on representative hardware.
 4. Review and deploy policies at `formabit.in/privacy`, `/terms`, `/delete-account`, `/support`. Provide actual operator, jurisdiction, effective date, retention and support/deletion procedures. Review Data Safety and current Play requirements in the console.
 5. Native persistence configures SQLCipher, supplies a device-bound secure key before any reads, and refuses to open if `PRAGMA cipher_version` is unavailable. This ordering and failure behavior are tested with a mocked native boundary; **actual native encryption is unverified until the Android build is tested**. Browser preview storage remains localStorage. OS backup is disabled to prevent restoring an encrypted DB without its key; use cloud sync or an exported backup for recovery. Earlier development `daywrite.db` files are preserved rather than silently migrated; export them with the earlier build and import into the encrypted build. Large histories still load as an owner snapshot and need profiling before scale.

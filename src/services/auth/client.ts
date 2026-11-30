@@ -3,13 +3,13 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import * as SecureStore from "expo-secure-store";
 import { splitSecureValue } from "./chunks";
 import { isLocalOnlyDevelopment } from "../../config/development";
+import { authWebStorage } from "./webSession";
 
 // Native sessions never enter SQLite, exports, logs, or analytics. Session-sized
 // strings are split because some Android keystores reject values above 2 KB.
 const secureStorage = {
   async getItem(key: string): Promise<string | null> {
-    if (Platform.OS === "web")
-      return globalThis.sessionStorage?.getItem(key) ?? null;
+    if (Platform.OS === "web") return authWebStorage.getItem(key);
     const manifest = await SecureStore.getItemAsync(key);
     if (!manifest) return null;
     let parsed: unknown;
@@ -46,7 +46,7 @@ const secureStorage = {
   },
   async setItem(key: string, value: string): Promise<void> {
     if (Platform.OS === "web") {
-      globalThis.sessionStorage?.setItem(key, value);
+      authWebStorage.setItem(key, value);
       return;
     }
     const parts = splitSecureValue(value);
@@ -77,7 +77,7 @@ const secureStorage = {
   },
   async removeItem(key: string): Promise<void> {
     if (Platform.OS === "web") {
-      globalThis.sessionStorage?.removeItem(key);
+      authWebStorage.removeItem(key);
       return;
     }
     const manifest = await SecureStore.getItemAsync(key);

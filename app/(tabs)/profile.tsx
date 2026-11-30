@@ -60,6 +60,13 @@ export default function Profile() {
     });
   return (
     <Screen title="Your little corner" subtitle="Make Daywrite feel like you.">
+      {(__DEV__ || process.env.EXPO_PUBLIC_SHOW_TEST_TOOLS === "true") && (
+        <Button
+          label="Integration checks"
+          variant="secondary"
+          onPress={() => router.push("/settings/testing")}
+        />
+      )}
       <Card>
         <View style={styles.row}>
           <View style={[styles.iconDisc, { backgroundColor: t.primary }]}>
@@ -180,10 +187,23 @@ export default function Profile() {
       <Card>
         <Label muted>App mode · Widgets always follow your device</Label>
         <View style={styles.wrap}>
-          {([["system", "System"], ["light", "Light"], ["dark", "Dark"]] as const).map(([appearance, label]) => (
-            <Chip key={appearance} label={label}
-              selected={(p.appearance ?? (p.theme === "midnight" && pro ? "dark" : "system")) === appearance}
-              onPress={() => update({ appearance })} />
+          {(
+            [
+              ["system", "System"],
+              ["light", "Light"],
+              ["dark", "Dark"],
+            ] as const
+          ).map(([appearance, label]) => (
+            <Chip
+              key={appearance}
+              label={label}
+              selected={
+                (p.appearance ??
+                  (p.theme === "midnight" && pro ? "dark" : "system")) ===
+                appearance
+              }
+              onPress={() => update({ appearance })}
+            />
           ))}
         </View>
         <View style={styles.wrap}>
@@ -202,7 +222,12 @@ export default function Profile() {
               selected={p.theme === theme && (pro || theme === "mint")}
               onPress={() =>
                 theme === "mint" || pro
-                  ? update({ theme, ...(theme === "midnight" ? { appearance: "dark" as const } : {}) })
+                  ? update({
+                      theme,
+                      ...(theme === "midnight"
+                        ? { appearance: "dark" as const }
+                        : {}),
+                    })
                   : router.push("/subscription")
               }
             />

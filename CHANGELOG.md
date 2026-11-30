@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-30 — Real-service development and direct Play billing
+
+- Removed the intermediary billing SDK; added native Google Play Billing 9.1.0, authenticated account binding, server verification/acknowledgement and signed Google RTDN processing.
+- Added signed Supabase email delivery through Brevo, configurable PKCE callbacks and cross-tab web verifier handling.
+- Configured the private OpenAI gateway with bounded requests, token-budget reservations and isolated development quotas.
+- Added separate public/server env templates, non-overwriting setup, local/real-service run modes, Android test build profiles and integration diagnostics.
+- Added docs/end-to-end-testing.md with owner configuration and real-service/device acceptance steps. Live credentials, deployment and native purchase verification remain owner setup requirements.
+
 ## 1.0.0 — 2026-11-29 (implementation, unreleased)
 
 - Added `npm run dev`, local/physical Android and EAS development build commands, non-overwriting `.env` setup and a development-only opt-in switch for real authentication/email testing.

@@ -32,7 +32,14 @@
     "check:config": "node scripts/check-config.mjs",
     "check": "npm run typecheck && npm run lint && npm test && npm run check:config",
     "build:android": "npx --yes eas-cli@27.11.0 build --platform android --profile production",
-    "prebuild": "expo prebuild --platform android"
+    "prebuild": "expo prebuild --platform android",
+    "dev:local": "node scripts/run-dev.mjs local",
+    "dev:e2e": "node scripts/run-dev.mjs e2e",
+    "web:e2e": "node scripts/run-dev.mjs e2e-web",
+    "dev:build:e2e": "npx --yes eas-cli@27.11.0 build --platform android --profile e2e",
+    "build:android:play-test": "npx --yes eas-cli@27.11.0 build --platform android --profile play-test",
+    "setup:services": "node scripts/setup-services.mjs",
+    "doctor:e2e": "node scripts/doctor-e2e.mjs"
   },
   "dependencies": {
     "@expo-google-fonts/fredoka": "^0.4.1",
@@ -67,7 +74,6 @@
     "react-dom": "^19.3.0",
     "react-native": "0.88.1",
     "react-native-gesture-handler": "~3.3.0",
-    "react-native-purchases": "^12.0.0",
     "react-native-reanimated": "^4.7.1",
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.30.1",

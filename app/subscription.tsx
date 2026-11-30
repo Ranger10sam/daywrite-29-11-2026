@@ -60,7 +60,7 @@ export default function Subscription() {
     setMessage(
       e.isPro
         ? "Your Pro access is verified. Make yourself at home."
-        : "No active Pro entitlement is verified yet. If you just purchased, allow the secure webhook to arrive, then refresh access.",
+        : "No active Google Play subscription is verified yet. If payment is pending, wait for approval. If payment completed, use Restore purchases or refresh access; do not purchase again.",
     );
   };
   const offer = offers.find((o) => o.id === selected);

@@ -7,8 +7,21 @@ import expo.modules.kotlin.Promise
 
 class DaywriteWidgetsModule : Module() {
   private val voice = VoiceCapture()
+  private val billing = PlayBilling()
   override fun definition() = ModuleDefinition {
     Name("DaywriteWidgets")
+    AsyncFunction("playOffers") { products: List<String>, promise: Promise ->
+      val context=appContext.reactContext
+      if(context==null)promise.reject("PLAY_CONTEXT","No application context.",null) else billing.offers(context,products,promise)
+    }
+    AsyncFunction("playPurchase") { product: String, basePlan: String, offer: String?, account: String, promise: Promise ->
+      val activity=appContext.currentActivity
+      if(activity==null)promise.reject("PLAY_CONTEXT","Open the app before purchasing.",null) else billing.purchase(activity,product,basePlan,offer,account,promise)
+    }
+    AsyncFunction("playRestore") { promise: Promise ->
+      val context=appContext.reactContext
+      if(context==null)promise.reject("PLAY_CONTEXT","No application context.",null) else billing.restore(context,promise)
+    }
     AsyncFunction("startVoice") { promise: Promise ->
       val context = appContext.reactContext
       if (context == null) promise.reject("VOICE_CONTEXT", "No active application context.", null)
@@ -16,7 +29,7 @@ class DaywriteWidgetsModule : Module() {
     }
     AsyncFunction("stopVoice") { voice.stop() }
     AsyncFunction("cancelVoice") { voice.cancel() }
-    OnDestroy { voice.cancel() }
+    OnDestroy { voice.cancel(); billing.destroy() }
     AsyncFunction("updateSnapshot") { json: String ->
       require(json.length <= 500_000) { "Widget snapshot is too large" }
       val snapshot = JSONObject(json)

@@ -1,7 +1,16 @@
 project_id = "daywrite"
 
+[functions.send-auth-email]
+verify_jwt = false
+[functions.google-play-rtdn]
+verify_jwt = false
+[functions.register-play-account]
+verify_jwt = false
+[functions.integration-status]
+verify_jwt = false
+
 [functions.interpret-update]
-verify_jwt = true
+verify_jwt = false
 
 [api]
 enabled = true
@@ -17,7 +26,7 @@ major_version = 17
 [auth]
 enabled = true
 site_url = "https://formabit.in"
-additional_redirect_urls = ["daywrite://auth/callback", "daywrite://auth/reset-password"]
+additional_redirect_urls = ["daywrite://auth/callback", "daywrite://auth/reset-password", "http://localhost:8081/auth/callback"]
 enable_signup = true
 
 [auth.email]
@@ -28,22 +37,22 @@ double_confirm_changes = true
 [functions.revenuecat-webhook]
 verify_jwt = false
 
-# Handlers independently verify the supplied JWT with Auth.getUser().
+# All user handlers require Authorization and independently verify the exact JWT with Auth.getUser(). Gateway legacy JWT validation is disabled for modern signing-key compatibility; these routes are NOT anonymous. Signed Brevo/PubSub hooks use their own verification.
 [functions.plan-journey]
-verify_jwt = true
+verify_jwt = false
 [functions.refresh-missions]
-verify_jwt = true
+verify_jwt = false
 [functions.analyze-progress]
-verify_jwt = true
+verify_jwt = false
 [functions.suggest-adaptation]
-verify_jwt = true
+verify_jwt = false
 [functions.rescue-journey]
-verify_jwt = true
+verify_jwt = false
 [functions.generate-insight]
-verify_jwt = true
+verify_jwt = false
 [functions.sync]
-verify_jwt = true
+verify_jwt = false
 [functions.delete-account]
-verify_jwt = true
+verify_jwt = false
 [functions.refresh-entitlement]
-verify_jwt = true
+verify_jwt = false

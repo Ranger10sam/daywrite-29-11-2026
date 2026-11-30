@@ -1,19 +1,54 @@
 {
-  "cli": { "version": ">= 16.0.0", "appVersionSource": "remote" },
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
   "build": {
+    "e2e": {
+      "extends": "development",
+      "environment": "development",
+      "env": {
+        "EXPO_PUBLIC_DEV_AUTH_ENABLED": "true",
+        "EXPO_PUBLIC_AI_MODE": "remote",
+        "EXPO_PUBLIC_SHOW_TEST_TOOLS": "true"
+      }
+    },
+    "play-test": {
+      "extends": "production",
+      "environment": "preview",
+      "env": {
+        "EXPO_PUBLIC_DEV_AUTH_ENABLED": "true",
+        "EXPO_PUBLIC_AI_MODE": "remote",
+        "EXPO_PUBLIC_SHOW_TEST_TOOLS": "true"
+      }
+    },
     "development": {
       "developmentClient": true,
       "distribution": "internal",
-      "android": { "buildType": "apk" }
+      "android": {
+        "buildType": "apk"
+      }
     },
     "preview": {
       "distribution": "internal",
-      "android": { "buildType": "apk" }
+      "android": {
+        "buildType": "apk"
+      }
     },
     "production": {
+      "environment": "production",
+      "env": {
+        "EXPO_PUBLIC_DEV_AUTH_ENABLED": "true",
+        "EXPO_PUBLIC_AI_MODE": "remote",
+        "EXPO_PUBLIC_SHOW_TEST_TOOLS": "false"
+      },
       "autoIncrement": true,
-      "android": { "buildType": "app-bundle" }
+      "android": {
+        "buildType": "app-bundle"
+      }
     }
   },
-  "submit": { "production": {} }
+  "submit": {
+    "production": {}
+  }
 }

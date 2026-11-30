@@ -31,7 +31,7 @@ Deno.test('standard Ed25519 signs exact payload bytes and rejects tampering or a
   const signature = decode(ticket.signature);
   assert(await crypto.subtle.verify('Ed25519', pair.publicKey, signature, bytes));
   const payload = JSON.parse(new TextDecoder().decode(bytes));
-  assert(payload.sub === ownerId && payload.aud === 'daywrite-offline-v1' && payload.version === 1);
+  assert(payload.sub === ownerId && payload.aud === 'daywrite-google-play-offline-v1' && payload.version === 1);
   bytes[0] ^= 1;
   assert(!(await crypto.subtle.verify('Ed25519', pair.publicKey, signature, bytes)));
   const other = await crypto.subtle.generateKey({ name: 'Ed25519' }, false, ['sign', 'verify']) as CryptoKeyPair;

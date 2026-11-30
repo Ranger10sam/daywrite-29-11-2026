@@ -1,4 +1,6 @@
-import { Linking, Platform } from "react-native";
+import { Linking } from "react-native";
+import { sha256 } from "@noble/hashes/sha2.js";
+import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
 import { isLocalOnlyDevelopment } from "../../config/development";
 import { z } from "zod";
 import { requireSupabase } from "../auth/client";
@@ -11,7 +13,7 @@ import {
   readOfflineEntitlement,
   getOfflineDenialRevision,
 } from "./offlineCache";
-
+import { playStore } from "./play";
 export interface SubscriptionOffer {
   id: string;
   period: "monthly" | "yearly";
@@ -33,9 +35,7 @@ const free = (ownerId: string | null = null): VerifiedEntitlement => ({
   verifiedAt: new Date().toISOString(),
   source: "unavailable",
 });
-let configuredUser: string | null = null;
 let purchaseQueue: Promise<unknown> = Promise.resolve();
-type PurchasesSDK = typeof import("react-native-purchases").default;
 async function stillCurrent(
   ownerId: string,
   generation: number,
@@ -86,90 +86,74 @@ function definitiveAuthDenial(error: unknown): boolean {
     )
   );
 }
-async function purchases(ownerId: string, generation: number) {
-  if (Platform.OS !== "android")
-    throw new Error(
-      "Subscriptions are available in the Android development or Play build.",
-    );
-  const apiKey = process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY;
-  if (!apiKey || apiKey.startsWith("test_"))
-    throw new Error("Google Play subscriptions have not been configured.");
-  const { data } = await requireSupabase().auth.getUser();
-  if (
-    !data.user ||
-    data.user.id !== ownerId ||
-    !(await stillCurrent(ownerId, generation))
-  )
-    throw new Error(
-      "Sign in before purchasing so your subscription can be restored securely.",
-    );
-  const { default: Purchases } = await import("react-native-purchases");
-  if (!(await stillCurrent(ownerId, generation)))
-    throw new Error("Your account changed. Open subscription options again.");
-  if (!configuredUser) {
-    Purchases.configure({ apiKey, appUserID: data.user.id });
-    configuredUser = data.user.id;
-  } else if (configuredUser !== data.user.id) {
-    await Purchases.logIn(data.user.id);
-    configuredUser = data.user.id;
-  }
-  return Purchases;
-}
+
 function withPurchases<T>(
   operation: (
-    sdk: PurchasesSDK,
     ownerId: string,
     generation: number,
+    accountId: string,
   ) => Promise<T>,
 ): Promise<T> {
   const generation = getAccountGeneration();
   const task = purchaseQueue.then(async () => {
+    if (isLocalOnlyDevelopment())
+      throw new Error(
+        "Use npm run dev:e2e and sign in to test real Google Play purchases.",
+      );
     const account = await getOfflineAccount();
     if (!account || generation !== getAccountGeneration())
+      throw new Error("Sign in before purchasing or restoring.");
+    const client = requireSupabase();
+    const { data: auth, error: authError } = await client.auth.getUser();
+    if (
+      authError ||
+      auth.user?.id !== account.ownerId ||
+      !(await stillCurrent(account.ownerId, generation))
+    )
+      throw new Error("Your account changed. Reopen subscription options.");
+    const registration = await client.functions.invoke(
+      "register-play-account",
+      { body: {} },
+    );
+    if (registration.error)
       throw new Error(
-        "Sign in to the account you want to use for this subscription.",
+        "Secure purchase identity is unavailable. Deploy register-play-account and retry.",
       );
-    const sdk = await purchases(account.ownerId, generation);
-    return operation(sdk, account.ownerId, generation);
+    const { accountId } = z
+      .object({ accountId: z.string().regex(/^[a-f0-9]{64}$/) })
+      .parse(registration.data);
+    if (accountId !== bytesToHex(sha256(utf8ToBytes(account.ownerId))))
+      throw new Error(
+        "Your signed-in purchase identity changed. Reopen subscription options before buying.",
+      );
+    if (!(await stillCurrent(account.ownerId, generation)))
+      throw new Error("Your account changed. Nothing was purchased.");
+    return operation(account.ownerId, generation, accountId);
   });
   purchaseQueue = task.catch(() => undefined);
   return task;
 }
+async function verifyToken(token: string, ownerId: string, generation: number) {
+  if (!(await stillCurrent(ownerId, generation)))
+    throw new Error(
+      "Your account changed. Restore the purchase in the original account.",
+    );
+  const result = await requireSupabase().functions.invoke(
+    "refresh-entitlement",
+    { body: { purchaseToken: token } },
+  );
+  if (result.error)
+    throw new Error(
+      "The store purchase needs server verification. Your purchase is recoverable: use Restore purchases before buying again.",
+    );
+}
 export const billingService = {
   async getOffers(): Promise<SubscriptionOffer[]> {
-    return withPurchases(async (Purchases, ownerId, generation) => {
-      const offerings = await Purchases.getOfferings();
-      if (!(await stillCurrent(ownerId, generation)))
-        throw new Error("Your account changed. Refresh subscription options.");
-      return (offerings.current?.availablePackages ?? [])
-        .flatMap<SubscriptionOffer>((pack) => {
-          const period =
-            pack.packageType === "MONTHLY"
-              ? "monthly"
-              : pack.packageType === "ANNUAL"
-                ? "yearly"
-                : null;
-          if (!period) return [];
-          // An Android free phase is advertised only when returned as applicable by Play.
-          const options = pack.product.defaultOption;
-          const phase = options?.freePhase;
-          const trialDescription = phase
-            ? `${phase.billingPeriod.value} ${phase.billingPeriod.unit.toLowerCase()} free trial, then ${pack.product.priceString}/${period === "monthly" ? "month" : "year"}`
-            : null;
-          return [
-            {
-              id: pack.identifier,
-              period,
-              price: pack.product.priceString,
-              description: pack.product.description,
-              trialDescription,
-            },
-          ];
-        })
-        .filter(
-          (offer, index, all) =>
-            all.findIndex((other) => other.period === offer.period) === index,
-        );
+    return withPurchases(async (owner, generation) => {
+      const offers = await playStore.getOffers();
+      if (!(await stillCurrent(owner, generation)))
+        throw new Error("Your account changed. Refresh offers.");
+      return offers;
     });
   },
   async refreshEntitlement(): Promise<VerifiedEntitlement> {
@@ -204,13 +188,14 @@ export const billingService = {
         .catch(() => null);
       const { data, error } = await client
         .from("user_entitlements")
-        .select("active,expires_at,verified_at,environment")
+        .select("active,expires_at,verified_at,environment,provider")
         .eq("owner_id", auth.user.id)
         .maybeSingle();
       if (error) throw error;
       const row = z
         .object({
           active: z.boolean(),
+          provider: z.string().default("legacy"),
           expires_at: z.string().nullable(),
           verified_at: z.string(),
           environment: z.enum(["PRODUCTION", "SANDBOX"]),
@@ -222,10 +207,12 @@ export const billingService = {
       ).catch(() => ({ data: null, error: true }));
       if (policy.error && definitiveAuthDenial(policy.error))
         throw policy.error;
-      const active = liveServerGrantsPro(
-        row,
-        typeof policy.data === "boolean" ? policy.data : null,
-      );
+      const active =
+        row?.provider === "google_play" &&
+        liveServerGrantsPro(
+          row,
+          typeof policy.data === "boolean" ? policy.data : null,
+        );
       if (!(await stillCurrent(ownerId, generation))) return free();
       if (getOfflineDenialRevision(ownerId) > startedDenialRevision)
         return free(ownerId);
@@ -288,38 +275,50 @@ export const billingService = {
       return free();
     }
   },
+
   async purchase(offerId: string): Promise<VerifiedEntitlement> {
-    return withPurchases(async (Purchases, ownerId, generation) => {
-      const packages =
-        (await Purchases.getOfferings()).current?.availablePackages ?? [];
-      const pack = packages.find(
-        (item) =>
-          item.identifier === offerId &&
-          ["MONTHLY", "ANNUAL"].includes(item.packageType),
-      );
-      if (!pack)
+    return withPurchases(async (ownerId, generation, accountId) => {
+      const owned = await playStore.restore();
+      if (
+        owned.some((p) => p.state === "purchased" && p.accountId === accountId)
+      )
         throw new Error(
-          "This subscription offer has changed. Please refresh the options.",
+          "An existing subscription was found. Restore it or manage your Google Play subscription instead of buying again.",
         );
       if (!(await stillCurrent(ownerId, generation)))
+        throw new Error("Your account changed. Nothing was purchased.");
+      const purchase = await playStore.purchase(offerId, accountId);
+      if (purchase.state === "pending")
         throw new Error(
-          "Your account changed before the purchase. Nothing was purchased.",
+          "Your purchase is pending Google Play approval. Pro will activate after payment completes and is verified. Do not purchase again.",
         );
-      await Purchases.purchasePackage(pack);
-      // RevenueCat acknowledges the Play purchase. A callback is never authority
-      // for Pro: the authenticated server row is written by verified webhooks.
+      if (purchase.accountId !== accountId)
+        throw new Error(
+          "The purchase account could not be matched. Restore it in the original Daywrite account.",
+        );
+      if (!(await stillCurrent(ownerId, generation))) return free(ownerId);
+      await verifyToken(purchase.token, ownerId, generation);
       return (await stillCurrent(ownerId, generation))
         ? billingService.refreshEntitlement()
         : free(ownerId);
     });
   },
   async restore(): Promise<VerifiedEntitlement> {
-    return withPurchases(async (Purchases, ownerId, generation) => {
-      if (!(await stillCurrent(ownerId, generation)))
+    return withPurchases(async (ownerId, generation, accountId) => {
+      const purchases = await playStore.restore();
+      for (const p of purchases) {
+        if (!(await stillCurrent(ownerId, generation))) return free(ownerId);
+        if (p.state === "purchased" && p.accountId === accountId)
+          await verifyToken(p.token, ownerId, generation);
+      }
+      if (
+        purchases.some(
+          (p) => p.state === "purchased" && p.accountId !== accountId,
+        )
+      )
         throw new Error(
-          "Your account changed before restore. Please try again.",
+          "A purchase belongs to another Daywrite account. Sign in to the purchasing account to restore it.",
         );
-      await Purchases.restorePurchases();
       return (await stillCurrent(ownerId, generation))
         ? billingService.refreshEntitlement()
         : free(ownerId);
@@ -329,37 +328,5 @@ export const billingService = {
     await Linking.openURL(
       "https://play.google.com/store/account/subscriptions?package=com.ranger10sam.daywritemobile",
     );
-  },
-};
-
-export const mockBillingAdapter = {
-  async getOffers(): Promise<SubscriptionOffer[]> {
-    if (!__DEV__ || process.env.EXPO_PUBLIC_BILLING_MODE !== "mock")
-      throw new Error(
-        "Mock billing is restricted to explicit development mode.",
-      );
-    return [
-      {
-        id: "mock-monthly",
-        period: "monthly",
-        price: "Development preview",
-        description: "No purchase is made.",
-        trialDescription: null,
-      },
-      {
-        id: "mock-yearly",
-        period: "yearly",
-        price: "Development preview",
-        description: "No purchase is made.",
-        trialDescription: null,
-      },
-    ];
-  },
-  async purchase(): Promise<VerifiedEntitlement> {
-    if (!__DEV__) throw new Error("Mock billing is unavailable.");
-    return free();
-  },
-  async restore(): Promise<VerifiedEntitlement> {
-    return free();
   },
 };

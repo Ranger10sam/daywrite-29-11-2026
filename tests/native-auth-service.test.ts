@@ -26,6 +26,7 @@ const state = vi.hoisted(() => {
     signOut: vi.fn(),
     update: vi.fn(),
     invoke: vi.fn(),
+    exchange: vi.fn(async () => ({ error: null })),
   };
 });
 vi.mock("../src/services/auth/context", () => ({
@@ -50,6 +51,7 @@ vi.mock("../src/services/auth/client", () => ({
       signInWithPassword: state.signIn,
       signOut: state.signOut,
       updateUser: state.update,
+      exchangeCodeForSession: state.exchange,
     },
     functions: { invoke: state.invoke },
   }),
@@ -68,6 +70,24 @@ beforeEach(() => {
   });
 });
 describe("account-approved authentication mutations with mocked Supabase", () => {
+  it("exchanges a one-use email code once when the root and callback route both receive it", async () => {
+    await Promise.all([
+      authService.handleCallback(
+        "daywrite://auth/callback?code=one-use-code-test",
+      ),
+      authService.handleCallback(
+        "daywrite://auth/callback?code=one-use-code-test",
+      ),
+    ]);
+    expect(state.exchange).toHaveBeenCalledTimes(1);
+    expect(state.exchange).toHaveBeenCalledWith("one-use-code-test");
+  });
+  it("ignores verification codes from an unconfigured callback origin", async () => {
+    await authService.handleCallback(
+      "https://attacker.example/auth/callback?code=foreign",
+    );
+    expect(state.exchange).not.toHaveBeenCalled();
+  });
   it("refuses to sign out a different account", async () => {
     await expect(authService.signOut(state.b.user.id)).rejects.toThrow(
       "account changed",

@@ -15,7 +15,16 @@ export async function invokeAuthenticated<T>(
       "Your account changed. Please retry this action in the current account.",
     );
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 20000);
+  const aiRequest = [
+    "interpret-update",
+    "plan-journey",
+    "refresh-missions",
+    "analyze-progress",
+    "suggest-adaptation",
+    "rescue-journey",
+    "generate-insight",
+  ].includes(endpoint);
+  const timer = setTimeout(() => controller.abort(), aiRequest ? 45000 : 20000);
   try {
     const body = z.record(z.string(), z.unknown()).parse(input);
     const { data, error } = await client.functions.invoke(endpoint, {

@@ -34,4 +34,9 @@ try {
   const companionSuite=await Deno.readTextFile(new URL('./companion-smoke.sql',import.meta.url));
   await db.exec(companionSuite);
   console.log(`${companionSuite.match(/^select pg_temp\.(assert_true|expect_error)/gm)?.length??0} companion SQL assertions passed.`);
+  await db.exec(await Deno.readTextFile(new URL('../migrations/202611300002_google_play.sql',import.meta.url)));
+  await db.exec(await Deno.readTextFile(new URL('../migrations/202611300003_provider_testing.sql',import.meta.url)));
+  const billingSuite=await Deno.readTextFile(new URL('./google-play-smoke.sql',import.meta.url));
+  await db.exec(billingSuite);
+  console.log(`${billingSuite.match(/^select pg_temp\.(assert_true|expect_error)/gm)?.length??0} direct Google billing/provider assertions passed.`);
 } finally { await db.close(); }

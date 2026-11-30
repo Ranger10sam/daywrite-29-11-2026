@@ -8,11 +8,11 @@ started PKCE. Deletion invokes the authenticated server function and requires a
 sign-in within the previous ten minutes. Switch the local store owner on every
 identity change; guest data is not automatically uploaded into an account.
 
-`src/services/billing` reads actual monthly/yearly RevenueCat offerings and Play's
-applicable free phase. No price or trial is invented. Configure one monthly and
-one annual package under the current offering, the `pro` entitlement, seven-day
-Play trial eligibility, Play service credentials and authenticated webhook.
-RevenueCat completes/acknowledges purchases. Purchase callbacks never grant Pro;
+`src/services/billing` reads monthly/yearly offers directly from Google Play Billing
+9.1.0. No price or trial is invented. Configure `daywrite_pro`, its `monthly` and
+`yearly` base plans, optional trial offers, server service credentials and signed RTDN.
+The authenticated server verifies and acknowledges purchases. See
+[real-service setup](end-to-end-testing.md). Purchase callbacks never grant Pro;
 the service refreshes authoritative server verification and reads the RLS-protected
 entitlement row. A pending webhook can delay activation; use Restore/Refresh.
 Expired/refunded/revoked/inactive rows deny Pro. Sandbox rows grant live Pro only
@@ -105,7 +105,7 @@ from the `android` directory; omit that override for a multi-ABI build.
   reboot, app updates, notification open links and OEM battery restrictions.
 - Configure Supabase and test signup, email confirmation, refresh, recovery,
   multiple isolated users, sign-out and recent-login account deletion.
-- Configure RevenueCat/Play; test eligible/ineligible trial, pending payment,
+- Configure direct Google Play Billing; test eligible/ineligible trial, pending payment,
   cancellation, grace period, restore, refund, revoke and expiration in a Play
   internal testing build. Client unit tests are not real billing verification.
 - Review and benchmark 600,000-iteration backup KDF on mid-range Android hardware.

@@ -1,9 +1,13 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { billingService } from "../src/services/billing";
+import { sha256 } from "@noble/hashes/sha2.js";
+import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
+const hash = (text: string) => bytesToHex(sha256(utf8ToBytes(text)));
 
 const mocks = vi.hoisted(() => ({
   row: {
     active: false,
+    provider: "google_play",
     expires_at: "2099-01-01T00:00:00Z",
     verified_at: new Date().toISOString(),
     environment: "PRODUCTION",
@@ -11,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   policy: false,
   owner: "37f69ed2-66ab-47a7-9a4d-8895d88d9020" as string | null,
   serverOwner: "37f69ed2-66ab-47a7-9a4d-8895d88d9020",
+  registrationOwner: null as string | null,
   generation: 0,
   authStatus: 0,
   switchDuringRefresh: false,
@@ -24,27 +29,27 @@ const mocks = vi.hoisted(() => ({
   newerEntered: false,
   sdkEvents: [] as string[],
   sdk: {
-    configure: vi.fn(),
-    logIn: vi.fn(async (ownerId: string) => {
-      mocks.sdkEvents.push(`login:${ownerId}`);
+    getOffers: vi.fn(async () => {
+      mocks.sdkEvents.push("offers:" + mocks.owner);
+      return [
+        {
+          id: "monthly",
+          productId: "daywrite_pro",
+          basePlanId: "monthly",
+          offerId: null,
+          period: "monthly",
+          price: "$3.99",
+          description: "Mock Play offer",
+          trialDescription: null,
+        },
+      ];
     }),
-    getOfferings: vi.fn(async () => ({
-      current: {
-        availablePackages: [
-          {
-            identifier: "monthly",
-            packageType: "MONTHLY",
-            product: {
-              priceString: "$3.99",
-              description: "Mock monthly package",
-              defaultOption: null,
-            },
-          },
-        ],
-      },
+    purchase: vi.fn(async (_offer: string, accountId: string) => ({
+      token: "mock-token",
+      state: "purchased",
+      accountId,
     })),
-    purchasePackage: vi.fn(async (_pack: unknown) => undefined),
-    restorePurchases: vi.fn(async () => undefined),
+    restore: vi.fn(async () => []),
   },
   cache: vi.fn(async () => true),
   clear: vi.fn(async () => undefined),
@@ -61,7 +66,7 @@ vi.mock("react-native", () => ({
   Platform: { OS: "android" },
   Linking: { openURL: vi.fn() },
 }));
-vi.mock("react-native-purchases", () => ({ default: mocks.sdk }));
+vi.mock("../src/services/billing/play", () => ({ playStore: mocks.sdk }));
 vi.mock("../src/services/auth/context", () => ({
   getOfflineAccount: vi.fn(async () =>
     mocks.owner ? { ownerId: mocks.owner } : null,
@@ -94,7 +99,14 @@ vi.mock("../src/services/auth/client", () => ({
       }),
     },
     functions: {
-      invoke: async () => {
+      invoke: async (endpoint: string) => {
+        if (endpoint === "register-play-account")
+          return {
+            data: {
+              accountId: hash(mocks.registrationOwner ?? mocks.serverOwner),
+            },
+            error: null,
+          };
         if (mocks.switchDuringRefresh) {
           mocks.owner = "192253b8-4919-44c5-9373-2c365c8ad177";
           mocks.generation += 1;
@@ -130,10 +142,12 @@ describe("live billing adapter with mocked authenticated server SDK", () => {
     vi.clearAllMocks();
     mocks.cache.mockReset().mockResolvedValue(true);
     mocks.row.active = false;
+    mocks.row.provider = "google_play";
     mocks.row.environment = "PRODUCTION";
     mocks.policy = false;
     mocks.owner = "37f69ed2-66ab-47a7-9a4d-8895d88d9020";
     mocks.serverOwner = mocks.owner;
+    mocks.registrationOwner = null;
     mocks.generation = 0;
     mocks.authStatus = 0;
     mocks.switchDuringRefresh = false;
@@ -238,40 +252,33 @@ describe("live billing adapter with mocked authenticated server SDK", () => {
     release();
     expect((await positive).isPro).toBe(false);
   });
-  it("keeps RevenueCat identity pinned during a purchase and ignores its result after account switching", async () => {
-    vi.stubEnv(
-      "EXPO_PUBLIC_REVENUECAT_ANDROID_KEY",
-      "goog_public_mock_configuration",
-    );
-    let release!: () => void;
-    let entered!: () => void;
-    const blocked = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    const started = new Promise<void>((resolve) => {
-      entered = resolve;
-    });
-    mocks.sdk.purchasePackage.mockImplementationOnce(async () => {
+  it("pins Google purchase identity through account switching and serializes store operations", async () => {
+    let release!: () => void, entered!: () => void;
+    const blocked = new Promise<void>((resolve) => (release = resolve));
+    const started = new Promise<void>((resolve) => (entered = resolve));
+    mocks.sdk.purchase.mockImplementationOnce(async (_offer, accountId) => {
       mocks.sdkEvents.push("purchase:start");
       entered();
       await blocked;
       mocks.sdkEvents.push("purchase:end");
+      return { token: "mock-token", state: "purchased", accountId };
     });
     const buying = billingService.purchase("monthly");
     await started;
-    const approvedOwner = mocks.owner;
+    const approved = mocks.owner;
     mocks.owner = "192253b8-4919-44c5-9373-2c365c8ad177";
     mocks.serverOwner = mocks.owner;
-    mocks.generation += 1;
-    const nextOffers = billingService.getOffers();
+    mocks.generation++;
+    const next = billingService.getOffers();
     await Promise.resolve();
-    expect(mocks.sdk.logIn).not.toHaveBeenCalledWith(mocks.owner);
+    expect(mocks.sdkEvents).not.toContain("offers:" + mocks.owner);
     release();
     const result = await buying;
-    expect(result.ownerId).toBe(approvedOwner);
+    expect(result.ownerId).toBe(approved);
     expect(result.isPro).toBe(false);
-    await nextOffers;
-    expect(mocks.sdkEvents.indexOf(`login:${mocks.owner}`)).toBeGreaterThan(
+    await next;
+    expect(mocks.sdk.purchase).toHaveBeenCalledWith("monthly", hash(approved!));
+    expect(mocks.sdkEvents.indexOf("offers:" + mocks.owner)).toBeGreaterThan(
       mocks.sdkEvents.indexOf("purchase:end"),
     );
   });
@@ -281,6 +288,22 @@ describe("live billing adapter with mocked authenticated server SDK", () => {
     expect((await billingService.refreshEntitlement()).isPro).toBe(false);
     expect(mocks.read).not.toHaveBeenCalled();
   });
+  it("rejects old intermediary provenance even when an old row is active", async () => {
+    mocks.row.active = true;
+    mocks.row.provider = "revenuecat";
+    mocks.policy = true;
+    expect((await billingService.refreshEntitlement()).isPro).toBe(false);
+    mocks.row.provider = "google_play";
+  });
+  it("keeps pending purchases locked and recoverable", async () => {
+    mocks.sdk.purchase.mockResolvedValueOnce({
+      token: "pending-token",
+      state: "pending",
+      accountId: hash(mocks.owner!),
+    });
+    await expect(billingService.purchase("monthly")).rejects.toThrow(/pending/);
+    expect(mocks.cache).not.toHaveBeenCalled();
+  });
   it("permits a genuine sandbox purchase only through explicit server development policy", async () => {
     mocks.row.active = true;
     mocks.row.environment = "SANDBOX";
@@ -288,5 +311,12 @@ describe("live billing adapter with mocked authenticated server SDK", () => {
     expect((await billingService.refreshEntitlement()).isPro).toBe(true);
     mocks.policy = false;
     expect((await billingService.refreshEntitlement()).isPro).toBe(false);
+  });
+  it("rejects a registration response for another account before opening Play", async () => {
+    mocks.registrationOwner = "192253b8-4919-44c5-9373-2c365c8ad177";
+    await expect(billingService.purchase("monthly")).rejects.toThrow(
+      /identity changed/,
+    );
+    expect(mocks.sdk.purchase).not.toHaveBeenCalled();
   });
 });

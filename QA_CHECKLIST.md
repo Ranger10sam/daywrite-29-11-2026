@@ -2,6 +2,14 @@
 
 Evidence labels: **local** means actually executed in this workspace; **mocked** means a platform/provider boundary was replaced; **device/external** requires the actual named environment. A mock test does not verify the corresponding real integration.
 
+## Real-service integration changes — 2026-11-30
+
+- TypeScript and ESLint passed; 201 Vitest tests passed in 20 files on Node 24. Billing tests mock the native store/server boundaries; they do not execute a Play purchase.
+- Actual PostgreSQL WASM migrations passed 78 assertions (53 original, 8 companion, 17 direct-billing/provider checks). This does not prove live Supabase behavior or concurrent database locking.
+- All 15 Edge Function entrypoints type-checked; the standard Deno test harness passed all 22 backend tests. All three Playwright Chrome scenarios passed against local Metro (1.3 minutes). These cover local app flows, not live provider calls.
+- Local credentials are incomplete: Supabase public URL/key and server service secrets are not configured. No actual OpenAI request, Brevo email, Google purchase or cloud deployment has been performed here.
+- A new Android build is required. Kotlin/Gradle compilation and physical-device verification remain outstanding; follow docs/end-to-end-testing.md.
+
 ## Executed locally
 
 - [x] Repository inspected and cloned before edits; both workspace and remote were empty.
@@ -33,7 +41,7 @@ Evidence labels: **local** means actually executed in this workspace; **mocked**
 | Private note add/search/edit/delete | Store tests; browser QA | Two-device conflict UX with real Supabase |
 | Insights | Numerical unit tests, actual chart source | Device screen reader and font scaling |
 | Four active goals and fifth rejection | Store and PostgreSQL assertions | End-to-end real account roundtrip |
-| Sandbox upgrade, more journeys, restore, expiration | Billing adapter tests and server SQL lifecycle rules only | Google Play track + RevenueCat + actual device |
+| Sandbox upgrade, more journeys, restore, expiration | Billing adapter tests and server SQL lifecycle rules only | Google Play track + server verification + actual device |
 | Widgets | Snapshot schema, mocked updates, native source/autolinking | All four launcher renders; force-stop/reboot/day-change/expiry |
 | Offline progress and reconnect without duplication | Transaction/outbox/fake-transport tests | Two real offline devices and real Supabase |
 | JSON/encrypted export/import | Validation/dedupe/crypto tests | Android document picker, share sheet and password performance |
