@@ -110,7 +110,8 @@ export async function providerJson(system: string, input: unknown, billing?:{own
   const apiKey = Deno.env.get('OPENAI_API_KEY') || Deno.env.get('AI_API_KEY');
   if (!apiKey?.trim()) throw new HttpError(503, 'AI_API_KEY_MISSING: Configure the server OpenAI API key.');
   const controller = new AbortController();
-  const body=JSON.stringify({model:Deno.env.get('AI_MODEL')||'gpt-4.1-mini',max_completion_tokens:4096,temperature:0.2,response_format:{type:'json_object'},messages:[{role:'system',content:system},{role:'user',content:JSON.stringify(input)}]});
+  const model=Deno.env.get('AI_MODEL')||'gpt-6-luna';
+  const body=JSON.stringify({model,max_completion_tokens:4096,...(/^gpt-6-luna(?:-|$)/.test(model)?{reasoning_effort:'none'}:{}),response_format:{type:'json_object'},messages:[{role:'system',content:system},{role:'user',content:JSON.stringify(input)}]});
   const bytes=new TextEncoder().encode(body).length;
   if(bytes>90000)throw new HttpError(413,'This AI context is too large. Choose a specific goal or use manual entry. Your draft is safe.');
   // UTF-8 bytes are a conservative input-token upper bound; reserve output plus framing too.
@@ -123,15 +124,15 @@ export async function providerJson(system: string, input: unknown, billing?:{own
       body,
     });
     if (!response.ok) {
-      let code: unknown;
-      try { code = (await response.json()).error?.code; } catch { /* Do not log provider bodies. */ }
+      let code: unknown; let param: unknown;
+      try { const failure=(await response.json()).error; code=failure?.code; param=failure?.param; } catch { /* Do not log provider bodies. */ }
       const reason = response.status === 401 ? 'AI_AUTH_FAILED: Check the server OpenAI API key.'
         : response.status === 429 && code === 'insufficient_quota' ? 'AI_BILLING_REQUIRED: Check OpenAI API credits and spending limits.'
         : response.status === 429 ? 'AI_RATE_LIMITED: Retry shortly.'
         : response.status === 404 || response.status === 403 ? 'AI_MODEL_ACCESS: Check model and project access.'
         : response.status === 400 ? 'AI_REQUEST_REJECTED: Check model compatibility and request configuration.'
         : 'AI_PROVIDER_UNAVAILABLE: Retry shortly.';
-      console.error(JSON.stringify({event:'ai_provider_failed',status:response.status,reason:reason.split(':')[0],requestId:response.headers.get('x-request-id')?.replace(/[^a-zA-Z0-9_-]/g,'').slice(0,160)}));
+      console.error(JSON.stringify({event:'ai_provider_failed',status:response.status,reason:reason.split(':')[0],param:typeof param==='string'&&/^[a-zA-Z0-9_.-]{1,80}$/.test(param)?param:undefined,requestId:response.headers.get('x-request-id')?.replace(/[^a-zA-Z0-9_-]/g,'').slice(0,160)}));
       throw new HttpError(502,reason);
     }
     // Bound response bytes before parsing, even when a provider ignores token limits.

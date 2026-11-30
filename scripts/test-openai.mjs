@@ -18,9 +18,11 @@ try {
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      model: env.AI_MODEL || "gpt-4.1-mini",
-      max_completion_tokens: 32,
-      temperature: 0.2,
+      model: env.AI_MODEL || "gpt-6-luna",
+      max_completion_tokens: 256,
+      ...(/^gpt-6-luna(?:-|$)/.test(env.AI_MODEL || "gpt-6-luna")
+        ? { reasoning_effort: "none" }
+        : {}),
       response_format: { type: "json_object" },
       messages: [
         { role: "system", content: "Return JSON only." },
@@ -35,10 +37,11 @@ try {
   console.log(
     JSON.stringify({
       status: r.status,
-      model: env.AI_MODEL || "gpt-4.1-mini",
+      model: env.AI_MODEL || "gpt-6-luna",
       elapsedMs: Date.now() - start,
       requestId: safe(r.headers.get("x-request-id")),
       code: safe(body.error?.code),
+      param: safe(body.error?.param),
       type: safe(body.error?.type),
       validJson: r.ok
         ? JSON.parse(body.choices[0].message.content).ok === true
