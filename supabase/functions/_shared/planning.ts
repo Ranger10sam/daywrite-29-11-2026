@@ -107,6 +107,8 @@ const intakeDraft = z.object({
 export async function providerJson(system: string, input: unknown, billing?:{owner:string;feature:string;hash:string}): Promise<unknown> {
   const base = new URL(Deno.env.get('AI_API_BASE_URL')||'https://api.openai.com/v1');
   if (base.protocol !== 'https:') throw new HttpError(503, 'The AI provider requires HTTPS.');
+  const apiKey = Deno.env.get('OPENAI_API_KEY') || Deno.env.get('AI_API_KEY');
+  if (!apiKey?.trim()) throw new HttpError(503, 'AI_API_KEY_MISSING: Configure the server OpenAI API key.');
   const controller = new AbortController();
   const body=JSON.stringify({model:Deno.env.get('AI_MODEL')||'gpt-4.1-mini',max_completion_tokens:4096,temperature:0.2,response_format:{type:'json_object'},messages:[{role:'system',content:system},{role:'user',content:JSON.stringify(input)}]});
   const bytes=new TextEncoder().encode(body).length;
@@ -117,14 +119,30 @@ export async function providerJson(system: string, input: unknown, billing?:{own
   try {
     const response = await fetch(`${base.toString().replace(/\/$/, '')}/chat/completions`, {
       method: 'POST', signal: controller.signal,
-      headers: { Authorization: `Bearer ${Deno.env.get('OPENAI_API_KEY')||env('AI_API_KEY')}`, 'Content-Type': 'application/json' },
+      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
       body,
     });
-    if (!response.ok) throw new HttpError(502, 'The AI provider is unavailable. Use the rules-based plan.');
+    if (!response.ok) {
+      let code: unknown;
+      try { code = (await response.json()).error?.code; } catch { /* Do not log provider bodies. */ }
+      const reason = response.status === 401 ? 'AI_AUTH_FAILED: Check the server OpenAI API key.'
+        : response.status === 429 && code === 'insufficient_quota' ? 'AI_BILLING_REQUIRED: Check OpenAI API credits and spending limits.'
+        : response.status === 429 ? 'AI_RATE_LIMITED: Retry shortly.'
+        : response.status === 404 || response.status === 403 ? 'AI_MODEL_ACCESS: Check model and project access.'
+        : response.status === 400 ? 'AI_REQUEST_REJECTED: Check model compatibility and request configuration.'
+        : 'AI_PROVIDER_UNAVAILABLE: Retry shortly.';
+      console.error(JSON.stringify({event:'ai_provider_failed',status:response.status,reason:reason.split(':')[0],requestId:response.headers.get('x-request-id')?.replace(/[^a-zA-Z0-9_-]/g,'').slice(0,160)}));
+      throw new HttpError(502,reason);
+    }
     // Bound response bytes before parsing, even when a provider ignores token limits.
     const envelope = z.object({ choices: z.array(z.object({ message: z.object({ content: z.string().max(20000) }) })).min(1).max(4) })
       .parse(await readJson(new Request('https://internal.invalid', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: response.body }), 65536));
     return JSON.parse(envelope.choices[0].message.content);
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
+    if (controller.signal.aborted) throw new HttpError(504,'AI_TIMEOUT: Retry shortly.');
+    console.error(JSON.stringify({event:'ai_response_failed',type:error instanceof Error?error.name:'unknown'}));
+    throw new HttpError(502,'AI_RESPONSE_INVALID: Retry or use manual entry.');
   } finally { clearTimeout(timer); }
 }
 async function remotePlan(goal: Goal, from: string, feature: string, signals: unknown,owner:string,hash:string): Promise<Plan> {

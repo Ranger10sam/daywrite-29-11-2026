@@ -32,10 +32,45 @@ export async function invokeAuthenticated<T>(
       headers: { Authorization: `Bearer ${sessionData.session.access_token}` },
       signal: controller.signal,
     });
-    if (error)
+    if (error) {
+      const context = (error as { context?: Response }).context;
+      if (context && typeof context.clone === "function") {
+        const messages: Record<string, string> = {
+          AI_API_KEY_MISSING: "The server OpenAI API key is missing.",
+          AI_AUTH_FAILED: "OpenAI rejected the server API key.",
+          AI_BILLING_REQUIRED:
+            "OpenAI API credits or spending limits need attention.",
+          AI_RATE_LIMITED:
+            "OpenAI is rate limiting requests. Please retry shortly.",
+          AI_MODEL_ACCESS:
+            "The configured OpenAI model is unavailable to this project.",
+          AI_REQUEST_REJECTED:
+            "OpenAI rejected the model settings or request format.",
+          AI_TIMEOUT: "The AI request timed out. Your draft is safe.",
+          AI_RESPONSE_INVALID:
+            "The AI response could not be processed. Your draft is safe.",
+          AI_PROVIDER_UNAVAILABLE: "OpenAI is temporarily unavailable.",
+        };
+        let code = "";
+        try {
+          const body = await context.clone().json();
+          if (typeof body.error === "string") code = body.error.split(":")[0];
+        } catch {
+          /* Gateways may return non-JSON responses. */
+        }
+        if (messages[code]) throw new Error(`${messages[code]} (${code})`);
+        throw new Error(
+          context.status === 401
+            ? "Your cloud session expired. Sign in again. (HTTP 401)"
+            : context.status === 429
+              ? "The app's AI allowance or server budget has been reached. (HTTP 429)"
+              : `Cloud request failed (HTTP ${context.status}). Check Supabase function logs. Your draft is safe.`,
+        );
+      }
       throw new Error(
         "Cloud services are unavailable. Your saved progress remains on this device.",
       );
+    }
     return schema.parse(data);
   } finally {
     clearTimeout(timer);

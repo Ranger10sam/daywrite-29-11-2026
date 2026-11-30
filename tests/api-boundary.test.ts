@@ -20,7 +20,8 @@ vi.mock("../src/services/auth/client", () => ({
 }));
 beforeEach(() => {
   fake.session = { user: { id: "owner-a" }, access_token: "access-for-a" };
-  fake.invoke.mockClear();
+  fake.invoke.mockReset();
+  fake.invoke.mockResolvedValue({data:{ok:true},error:null});
 });
 describe("authenticated request account boundary", () => {
   it("refuses an old account action before transmitting its private body", async () => {
@@ -52,4 +53,11 @@ describe("authenticated request account boundary", () => {
     ).rejects.toThrow("Sign in");
     expect(fake.invoke).not.toHaveBeenCalled();
   });
+});
+
+it("shows only allowlisted AI diagnostics, never arbitrary backend error text", async () => {
+ fake.invoke.mockResolvedValueOnce({data:null,error:{context:new Response(JSON.stringify({error:"AI_BILLING_REQUIRED: private provider body"}),{status:502})}} as never);
+ await expect(invokeAuthenticated("interpret-update",{},z.object({ok:z.boolean()}))).rejects.toThrow("AI_BILLING_REQUIRED");
+ fake.invoke.mockResolvedValueOnce({data:null,error:{context:new Response(JSON.stringify({error:"private prompt or token"}),{status:503})}} as never);
+ await expect(invokeAuthenticated("interpret-update",{},z.object({ok:z.boolean()}))).rejects.toThrow("HTTP 503");
 });
