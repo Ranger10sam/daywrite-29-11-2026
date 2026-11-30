@@ -65,7 +65,7 @@ The workspace still holds a few old proof-of-concept credentials, copied in for 
 | --- | --- | --- |
 | FormaBit's OpenAI key | `OPENAI_API_KEY` in `.env.server` | [Step 2](#2-openai). Revoke it at OpenAI only if FormaBit no longer uses it. |
 | Old POC upload keystore | `credentials\daywrite-upload.keystore` and the `DAYWRITE_UPLOAD_*` lines in `%USERPROFILE%\.gradle\gradle.properties` | [Step 5.4](#54-create-a-new-upload-key) |
-| Old Firebase project `daywrite-c0ef5`, its OAuth client and `google-services.json` | Old repositories only (not used) | [Step 6.1](#61-google-sign-in) creates a new OAuth client |
+| Old Google OAuth clients | Not automatically used by Supabase sign-in | [Step 6.1](#61-google-sign-in) configures the chosen Web OAuth client; Firebase Android messaging configuration is separate |
 | PostHog host set to EU | `EXPO_PUBLIC_POSTHOG_HOST` in `.env` | [Step 6.2](#62-posthog-analytics): match your new PostHog region |
 
 ---
@@ -485,6 +485,10 @@ The app has **one** RTDN topic. For production, add a second push subscription o
 Required for every signed-in account. Follow [the current Google-only console instructions](end-to-end-testing.md#4-configure-google-sign-in): create a Google Web OAuth client, add the exact Supabase callback to its redirect URIs, configure the client ID/secret in Supabase, enable Google and disable Email. Keep the OAuth audience in Testing with your Google accounts listed as test users while developing. For browser testing add `http://localhost:8081` as an authorized JavaScript origin.
 
 No `EXPO_PUBLIC_GOOGLE_AUTH_ENABLED` switch is needed anymore: Google is the only sign-in button. No Firebase file, Android OAuth client or SHA fingerprint is required by this browser-based flow. Build signing and Play distribution still require the registered upload key. Keep Google nonce protections enabled and request only openid/email/profile scopes.
+
+Firebase Android messaging uses the separate `credentials/google-services.json`
+file configured through Expo. It does not replace Supabase Google sign-in or
+configure Play Billing. See [native Firebase setup and verification](native.md).
 
 ### 6.2 PostHog analytics
 

@@ -9,15 +9,19 @@ import {
 const windowsNativeObjectPaths = `
 // Keep native object paths short enough for the Windows Ninja bundled with Android CMake.
 if (System.getProperty("os.name").startsWith("Windows")) {
+  def windowsNinja = rootProject.file("../.bootstrap/ninja/1.12.1/ninja.exe")
+  if (!windowsNinja.isFile()) {
+    throw new GradleException("Run powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-windows-ninja.ps1 from the repository root before building Android on Windows.")
+  }
   allprojects { nativeProject ->
     ["com.android.application", "com.android.library"].each { pluginId ->
       nativeProject.pluginManager.withPlugin(pluginId) {
         nativeProject.extensions.getByName("androidComponents").finalizeDsl { androidDsl ->
           def isApp = pluginId == "com.android.application"
-          if (isApp) {
-            androidDsl.externalNativeBuild.cmake.buildStagingDirectory = nativeProject.rootProject.file("../.cxx")
-          }
-          androidDsl.defaultConfig.externalNativeBuild.cmake.arguments("-DCMAKE_OBJECT_PATH_MAX=" + (isApp ? "250" : "230"))
+          def stagingPath = isApp ? "../.cxx" : "../.cxx/" + nativeProject.path.replace(':', '_')
+          androidDsl.externalNativeBuild.cmake.buildStagingDirectory = nativeProject.rootProject.file(stagingPath)
+          androidDsl.defaultConfig.externalNativeBuild.cmake.arguments("-DCMAKE_MAKE_PROGRAM=" + windowsNinja.absolutePath)
+          androidDsl.defaultConfig.externalNativeBuild.cmake.arguments("-DCMAKE_OBJECT_PATH_MAX=" + (isApp ? "1024" : "230"))
         }
       }
     }
@@ -61,6 +65,8 @@ const config: ExpoConfig = {
   android: {
     allowBackup: false,
     package: "com.ranger10sam.daywritemobile",
+    googleServicesFile:
+      process.env.GOOGLE_SERVICES_JSON || "./credentials/google-services.json",
     // Starts above the previous Daywrite POC's 1.2.1 / 6; every Play upload needs a higher code.
     versionCode: 7,
     adaptiveIcon: {
@@ -115,6 +121,15 @@ const withWindowsNativeObjectPaths: ConfigPlugin = (expoConfig) =>
   withProjectBuildGradle(expoConfig, (gradle) => {
     const { contents } = gradle.modResults;
     if (contents.includes(windowsNativeObjectPaths)) return gradle;
+    const previousPaths =
+      /\/\/ Keep native object paths short enough for the Windows Ninja bundled with Android CMake\.\r?\nif \(System\.getProperty\("os.name"\)\.startsWith\("Windows"\)\) \{[\s\S]*?^}/m;
+    if (previousPaths.test(contents)) {
+      gradle.modResults.contents = contents.replace(
+        previousPaths,
+        windowsNativeObjectPaths.trim(),
+      );
+      return gradle;
+    }
     const rootPlugin = 'apply plugin: "expo-root-project"';
     if (!contents.includes(rootPlugin)) {
       throw new Error(

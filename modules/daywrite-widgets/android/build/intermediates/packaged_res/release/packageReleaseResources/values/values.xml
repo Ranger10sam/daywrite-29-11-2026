@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="daywrite_widget_brand">#345849</color>
+    <color name="daywrite_widget_muted">#52675D</color>
+    <color name="daywrite_widget_progress">#588A72</color>
+    <color name="daywrite_widget_surface">#FFF9F2</color>
+    <color name="daywrite_widget_text">#344054</color>
+    <color name="daywrite_widget_track">#D6E5D9</color>
+    <string name="daywrite_journey_description">Your selected journey, measurable progress, and next milestone.</string>
+    <string name="daywrite_overview_description">Your scheduled, completed, and remaining missions today.</string>
+    <string name="daywrite_pro_description">A compact lavender overview for Daywrite Pro.</string>
+    <string name="daywrite_today_description">Your next mission, available time, and journey.</string>
+</resources>
