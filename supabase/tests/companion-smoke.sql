@@ -1,0 +1,17 @@
+begin;
+create or replace function pg_temp.assert_true(result boolean,message text) returns void language plpgsql as $$ begin if result is distinct from true then raise exception 'FAILED: %',message;end if;end $$;
+create or replace function pg_temp.expect_error(command text,expected text) returns void language plpgsql as $$ begin begin execute command; exception when others then if sqlstate=expected then return;end if;raise;end;raise exception 'Expected failure';end $$;
+insert into auth.users(id,email) values('33333333-3333-4333-8333-333333333333','companion-a@example.test'),('44444444-4444-4444-8444-444444444444','companion-b@example.test');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',true);
+select pg_temp.assert_true((public.sync_companion_workspace(0,null)->>'version')='0','new account starts empty');
+select pg_temp.assert_true((public.sync_companion_workspace(0,'{"version":2,"nodes":[],"activities":[],"habits":[],"checkIns":[],"history":[]}')->>'version')='1','first atomic write');
+select pg_temp.assert_true((public.sync_companion_workspace(0,'{"version":2,"nodes":[],"activities":[],"habits":[],"checkIns":[],"history":[]}')->>'version')='1','retry after lost receipt is idempotent');
+select pg_temp.assert_true((public.sync_companion_workspace(0,'{"version":2,"nodes":[],"activities":[],"habits":[],"checkIns":[],"history":[],"revision":2}')->>'conflict')::boolean,'stale writes conflict');
+select pg_temp.expect_error($$select public.sync_companion_workspace(1,'{"version":2,"nodes":[],"activities":[],"habits":[],"checkIns":[{"note":"private"}],"history":[]}')$$,'P0001');
+select pg_temp.expect_error('select * from public.companion_workspaces','42501');
+select set_config('request.jwt.claim.sub','44444444-4444-4444-8444-444444444444',true);
+select pg_temp.assert_true((public.sync_companion_workspace(0,null)->>'version')='0','other account cannot read first account');
+select set_config('request.jwt.claim.sub','',true);
+select pg_temp.expect_error('select public.sync_companion_workspace(0,null)','P0001');
+rollback;

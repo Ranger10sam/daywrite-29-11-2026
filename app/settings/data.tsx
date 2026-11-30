@@ -210,6 +210,10 @@ export default function DataSettings() {
             <Chip label={`${preview.missions} missions`} />
             <Chip label={`${preview.progressEntries} progress entries`} />
             <Chip label={`${preview.notes} notes`} />
+            <Chip label={`${preview.roadmapGoals} roadmap goals`} />
+            <Chip label={`${preview.activities} activities`} />
+            <Chip label={`${preview.habits} habits`} />
+            <Chip label={`${preview.checkIns} private check-ins`} />
           </View>
           <Label muted style={{ fontSize: 13 }}>
             Records with IDs already on this device stay unchanged. New progress

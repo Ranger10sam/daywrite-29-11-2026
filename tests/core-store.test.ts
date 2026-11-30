@@ -8,6 +8,66 @@ import {
 import { synchronizeData } from "../src/services/storage/sync";
 import type { DaywriteData, JourneyInput } from "../src/core/types";
 import { useDaywriteStore as store } from "../src/store/useDaywriteStore";
+import {
+  emptyCompanion,
+  RoadmapNodeSchema,
+} from "../src/core/companion-schema";
+import { makeProposal } from "../src/core/companion-intake";
+
+describe("companion atomic store boundary", () => {
+  it("keeps a failed multi-record proposal invisible and retryable", async () => {
+    const data = store.getState().data;
+    const c = data.companion ?? emptyCompanion();
+    const n = RoadmapNodeSchema.parse({
+      id: uuid(),
+      title: "Read a book",
+      kind: "goal",
+      metric: "position",
+      unit: "pages",
+      baseline: 0,
+      target: 320,
+    });
+    const p = makeProposal(
+      c,
+      data.ownerId,
+      [
+        { type: "node", value: n },
+        {
+          type: "activity",
+          value: {
+            id: uuid(),
+            date: localDate(),
+            minutes: 10,
+            note: "",
+            contributions: [
+              { nodeId: n.id, mode: "delta", value: 18, unit: "pages" },
+            ],
+            habitIds: [],
+            voided: false,
+          },
+        },
+      ],
+      "Read 18 pages",
+    );
+    memory.failNext = true;
+    await expect(store.getState().confirmProposal(p)).rejects.toThrow(
+      "Disk full",
+    );
+    expect(store.getState().data.companion?.nodes ?? []).toHaveLength(0);
+    await store.getState().confirmProposal(p);
+    await store.getState().confirmProposal(p);
+    expect(store.getState().data.companion?.activities).toHaveLength(1);
+    await store.getState().initialize(data.ownerId);
+    expect(store.getState().data.companion?.nodes[0]?.id).toBe(n.id);
+  });
+  it("rejects a delayed companion result after switching accounts", async () => {
+    const prior = store.getState().data.ownerId;
+    await store.getState().switchOwner(uuid());
+    await expect(
+      store.getState().replaceCompanionSync(emptyCompanion(), prior, 0),
+    ).rejects.toThrow(/account/);
+  });
+});
 
 const memory = vi.hoisted(() => ({
   rows: new Map<string, string>(),

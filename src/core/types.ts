@@ -202,7 +202,8 @@ export interface OutboxOperation {
   serverRecord?: unknown;
 }
 export interface DaywriteData {
-  schemaVersion: 1;
+  companion?: import("./companion-schema").Companion;
+  schemaVersion: 1 | 2;
   ownerId: string;
   journeys: Journey[];
   missions: Mission[];

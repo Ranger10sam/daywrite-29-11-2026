@@ -36,9 +36,8 @@ const config: ExpoConfig = {
       foregroundImage: "./assets/brand/adaptive-foreground.png",
       backgroundColor: "#FFF9F2",
     },
-    permissions: ["POST_NOTIFICATIONS"],
+    permissions: ["POST_NOTIFICATIONS", "RECORD_AUDIO"],
     blockedPermissions: [
-      "android.permission.RECORD_AUDIO",
       "android.permission.ACCESS_FINE_LOCATION",
       "android.permission.READ_CONTACTS",
       "android.permission.SCHEDULE_EXACT_ALARM",
@@ -81,7 +80,9 @@ export default withProjectBuildGradle(config, (gradle) => {
   if (contents.includes(windowsNativeObjectPaths)) return gradle;
   const rootPlugin = 'apply plugin: "expo-root-project"';
   if (!contents.includes(rootPlugin)) {
-    throw new Error("Cannot configure Windows CMake paths: Expo root plugin not found.");
+    throw new Error(
+      "Cannot configure Windows CMake paths: Expo root plugin not found.",
+    );
   }
   gradle.modResults.contents = contents.replace(
     rootPlugin,

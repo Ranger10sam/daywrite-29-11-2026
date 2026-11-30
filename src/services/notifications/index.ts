@@ -1,4 +1,5 @@
 import { Platform } from "react-native";
+import type { Companion } from "../../core/companion-schema";
 import type { Journey, Mission, Preferences } from "../../core/types";
 import { reminderCandidates } from "./rules";
 
@@ -30,6 +31,7 @@ export const notificationService = {
     journeys: Journey[],
     missions: Mission[],
     preferences: Preferences,
+    companion?: Companion,
   ): Promise<number> {
     if (Platform.OS === "web") return 0;
     const revision = ++reminderRevision;
@@ -45,7 +47,13 @@ export const notificationService = {
         }),
       });
       const existing = await Notifications.getAllScheduledNotificationsAsync();
-      const desired = reminderCandidates(journeys, missions, preferences);
+      const desired = reminderCandidates(
+        journeys,
+        missions,
+        preferences,
+        new Date(),
+        companion,
+      );
       const ids = new Set(desired.map((item) => item.id));
       for (const scheduled of existing)
         if (

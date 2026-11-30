@@ -37,3 +37,11 @@ Optional offline Pro tickets are signed with Ed25519 by the authenticated server
 PostHog is optional and opt-in; an allowlist accepts only bounded numeric counts and known enum values. Goal text, notes, prompts, names and credentials are excluded. There is no social network, photo upload, location or device-usage collection. Server keys remain in Supabase secrets. Legal web pages are deployable owner-review drafts, not claims of an existing deployment.
 
 CI separates source checks and unsigned JS bundling from credentialed EAS builds. Unit tests, real local SQLite tests, mocked SDK tests, isolated PostgreSQL smoke checks and actual Android/Play/Supabase tests have distinct evidence levels. See QA_CHECKLIST.md and RELEASE_CHECKLIST.md.
+
+## Adaptive revamp — 2026-11-30
+
+The application now separates roadmap nodes, canonical activities, habit commitments, dated measurements and optional check-ins. See docs/adaptive-revamp.md for the audit, proposal contract, migration rules and evidence boundaries. Today, Journeys and Insights use this model; original plans remain reachable through explicit existing-plan links.
+
+Snapshots and backups now use envelope version 2. Both v1 and v2 are readable; initialization upgrades without resetting old collections or the outbox. SQLite user_version 2 prevents an older binary from stripping new fields. A failed load or transaction preserves stored progress. Guest/account namespaces and the SQLCipher key remain unchanged.
+
+Natural-language interpretation produces a typed proposal bound to owner and local revision. Confirmation goes through the serialized atomic store. Corrections supersede canonical activities; guarded undo preserves operation IDs. Whole-workspace cloud CAS is separate from legacy record sync and requires the companion SQL migration. It excludes local check-ins, private transcript notes and undo snapshots. Cross-device replacement is explicit and reviewable.

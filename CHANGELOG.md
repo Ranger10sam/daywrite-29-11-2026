@@ -12,3 +12,14 @@
 - Added Supabase migration, owner RLS, authenticated Edge Functions, quota/budget controls, purchase webhook, tests, EAS profiles, CI and policy drafts.
 - Real-device, deployed-service, Play purchase and release verification remain explicit release gates.
 - Local validation passed: TypeScript/lint/configuration, 147 Vitest tests, two browser E2E scenarios, 14 backend tests, 53 PostgreSQL smoke assertions, fresh registry audit with zero findings, Android prebuild and final Hermes export.
+
+## 2026-11-30 — Adaptive goal companion revamp
+
+- New conversation-first Today, roadmap/Journeys, habit and outcome/consistency/plan-fit views, plus lightweight onboarding.
+- Nested goals/checkpoints/actions, completed-book targets, independent book positions, deliverables and increasing/decreasing observations.
+- Natural-language mock/remote proposals, editable reviews, atomic confirmation, explicit shared contributions, corrections and guarded undo.
+- Capacity-aware next steps, optional mood/energy/availability check-ins, planned breaks, preserved habit schedules and non-inflating streak rules.
+- Additive v1-to-v2 migration and v2 backups, with original plans preserved behind existing-plan routes.
+- New authenticated interpret-update gateway and owner-isolated CAS workspace RPC with explicit cloud review. Private check-ins/transcript notes are excluded from roadmap sync.
+- Android OS speech-recognition source, microphone configuration, cancellation/timeout/cleanup, editable transcripts, and updated widget/reminder adapters. Requires a new native build; Android device execution remains unverified.
+- Expanded domain, persistence, service boundary, SQL and browser regression coverage. Current counts and limitations are recorded in QA_CHECKLIST.md.

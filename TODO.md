@@ -71,3 +71,18 @@ Implementation rows above are Completed when source is implemented; they are not
 - A moderate transitive build-tool minimatch advisory was patched with a scoped override. Its actual Expo fingerprint integration regression passes; the fresh registry audit reports zero vulnerabilities.
 - Signed short-lived offline entitlement tickets and fail-closed native SQLCipher configuration are implemented and their local unit/adapter tests pass. These remain unverified on Android until a native build actually checks them.
 
+
+## Adaptive revamp — 2026-11-30
+
+| ID | Area / description | Priority | Status | Dependencies | Acceptance criteria | Relevant files | Test evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| ADP-01 | Separate roadmap, canonical activity, habit and check-in model | P0 | Verified | Existing develop | Mixed metrics, explicit parent aggregation, one time total, corrections and undo | src/core/companion*.ts | Companion domain tests and full 191-test check passed |
+| ADP-02 | Non-destructive v1-to-v2 migration and backups | P0 | Verified | ADP-01 | Preserve original records/owners/outbox; older versions fail safely; portable import/export | src/core/schema.ts, src/core/backup.ts, src/services/storage/, src/store/ | Actual SQLite upgrade test, backup roundtrip and store persistence tests passed |
+| ADP-03 | Reviewable natural-language capture and manual fallback | P0 | Verified | ADP-01 | Drafts do not write, confirmation atomic/idempotent, ambiguity blocks updates | src/core/companion-intake.ts, src/components/CompanionDashboard.tsx | Reading browser flow plus schema, service and failed-write tests; live provider remains ADP-07 |
+| ADP-04 | Adaptive guidance, habits, breaks and wellbeing controls | P0 | Verified | ADP-01 | Shared capacity, historical commitments, optional check-ins and deletion | src/core/companion.ts, src/components/CompanionDashboard.tsx | Capacity, weekly habits, planned rest, forecast evidence and sensitive deletion tests passed |
+| ADP-05 | New primary app flows and preserved legacy routes | P0 | Completed | ADP-01..04 | Onboarding, Today, Roadmap, Habits, Insights and existing data usable | app/, src/components/CompanionDashboard.tsx | Browser reading and legacy scenarios; final browser evidence in QA_CHECKLIST.md |
+| ADP-06 | Owner-isolated CAS roadmap sync | P0 | Verified | ADP-01 | No cross-account reads/writes, stale-write conflicts, safe retry and explicit device/cloud choice | supabase/migrations/202611300001_companion_workspace.sql, src/services/companion.ts | 8 new actual PostgreSQL WASM assertions and mocked-client privacy/account tests passed; live deployment remains ADP-07 |
+| ADP-07 | Deploy and exercise actual AI/Auth/cloud services | P0 | Blocked | Owner Supabase/provider setup | Real signed-in interpretation and two-device CAS conflict resolution | supabase/functions/interpret-update/, docs/backend.md | All 11 entrypoints type-check and 14 backend tests pass; no deployment/live provider execution claimed |
+| ADP-08 | Android voice and updated widgets/reminders on hardware | P0 | Blocked | Android SDK, rebuilt client and device | Permission/recognition/background lifecycle, widget and reminder verification | modules/daywrite-widgets/, src/services/voice*, docs/native.md | Source implemented; Android SDK/device build unavailable in this workspace; do not mark native execution verified |
+
+Development remains login-free by default. Local mock interpretation is deliberately bounded; web speech capture has an explicit unavailable state. Review edits/manual forms are in memory, while conversational text drafts persist. See docs/adaptive-revamp.md for the exact functional boundaries.

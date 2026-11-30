@@ -76,3 +76,16 @@ Browser screenshots include output/playwright/calendar-mobile.png and output/pla
 - Account deletion pins the approved identity and removes only its local records and drafts; it does not clear another account's reminders, widget state or local space after a late response.
 - Native SQLCipher transactions use the original keyed connection, with serialized native reads/writes/drafts and explicit transaction/rollback recovery. Tests exercise the actual transaction helper with Node SQLite and its native integration with mocks; actual Android SQLCipher remains unverified.
 - Muted text, body text and primary controls were checked against surface/background/secondary colors across all five themes; the relevant pairs meet 4.5:1 contrast. Screen-reader and dynamic-text behavior still require device QA.
+
+## Adaptive revamp verification — 2026-11-30
+
+- Final `npm run check` passed on Node 24.22.3: TypeScript, lint with no findings, **191 tests in 18 files**, and build configuration/client secret-boundary checks.
+- Deno checked all **11** Edge Function entrypoints, including `interpret-update`; all **14** backend unit tests passed.
+- Actual PostgreSQL WASM executed both migrations: all **53** existing assertions plus **8** companion CAS/owner/privacy/retry assertions passed. This is not a deployed Supabase instance or a concurrent multi-connection test.
+- Actual Node SQLite test advances a v1 database to user_version 2 while preserving stored snapshot bytes; initialization upgrades the payload without resetting original records. Disk-full store tests keep multi-record proposals invisible and retryable.
+- Added boundary tests cover draft-only interpretation, owner changes, privacy projection, failed network requests, CAS conflicts, corrections, invalid units/amounts, completed-book aggregation, book-length edits, historical habit schedules, capacity, forecast evidence and deletion from undo snapshots.
+- Native `SpeechRecognizer`, permissions, Kotlin changes, Android widget rendering and notification behavior still require a rebuilt client and hardware. Java is present; no configured Android SDK was available here. Do not interpret source checks or JS bundling as a native build.
+- Authenticated AI/provider and cloud deployment are not performed by this revamp. Configure/deploy the migration and function as documented before testing real services.
+- Earlier native export/prebuild/audit evidence describes the original version unless a new result is recorded below.
+- Final Chrome browser run passed all **3 scenarios** in 2.2 minutes: preserved legacy flows/Free limit plus the adaptive reading flow, corrections, guarded undo, offline progress, restart, zero captured runtime/console errors in the companion scenario and mobile/desktop overflow checks. Screenshot: output/playwright/companion-reading-mobile.png. One pre-existing navigation timing race in the legacy test was fixed by capturing its URL after the destination became visible.
+- Final Android JavaScript/Hermes export passed for the revamp: **2,341 modules, 30 assets, approximately 9 MB Hermes bundle**, exported to dist-android. This verifies JavaScript bundling; it does not compile or exercise the new Kotlin speech-recognition implementation.

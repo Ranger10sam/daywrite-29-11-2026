@@ -19,7 +19,12 @@ import {
   stableOccurrenceId,
 } from "./schedule";
 import { JourneyInputSchema, PlanSchema, type Plan } from "./schema";
-import { formatNumber, measurableMilestones, usesWholeUnits } from "./measurement";
+import {
+  formatNumber,
+  measurableMilestones,
+  usesWholeUnits,
+} from "./measurement";
+import { emptyCompanion } from "./companion-schema";
 
 export function uuid(): string {
   if (typeof globalThis.crypto !== "undefined" && globalThis.crypto.randomUUID)
@@ -60,7 +65,8 @@ export function defaultPreferences(): Preferences {
 }
 export function emptyData(): DaywriteData {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
+    companion: emptyCompanion(),
     ownerId: uuid(),
     journeys: [],
     missions: [],
@@ -86,9 +92,7 @@ export function milestoneProgress(journey: Journey): number {
   const milestones = measurableMilestones(journey);
   const total = milestones.reduce((s, m) => s + m.weight, 0);
   return total
-    ? (milestones
-        .filter((m) => m.completed)
-        .reduce((s, m) => s + m.weight, 0) /
+    ? (milestones.filter((m) => m.completed).reduce((s, m) => s + m.weight, 0) /
         total) *
         100
     : 0;
@@ -161,14 +165,28 @@ export function mockPlan(
   // Missing a session never silently increases later workload. Schedule edits are user approved.
   const quantity = plannedSessionQuantity(journey);
   const remaining = journey.targetValue - journey.initialValue;
-  const targets = [...new Set([0.25, 0.5, 0.75, 1].map((p) =>
-    p === 1 ? journey.targetValue : journey.initialValue +
-      (usesWholeUnits(journey) ? Math.ceil(remaining * p) : remaining * p),
-  ))].filter((target) => target > 0 && (target > journey.initialValue || target === journey.targetValue));
+  const targets = [
+    ...new Set(
+      [0.25, 0.5, 0.75, 1].map((p) =>
+        p === 1
+          ? journey.targetValue
+          : journey.initialValue +
+            (usesWholeUnits(journey)
+              ? Math.ceil(remaining * p)
+              : remaining * p),
+      ),
+    ),
+  ].filter(
+    (target) =>
+      target > 0 &&
+      (target > journey.initialValue || target === journey.targetValue),
+  );
   const milestones = targets.map((target, i) => ({
     id: stableOccurrenceId(journey.id, `milestone-${i}`),
     title:
-      target === journey.targetValue ? "Reach your goal" : `Reach ${formatNumber(target)} ${journey.unit}`,
+      target === journey.targetValue
+        ? "Reach your goal"
+        : `Reach ${formatNumber(target)} ${journey.unit}`,
     targetValue: target,
     weight: 1,
     completed: journey.currentValue >= target,
@@ -209,7 +227,8 @@ export function plannedSessionQuantity(journey: Journey): number {
 }
 
 export function sessionCapacity(journey: Journey): number {
-  const baseline = journey.sessionQuantity ??
+  const baseline =
+    journey.sessionQuantity ??
     Math.max(0, journey.targetValue - journey.initialValue) /
       Math.max(1, scheduledCount(journey));
   return usesWholeUnits(journey) ? Math.ceil(baseline) : baseline;
@@ -505,7 +524,11 @@ export function rescueOptions(
   const fallbackQuantity = remaining / Math.max(1, sessions);
   const quantity = Math.min(
     remaining,
-    baseline > 0 ? baseline : whole ? Math.ceil(fallbackQuantity) : fallbackQuantity,
+    baseline > 0
+      ? baseline
+      : whole
+        ? Math.ceil(fallbackQuantity)
+        : fallbackQuantity,
   );
   const limitDate = addDays(journey.startDate, 3659);
   const futureDates = recoverySessionDates(journey, today, missions, limitDate);
@@ -527,9 +550,18 @@ export function rescueOptions(
     extendDate <= limitDate &&
     extensionDates.length > 0;
   const extendedQuantity = extensionFeasible
-    ? Math.min(quantity, whole ? Math.ceil(remaining / extensionDates.length) : remaining / extensionDates.length)
+    ? Math.min(
+        quantity,
+        whole
+          ? Math.ceil(remaining / extensionDates.length)
+          : remaining / extensionDates.length,
+      )
     : quantity;
-  const requiredQuantity = sessions ? (whole ? Math.ceil(remaining / sessions) : remaining / sessions) : Infinity;
+  const requiredQuantity = sessions
+    ? whole
+      ? Math.ceil(remaining / sessions)
+      : remaining / sessions
+    : Infinity;
   const gradualQuantity = Math.max(quantity, requiredQuantity);
   const maxIncrease = journey.category === "fitness" ? 1 : 1.1;
   const gradualFeasible =
@@ -549,7 +581,9 @@ export function rescueOptions(
       ),
     ),
   );
-  const lighterQuantity = whole ? Math.max(1, Math.floor(quantity * 0.75)) : quantity * 0.75;
+  const lighterQuantity = whole
+    ? Math.max(1, Math.floor(quantity * 0.75))
+    : quantity * 0.75;
   const rebuiltSchedule = {
     ...journey.schedule,
     kind: "weekdays" as const,
@@ -562,9 +596,7 @@ export function rescueOptions(
     missions,
   ).length;
   const number = (value: number) =>
-    Number.isFinite(value)
-      ? formatNumber(value)
-      : "unavailable";
+    Number.isFinite(value) ? formatNumber(value) : "unavailable";
   const before = `${number(remaining)} ${journey.unit} remaining · ${sessions} available sessions · ${number(quantity)} ${journey.unit}/session · ${journey.sessionMinutes} min · due ${journey.targetDate}`;
   return [
     {
@@ -608,10 +640,9 @@ export function rescueOptions(
     {
       kind: "lighter",
       title: "Make the next steps lighter",
-      explanation:
-        whole
-          ? "Shorten sessions and reduce the work where possible, without splitting a whole item. This stays in place until you restore the plan."
-          : "Reduce assigned work and session time by a quarter until you explicitly restore the plan. A gentler pace may require a later deadline; no automatic workload increase is scheduled.",
+      explanation: whole
+        ? "Shorten sessions and reduce the work where possible, without splitting a whole item. This stays in place until you restore the plan."
+        : "Reduce assigned work and session time by a quarter until you explicitly restore the plan. A gentler pace may require a later deadline; no automatic workload increase is scheduled.",
       before,
       after: `${Math.max(1, Math.floor(journey.sessionMinutes * 0.75))} min per session · work per session (${journey.unit}): up to ${number(lighterQuantity)}. ${lighterQuantity * sessions >= remaining ? "Your remaining work fits this schedule." : "Review the deadline: your remaining work may not fit."}`,
       feasible: remaining > 0 && sessions > 0,

@@ -1,10 +1,24 @@
 # Daywrite — One Day Closer
 
-An Android-first, local-first goal companion built with Expo SDK 58, React Native, Expo Router and strict TypeScript. Create measurable goals, plan realistic sessions, record partial progress, reflect privately, and adapt without losing completed work.
+An Android-first, local-first adaptive goal companion built with Expo SDK 58, React Native, Expo Router and strict TypeScript. Describe an ambition, review a roadmap, speak or type what happened, and confirm accurate progress without starting a timer.
 
 This is an implementation in the supplied, initially empty repository. It is **unreleased**. Working local code and test results do not imply that Supabase, Google Play, RevenueCat, legal pages or a signed Android build have been deployed or verified.
 
-Local verification: TypeScript/lint/configuration passed, **147 tests** and **two browser E2E scenarios** passed, along with 14 backend tests and 53 isolated PostgreSQL assertions. Android prebuild and Hermes JavaScript export passed; the fresh dependency audit reported zero vulnerabilities. See QA_CHECKLIST.md for evidence boundaries.
+The adaptive revamp includes reviewed activity capture, nested roadmaps, book positions and completed-book targets, habits, optional check-ins, capacity-aware guidance, corrections/undo, versioned migration and owner-isolated cloud sync. Existing session plans remain available. See [the architecture and evidence boundaries](docs/adaptive-revamp.md) and QA_CHECKLIST.md for what has actually been verified.
+
+## Try the adaptive reading flow
+
+1. Start the app and choose **Tell Daywrite**. In default local mock mode, try “I want to read twelve books next year.” Review and save the annual roadmap.
+2. Open **Roadmap**, add a child goal, and enter the book title, total pages and optional starting page. Starting partway through does not create new activity.
+3. Write “I read another eighteen pages of Atomic Habits”, or select your book as context. Review the extracted amount and optional habit links, then confirm.
+4. “I’m on page 84 now” sets a position rather than adding 84 pages. Rereading records activity without advancing position. Explicitly finishing a book is separate from merely reaching its final page.
+5. **Insights** provides recorded effort, separate outcomes, habit periods, suitable completion estimates, corrections and guarded undo. **Preferences** controls available time, optional check-in use, AI sharing, transcript retention and explicit roadmap cloud sync.
+
+Local mock interpretation is a limited development rule set, clearly labeled; it is not a general offline AI model. General roadmap generation and multi-activity interpretation require `EXPO_PUBLIC_AI_MODE=remote`, enabled development Auth, configured Supabase, deployed `interpret-update`, and server-only provider configuration. Unsupported or ambiguous mock input remains editable and offers manual entry.
+
+Android voice uses the OS speech recognition service after agreement and microphone permission. The OS provider may process audio remotely. Daywrite saves no raw audio; the editable transcript enters the same review flow. **Rebuild the native development client for this revamp**, since its microphone permission and Kotlin module changed. Web supports typing/keyboard dictation and clearly reports in-app voice as unavailable.
+
+Data upgrades from v1 to v2 without resetting journeys, progress, notes, owners or the legacy outbox. New backups are v2; v1 backups remain importable. Older app versions cannot open the newer native database safely. Keep an exported backup before upgrading across PCs. Git transfers source, not your device database.
 
 ## Run locally
 
@@ -146,3 +160,5 @@ No signing secrets belong in the repository. No build has been uploaded to Googl
 Support: [hello@formabit.in](mailto:hello@formabit.in). Fonts retain OFL notices under `assets/licenses/`; the Daywrite book/leaf brand artwork is original.
 
 Dependency selection references: [Expo SDK compatibility](https://docs.expo.dev/versions/latest/), [Expo SDK 58](https://expo.dev/sdk/58). The installed compatibility map in `node_modules/expo/bundledNativeModules.json` was used when Expo's online compatibility lookup failed on the host certificate chain.
+
+Revamp local checks (2026-11-30): 191 app tests, 3 Chrome browser scenarios, 14 backend tests and 61 PostgreSQL WASM assertions passed; TypeScript/lint/configuration passed. Android JavaScript/Hermes export passed (2,341 modules). Native compilation/device voice and deployed AI/cloud remain unverified.

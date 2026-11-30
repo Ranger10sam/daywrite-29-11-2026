@@ -1,0 +1,57 @@
+package expo.modules.daywritewidgets
+
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import expo.modules.kotlin.Promise
+
+/** OS recognition owns audio; Daywrite never writes raw recordings to disk. */
+class VoiceCapture {
+  private var recognizer: SpeechRecognizer? = null
+  private var pending: Promise? = null
+  private var generation = 0
+  private val main = Handler(Looper.getMainLooper())
+  private val timeout = Runnable { fail("Voice input timed out. Your previous text is safe; try again or type instead.") }
+  fun start(context: Context, promise: Promise) { main.post {
+    if (pending != null) { promise.reject("VOICE_BUSY", "Voice input is already active.", null); return@post }
+    if (!SpeechRecognizer.isRecognitionAvailable(context)) { promise.reject("VOICE_UNAVAILABLE", "No speech recognition service is installed. Type instead.", null); return@post }
+    pending = promise
+    val currentGeneration = ++generation
+    try {
+      recognizer = SpeechRecognizer.createSpeechRecognizer(context)
+      recognizer!!.setRecognitionListener(object : RecognitionListener {
+        override fun onReadyForSpeech(params: Bundle?) {}
+        override fun onBeginningOfSpeech() {}
+        override fun onRmsChanged(rmsdB: Float) {}
+        override fun onBufferReceived(buffer: ByteArray?) {}
+        override fun onEndOfSpeech() {}
+        override fun onPartialResults(partialResults: Bundle?) {}
+        override fun onEvent(eventType: Int, params: Bundle?) {}
+        override fun onError(error: Int) { if (currentGeneration == generation) fail("Speech recognition could not finish (code $error). Your draft is safe; retry or type instead.") }
+        override fun onResults(results: Bundle?) {
+          if (currentGeneration != generation) return
+          val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+          val callback = pending
+          cleanup()
+          if (text.isNullOrBlank()) callback?.reject("VOICE_EMPTY", "No speech was recognized. Please try again.", null)
+          else callback?.resolve(text)
+        }
+      })
+      val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+        .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+        .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+      recognizer!!.startListening(intent)
+      main.postDelayed(timeout, 60000)
+    } catch (_: Exception) { fail("Voice capture is unavailable. Your text draft is safe.") }
+  } }
+  fun stop() { main.post { recognizer?.stopListening() } }
+  fun cancel() { main.post { fail("Voice input cancelled. Your existing text is unchanged.") } }
+  private fun fail(message: String) { val callback = pending; cleanup(); callback?.reject("VOICE_FAILED", message, null) }
+  private fun cleanup() { generation++; main.removeCallbacks(timeout); pending = null; val previous = recognizer; recognizer = null; previous?.cancel(); previous?.destroy() }
+}

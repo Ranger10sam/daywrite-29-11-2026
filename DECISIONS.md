@@ -8,3 +8,14 @@
 - Production entitlements come from the authenticated server. Imported files, UI flags and development purchase callbacks cannot grant production Pro.
 - Public policy pages are owner-review drafts until the owner verifies actual practices and deploys them.
 - The npm registry audit identified GHSA-g3hv-75wg-m249 in Expo's fingerprint tool's minimatch 10 dependency. Pin that tool's minimatch to patched 11.0.9 through a scoped override; verify the actual fingerprint path-matching integration and rerun native configuration/bundling. Do not downgrade the application SDK as the audit's automated major-version suggestion proposed.
+
+## Adaptive revamp decisions — 2026-11-30
+
+- Preserve the old journey/session model for existing data rather than inventing a lossy mapping to books, observations and deliverables. New goals use an explicit companion workspace.
+- Use a version 2 envelope/database marker, keeping the same encrypted database and owner namespaces. Accept v1 backups but export v2 so older clients fail safely.
+- An activity owns time once; named contributions attach outcome-specific values. A book's starting position is baseline, not newly performed work. Explicit completed-book aggregation can traverse checkpoints and respects the annual window.
+- AI proposes; deterministic validation and transactional confirmation apply. Timers are optional. Future intentions, ambiguous quantities and mismatched units cannot silently become progress.
+- Plan within a shared daily budget, reserve existing commitments, retain historical habit schedules and offer changes instead of catch-up debt. Check-in availability only influences guidance when enabled.
+- Check-ins remain local/backups, with separate opt-in for AI context. Raw audio is not persisted by Daywrite. OS speech recognition may process audio remotely, which is disclosed before permission.
+- Use manual whole-workspace CAS for new roadmap sync, not an unsafe last-write-wins merge into the legacy sync protocol. Conflict review offers explicit device/cloud replacement with backup guidance. Lost-response retries are idempotent.
+- Web speech capture reports unavailable and keeps typing/keyboard dictation usable. Android voice needs a rebuilt native client and device QA; source checks are not that evidence.

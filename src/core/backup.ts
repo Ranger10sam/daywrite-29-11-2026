@@ -1,10 +1,16 @@
 import { BackupSchema } from "./schema";
 import { recalculateJourney } from "./engine";
 import type { DaywriteData } from "./types";
+import { CompanionSchema, emptyCompanion } from "./companion-schema";
+import { validateCompanion } from "./companion";
 
 export function exportBackup(data: DaywriteData): string {
   const { outbox: _outbox, ...backup } = data;
-  return JSON.stringify(BackupSchema.parse(backup), null, 2);
+  return JSON.stringify(
+    BackupSchema.parse({ ...backup, schemaVersion: 2 }),
+    null,
+    2,
+  );
 }
 export function previewImport(text: string) {
   if (text.length > 25_000_000)
@@ -23,6 +29,7 @@ export function previewImport(text: string) {
       `Invalid or unsupported backup: ${parsed.error.issues[0]?.message || "schema mismatch"}`,
     );
   const backup = parsed.data;
+  if (backup.companion) validateCompanion(backup.companion);
   const journeyIds = new Set(backup.journeys.map((j) => j.id));
   if (journeyIds.size !== backup.journeys.length)
     throw new Error("Backup contains duplicate journeys.");
@@ -73,10 +80,43 @@ export function previewImport(text: string) {
     missions: backup.missions.length,
     notes: backup.notes.length,
     progressEntries: backup.progressEntries.length,
+    roadmapGoals: backup.companion?.nodes.length ?? 0,
+    activities: backup.companion?.activities.length ?? 0,
+    habits: backup.companion?.habits.length ?? 0,
+    checkIns: backup.companion?.checkIns.length ?? 0,
   };
 }
 export function mergeBackup(data: DaywriteData, text: string): DaywriteData {
   const { backup } = previewImport(text);
+  const companion = CompanionSchema.parse(data.companion ?? emptyCompanion());
+  if (backup.companion) {
+    for (const key of [
+      "nodes",
+      "habits",
+      "activities",
+      "breaks",
+      "checkIns",
+    ] as const) {
+      const current = companion[key] as { id: string }[];
+      for (const row of backup.companion[key]) {
+        const found = current.find((x) => x.id === row.id);
+        if (found && JSON.stringify(found) !== JSON.stringify(row))
+          throw new Error(
+            "This backup contains conflicting roadmap records. Import into an empty device space or resolve the original records first.",
+          );
+        if (!found) current.push(row);
+      }
+    }
+    companion.revision++;
+    companion.dirty = true;
+    companion.settings.shareCheckInsWithAI = false;
+    companion.settings.retainTranscript = false;
+    companion.history = [];
+    companion.appliedIds = [
+      ...new Set([...companion.appliedIds, ...backup.companion.appliedIds]),
+    ];
+    validateCompanion(companion);
+  }
   const merge = <T extends { id: string }>(
     current: T[],
     incoming: T[],
@@ -93,6 +133,8 @@ export function mergeBackup(data: DaywriteData, text: string): DaywriteData {
   // Preferences may be imported, but neither entitlements nor consent are restored from a file.
   return {
     ...data,
+    companion,
+    schemaVersion: 2,
     journeys,
     progressEntries,
     missions,

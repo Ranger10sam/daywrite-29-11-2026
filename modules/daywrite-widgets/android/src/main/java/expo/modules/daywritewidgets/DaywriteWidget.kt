@@ -51,17 +51,23 @@ open class DaywriteWidget(private val kind: String) : AppWidgetProvider() {
         val current = journey?.optDouble("currentValue", 0.0) ?: 0.0
         val target = journey?.optDouble("targetValue", 0.0) ?: 0.0
         progress = if (target > 0) ((current / target) * 100).roundToInt().coerceIn(0, 100) else 0
+        if (journey?.has("progressPercent") == true) progress = journey.optDouble("progressPercent").roundToInt().coerceIn(0, 100)
         views.setTextViewText(R.id.eyebrow, "YOUR JOURNEY")
         views.setTextViewText(R.id.title, journey?.optString("title") ?: "Your next chapter awaits")
         val number = NumberFormat.getNumberInstance().apply { maximumFractionDigits = 2 }
         views.setTextViewText(R.id.detail, if (journey != null) "${number.format(current)} / ${number.format(target)} ${journey.optString("unit")} · $progress%\n${journey.optString("nextMilestone", "One step at a time")}" else "Create a journey in Daywrite to see your progress here.")
-        if (journey != null) link = "daywrite://journey/${journey.optString("id")}" 
+        if (journey != null) link = journey.optString("url", "daywrite://journey/${journey.optString("id")}")
       }
       "overview" -> {
         views.setTextViewText(R.id.eyebrow, "TODAY, AT YOUR PACE")
         views.setTextViewText(R.id.title, "$completed of ${todayMissions.size} steps complete")
         views.setTextViewText(R.id.detail, if (todayMissions.isEmpty()) "A little space to rest. See your upcoming steps in Daywrite." else "${remaining.size} remaining · Your completed work stays with you.")
         progress = if (todayMissions.isNotEmpty()) completed * 100 / todayMissions.size else 0
+        if (snapshot.has("companionSummary")) {
+          views.setTextViewText(R.id.title, "Your work counts")
+          views.setTextViewText(R.id.detail, snapshot.optString("companionSummary"))
+          link = "daywrite://"
+        }
       }
       "pro" -> {
         views.setTextViewText(R.id.eyebrow, if (entitled) "ONE DAY CLOSER" else "DAYWRITE PRO COMPACT")
@@ -76,6 +82,13 @@ open class DaywriteWidget(private val kind: String) : AppWidgetProvider() {
         views.setTextViewText(R.id.title, next?.optString("title") ?: if (todayMissions.isEmpty()) "Room to breathe" else "Your work counts")
         views.setTextViewText(R.id.detail, if (next != null) "${next.optInt("minutes")} minutes · ${next.optString("journeyTitle")}\nTap to take your next small step." else "Open Daywrite to plan what comes next. One day closer, your way.")
         if (next != null) link = "daywrite://mission/${next.optString("id")}"
+        else if (snapshot.has("guidance")) {
+          val guidance = snapshot.getJSONObject("guidance")
+          views.setTextViewText(R.id.eyebrow, "A SUGGESTED NEXT STEP")
+          views.setTextViewText(R.id.title, guidance.optString("title"))
+          views.setTextViewText(R.id.detail, "${guidance.optInt("minutes")} minutes if it fits today. Tap to review.")
+          link = guidance.optString("url", "daywrite://")
+        }
         progress = if (todayMissions.isNotEmpty()) completed * 100 / todayMissions.size else 0
       }
     }

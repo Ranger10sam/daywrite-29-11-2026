@@ -78,7 +78,7 @@ function today(timezone: string): string {
   const part = (type: string) => parts.find(p => p.type === type)?.value;
   return `${part('year')}-${part('month')}-${part('day')}`;
 }
-async function digest(value: unknown): Promise<string> {
+export async function digest(value: unknown): Promise<string> {
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(value)));
   return Array.from(new Uint8Array(hash), x => x.toString(16).padStart(2, '0')).join('');
 }
@@ -104,7 +104,7 @@ const intakeDraft = z.object({
   time: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
 });
 
-async function providerJson(system: string, input: unknown): Promise<unknown> {
+export async function providerJson(system: string, input: unknown): Promise<unknown> {
   const base = new URL(env('AI_API_BASE_URL'));
   if (base.protocol !== 'https:') throw new HttpError(503, 'The AI provider requires HTTPS.');
   const controller = new AbortController();
@@ -135,7 +135,7 @@ async function remotePlan(goal: Goal, from: string, feature: string, signals: un
   return planSchema.parse({ ...z.record(z.string(), z.unknown()).parse(result), source: 'remote' });
 }
 
-async function reserve(feature: string, owner: string, hash: string) {
+export async function reserve(feature: string, owner: string, hash: string) {
   const budget = Number(Deno.env.get('AI_DAILY_TOKEN_BUDGET') ?? '120000');
   if (!Number.isInteger(budget) || budget < 12000 || budget > 10000000) throw new HttpError(503, 'Invalid AI budget configuration.');
   const { data: allowed, error } = await adminClient().rpc('reserve_ai_request', {

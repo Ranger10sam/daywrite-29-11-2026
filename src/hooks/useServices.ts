@@ -116,7 +116,12 @@ export function useServices() {
     const timer = setTimeout(() => {
       if (!live) return;
       void notificationService
-        .synchronize(data.journeys, data.missions, data.preferences)
+        .synchronize(
+          data.journeys,
+          data.missions,
+          data.preferences,
+          data.companion,
+        )
         .catch(() => {});
       void updateWidgetSnapshot(
         buildWidgetSnapshot(
@@ -125,6 +130,7 @@ export function useServices() {
           entitlement,
           data.preferences.timezone,
           data.preferences.widgetJourneyId ?? undefined,
+          data.companion,
         ),
       ).catch(() => {});
     }, 450);

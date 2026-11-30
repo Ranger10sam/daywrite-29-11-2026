@@ -1,4 +1,12 @@
 import { Platform } from "react-native";
+import type { Companion } from "../../core/companion-schema";
+import {
+  nextSteps,
+  nodeValue,
+  nodePercent,
+  liveActivities,
+} from "../../core/companion";
+import { localDate } from "../../core/schedule";
 import { measurableMilestones } from "../../core/measurement";
 import type { Entitlement, Journey, Mission } from "../../core/types";
 
@@ -6,6 +14,8 @@ let snapshotQueue: Promise<unknown> = Promise.resolve();
 let snapshotRevision = 0;
 
 export interface WidgetSnapshot {
+  guidance?: { title: string; minutes: number; url: string };
+  companionSummary?: string;
   version: 1;
   timezone: string;
   selectedJourneyId: string | null;
@@ -19,6 +29,8 @@ export interface WidgetSnapshot {
     targetValue: number;
     unit: string;
     nextMilestone: string;
+    url?: string;
+    progressPercent?: number;
   }[];
   missions: {
     id: string;
@@ -36,9 +48,10 @@ export function buildWidgetSnapshot(
   entitlement: Entitlement,
   timezone: string,
   selectedJourneyId?: string,
+  companion?: Companion,
 ): WidgetSnapshot {
   const active = journeys.filter((j) => j.status === "active");
-  return {
+  const snapshot: WidgetSnapshot = {
     version: 1,
     timezone,
     selectedJourneyId: selectedJourneyId ?? active[0]?.id ?? null,
@@ -73,6 +86,43 @@ export function buildWidgetSnapshot(
         status: m.status,
       })),
   };
+  if (companion?.nodes.length) {
+    const today = localDate(new Date(), timezone);
+    const reserved = missions
+      .filter(
+        (m) =>
+          m.date === today &&
+          !["completed", "skipped", "rescheduled"].includes(m.status) &&
+          active.some((j) => j.id === m.journeyId),
+      )
+      .reduce((s, m) => s + m.minutes, 0);
+    const step = nextSteps(companion, today, reserved).steps.find(
+      (s) => s.minutes > 0,
+    );
+    if (step)
+      snapshot.guidance = {
+        title: step.node.title,
+        minutes: step.minutes,
+        url: "daywrite://",
+      };
+    snapshot.companionSummary = `${liveActivities(companion).filter((a) => a.date === today).length} activities recorded today. Open Daywrite to review your next step.`;
+    snapshot.journeys.push(
+      ...companion.nodes
+        .filter((n) => !n.parentId && !n.paused)
+        .map((n) => ({
+          id: n.id,
+          title: n.title,
+          currentValue: nodeValue(companion, n.id),
+          targetValue: n.target,
+          unit: n.unit,
+          nextMilestone: "Review your roadmap",
+          url: "daywrite://",
+          progressPercent: nodePercent(companion, n),
+        })),
+    );
+    snapshot.selectedJourneyId ??= snapshot.journeys[0]?.id ?? null;
+  }
+  return snapshot;
 }
 export async function updateWidgetSnapshot(
   snapshot: WidgetSnapshot,

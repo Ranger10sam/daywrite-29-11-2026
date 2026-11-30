@@ -61,3 +61,5 @@ text nodes directly inside a React Native View, and a controlled comma-separated
 date input that removed the delimiter before another date could be typed. Its
 weekly-frequency engine now honors the selected available weekdays and planned
 rest days shown in its editor.
+
+The adaptive revamp adds a third browser scenario covering conversational annual reading setup, a book starting at page 84, reviewed/edited natural-language amounts, corrections and undo, offline absolute-position logging, reload and mobile/desktop layout. All three final Chrome scenarios passed on 2026-11-30; see QA_CHECKLIST.md. Browser speech capture deliberately remains unavailable, so this does not verify Android voice recognition.

@@ -39,3 +39,7 @@
 - [ ] Prepare rollback and monitoring plan; retain database and migration backups.
 
 No release checklist box should be checked solely because mocked tests pass.
+
+## Adaptive revamp release gate
+
+Before releasing the revamp, apply the companion workspace migration, deploy interpret-update, configure/test the actual provider and Auth, and test two-device sync including conflicts and lost responses. Rebuild and install the Android client after microphone/native-module changes. Verify speech permission denial, service absence, cancellation, backgrounding, timeout, repeated capture, SQLCipher migration, widgets, reminders and account switching on hardware. Reconcile store Data Safety and the draft privacy policy with actual speech/AI providers and optional check-in retention. None of these external/device gates is implied by the local source test suite.

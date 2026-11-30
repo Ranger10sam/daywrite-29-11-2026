@@ -5,7 +5,12 @@ function futureDay(date: string, days: number): string {
   value.setUTCDate(value.getUTCDate() + days);
   return value.toISOString().slice(0, 10);
 }
-async function reviewGoal(page: Page, title: string, customSchedule = false, checkOverlap = false) {
+async function reviewGoal(
+  page: Page,
+  title: string,
+  customSchedule = false,
+  checkOverlap = false,
+) {
   await page.getByRole("textbox", { name: "My goal", exact: true }).fill(title);
   await page
     .getByRole("textbox", {
@@ -15,8 +20,12 @@ async function reviewGoal(page: Page, title: string, customSchedule = false, che
     .fill("Make room for meaningful reading");
   await page.getByRole("button", { name: /Define my success$/ }).click();
   if (checkOverlap) {
-    await page.getByRole("button", { name: "Help: How to measure progress" }).click();
-    await expect(page.getByText(/Use whole items for books or problems/)).toBeVisible();
+    await page
+      .getByRole("button", { name: "Help: How to measure progress" })
+      .click();
+    await expect(
+      page.getByText(/Use whole items for books or problems/),
+    ).toBeVisible();
     await page.getByRole("button", { name: "Close", exact: true }).click();
   }
   const target = page.getByRole("textbox", {
@@ -81,22 +90,34 @@ async function reviewGoal(page: Page, title: string, customSchedule = false, che
       exact: true,
     }),
   ).toBeVisible();
-  await expect(page.getByText("First session preview", { exact: true })).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "Session title" })).toHaveCount(0);
+  await expect(
+    page.getByText("First session preview", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("textbox", { name: "Session title" }),
+  ).toHaveCount(0);
   if (checkOverlap) {
-    await page.getByRole("button", { name: /^Schedule overlaps \(\d+\)$/ }).click();
+    await page
+      .getByRole("button", { name: /^Schedule overlaps \(\d+\)$/ })
+      .click();
     await expect(page.getByText(/Bars use the same time scale/)).toBeVisible();
-    await expect(page.getByText(/^1\. Study a new subject ·/).first()).toBeVisible();
-    await expect(page.getByText(/^2\. Read more essays ·/).first()).toBeVisible();
+    await expect(
+      page.getByText(/^1\. Study a new subject ·/).first(),
+    ).toBeVisible();
+    await expect(
+      page.getByText(/^2\. Read more essays ·/).first(),
+    ).toBeVisible();
     await page.getByRole("button", { name: "Close", exact: true }).click();
   }
   await page.getByRole("button", { name: /Start my journey$/ }).click();
-  await expect(page.getByText("Journey created", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("Journey created", { exact: true }),
+  ).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
   return start;
 }
 async function firstJourney(page: Page) {
-  await page.goto("/");
+  await page.goto("/legacy-onboarding");
   await expect(
     page.getByRole("heading", {
       name: "Every big goal starts with one small step.",
@@ -112,7 +133,9 @@ async function firstJourney(page: Page) {
   await page
     .getByRole("button", { name: /Let's take the first step$/ })
     .click();
-  return reviewGoal(page, "Read 40 chapters", true);
+  const start = await reviewGoal(page, "Read 40 chapters", true);
+  await page.goto("/legacy-today");
+  return start;
 }
 
 test("onboarding, custom dates, calendar, offline progress, private notes, recovery undo and responsive insights", async ({
@@ -123,8 +146,14 @@ test("onboarding, custom dates, calendar, offline progress, private notes, recov
   let testingOffline = false;
   page.on("pageerror", (error) => runtimeErrors.push(error.message));
   page.on("console", (message) => {
-    if (message.type() === "error" && !message.text().includes("favicon") &&
-        !(testingOffline && message.text().includes("net::ERR_INTERNET_DISCONNECTED")))
+    if (
+      message.type() === "error" &&
+      !message.text().includes("favicon") &&
+      !(
+        testingOffline &&
+        message.text().includes("net::ERR_INTERNET_DISCONNECTED")
+      )
+    )
       runtimeErrors.push(message.text());
   });
   const today = await firstJourney(page);
@@ -193,10 +222,10 @@ test("onboarding, custom dates, calendar, offline progress, private notes, recov
   await page
     .getByRole("button", { name: "Open journey & notes", exact: true })
     .click();
-  const journeyUrl = page.url();
   await expect(
     page.getByText("14 of 40 chapters", { exact: true }),
   ).toBeVisible();
+  const journeyUrl = page.url();
   await page
     .getByRole("textbox", { name: "A thought for your journey", exact: true })
     .fill("Reading after a busy morning was a win.");
@@ -254,7 +283,7 @@ test("onboarding, custom dates, calendar, offline progress, private notes, recov
       .getByText("16 of 40 chapters", { exact: true })
       .filter({ visible: true }),
   ).toBeVisible();
-  await page.goto("/insights");
+  await page.goto("/legacy-insights");
   await expect(
     page.getByRole("heading", { name: "40%", exact: true }),
   ).toBeVisible();
@@ -277,7 +306,9 @@ test("onboarding, custom dates, calendar, offline progress, private notes, recov
   expect(runtimeErrors).toEqual([]);
   await page.goto("/profile");
   await page.emulateMedia({ colorScheme: "dark" });
-  const appearance = page.getByText("App mode · Widgets always follow your device");
+  const appearance = page.getByText(
+    "App mode · Widgets always follow your device",
+  );
   await expect(appearance).toHaveCSS("color", "rgb(195, 190, 212)");
   await page.getByRole("button", { name: "Light", exact: true }).click();
   await expect(appearance).toHaveCSS("color", "rgb(93, 105, 124)");
@@ -296,11 +327,11 @@ test("four active Free journeys are retained and the fifth creation is blocked",
     "Study a new subject",
     "Write a small story",
   ]) {
-    await page.goto("/journeys");
+    await page.goto("/legacy-journeys");
     await page.getByRole("button", { name: /New$/ }).click();
     await reviewGoal(page, title, false, title === "Study a new subject");
   }
-  await page.goto("/journeys");
+  await page.goto("/legacy-journeys");
   await expect(
     page.getByText("4 active journeys", { exact: true }),
   ).toBeVisible();
@@ -319,7 +350,7 @@ test("four active Free journeys are retained and the fifth creation is blocked",
   await expect(
     page.getByText(/Free includes four active journeys/).first(),
   ).toBeVisible();
-  await page.goto("/journeys");
+  await page.goto("/legacy-journeys");
   await expect(
     page.getByText("4 active journeys", { exact: true }),
   ).toBeVisible();

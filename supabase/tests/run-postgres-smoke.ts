@@ -24,10 +24,14 @@ try {
     alter default privileges in schema public grant all on sequences to service_role;
   `);
   await db.exec(await Deno.readTextFile(new URL('../migrations/202611290001_daywrite.sql', import.meta.url)));
+  await db.exec(await Deno.readTextFile(new URL('../migrations/202611300001_companion_workspace.sql', import.meta.url)));
   const suite = (await Deno.readTextFile(new URL('./postgres-smoke.sql', import.meta.url))).replace('\\set ON_ERROR_STOP on', '');
   const results = await db.exec(suite);
   const assertions = suite.match(/^select pg_temp\.(assert_true|expect_error)/gm)?.length ?? 0;
   const evidence = results.flatMap(r => r.rows).find(r => 'evidence' in r);
   if (!evidence) throw new Error('SQL suite did not reach completion.');
   console.log(`${assertions} SQL assertions passed. ${evidence.evidence}`);
+  const companionSuite=await Deno.readTextFile(new URL('./companion-smoke.sql',import.meta.url));
+  await db.exec(companionSuite);
+  console.log(`${companionSuite.match(/^select pg_temp\.(assert_true|expect_error)/gm)?.length??0} companion SQL assertions passed.`);
 } finally { await db.close(); }

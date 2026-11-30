@@ -50,12 +50,12 @@ export async function migrateDatabase(
   const version = await connection.getFirstAsync<{ user_version: number }>(
     "PRAGMA user_version",
   );
-  if ((version?.user_version ?? 0) > 1)
+  if ((version?.user_version ?? 0) > 2)
     throw new Error(
       "This database was created by a newer version of Daywrite. Update the app to open it.",
     );
   await connection.execAsync(
-    "PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; CREATE TABLE IF NOT EXISTS app_state (owner_id TEXT PRIMARY KEY, snapshot TEXT NOT NULL, updated_at TEXT NOT NULL); CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL); CREATE TABLE IF NOT EXISTS sync_outbox (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, operation TEXT NOT NULL); CREATE INDEX IF NOT EXISTS idx_outbox_owner ON sync_outbox(owner_id); PRAGMA user_version = 1;",
+    "PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; CREATE TABLE IF NOT EXISTS app_state (owner_id TEXT PRIMARY KEY, snapshot TEXT NOT NULL, updated_at TEXT NOT NULL); CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL); CREATE TABLE IF NOT EXISTS sync_outbox (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, operation TEXT NOT NULL); CREATE INDEX IF NOT EXISTS idx_outbox_owner ON sync_outbox(owner_id); PRAGMA user_version = 2;",
   );
 }
 export async function readSnapshot(
@@ -112,8 +112,9 @@ export async function deleteOwner(
     ownerId,
   );
   await connection.runAsync(
-    "DELETE FROM metadata WHERE key = ? OR key LIKE ?",
+    "DELETE FROM metadata WHERE key = ? OR key LIKE ? OR key = ?",
     `draft:daywrite.draft.${ownerId}`,
     `draft:journey-edit:${ownerId}:%`,
+    `draft:companion-capture:${ownerId}`,
   );
 }

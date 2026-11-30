@@ -2,6 +2,8 @@ import { wallClockInstant } from "../../core/time";
 import { measurableMilestones } from "../../core/measurement";
 import type { Journey, Mission, Preferences } from "../../core/types";
 import { localDate } from "../../core/schedule";
+import type { Companion } from "../../core/companion-schema";
+import { nextSteps } from "../../core/companion";
 export { wallClockInstant } from "../../core/time";
 
 export function inQuietHours(
@@ -27,6 +29,7 @@ export function reminderCandidates(
   missions: Mission[],
   preferences: Preferences,
   now = new Date(),
+  companion?: Companion,
 ): ReminderCandidate[] {
   if (!preferences.notifications) return [];
   const today = localDate(now, preferences.timezone);
@@ -132,6 +135,35 @@ export function reminderCandidates(
   // Maximum one nudge per local day across categories, in addition to session
   // reminders, and a bounded seven-day horizon for OS scheduling limits.
   const usedDays = new Set<string>();
+  if (
+    companion &&
+    summary &&
+    summary > now &&
+    nextSteps(
+      companion,
+      today,
+      missions
+        .filter(
+          (m) =>
+            m.date === today &&
+            !["completed", "skipped", "rescheduled"].includes(m.status) &&
+            journeys.some((j) => j.id === m.journeyId && j.status === "active"),
+        )
+        .reduce((s, m) => s + m.minutes, 0),
+    ).steps.some((s) => s.minutes > 0)
+  ) {
+    candidates.push({
+      id: `daywrite:companion:${today}`,
+      at: summary,
+      title: "A step, if it fits today",
+      body:
+        companion.settings.coaching === "minimal"
+          ? "Review your next step."
+          : "Your roadmap is here when you are ready. Choose a step or give yourself some space.",
+      url: "daywrite://",
+      category: "reflection",
+    });
+  }
   return candidates
     .sort((a, b) => a.at.getTime() - b.at.getTime())
     .filter((candidate) => {

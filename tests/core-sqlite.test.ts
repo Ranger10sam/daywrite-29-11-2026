@@ -31,6 +31,25 @@ afterEach(() => {
   for (const db of databases.splice(0)) db.close();
 });
 describe("actual SQLite repository integration (Node SQLite, not Android)", () => {
+  it("upgrades a v1 database without altering owner snapshots or durable queue bytes", async () => {
+    const { db, adapter } = database();
+    await migrateDatabase(adapter);
+    const original = { ...emptyData(), schemaVersion: 1 as const };
+    delete original.companion;
+    const raw = JSON.stringify(original);
+    await writeSnapshot(adapter, original);
+    db.exec("PRAGMA user_version = 1");
+    await migrateDatabase(adapter);
+    expect(db.prepare("PRAGMA user_version").get()?.user_version).toBe(2);
+    expect(
+      db
+        .prepare("SELECT snapshot FROM app_state WHERE owner_id=?")
+        .get(original.ownerId)?.snapshot,
+    ).toBe(raw);
+    expect((await readSnapshot(adapter, original.ownerId))?.schemaVersion).toBe(
+      1,
+    );
+  });
   it("deletes an account and its unfinished drafts without touching another account", async () => {
     const { db, adapter } = database();
     await migrateDatabase(adapter);

@@ -3,10 +3,20 @@ package expo.modules.daywritewidgets
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import org.json.JSONObject
+import expo.modules.kotlin.Promise
 
 class DaywriteWidgetsModule : Module() {
+  private val voice = VoiceCapture()
   override fun definition() = ModuleDefinition {
     Name("DaywriteWidgets")
+    AsyncFunction("startVoice") { promise: Promise ->
+      val context = appContext.reactContext
+      if (context == null) promise.reject("VOICE_CONTEXT", "No active application context.", null)
+      else voice.start(context, promise)
+    }
+    AsyncFunction("stopVoice") { voice.stop() }
+    AsyncFunction("cancelVoice") { voice.cancel() }
+    OnDestroy { voice.cancel() }
     AsyncFunction("updateSnapshot") { json: String ->
       require(json.length <= 500_000) { "Widget snapshot is too large" }
       val snapshot = JSONObject(json)

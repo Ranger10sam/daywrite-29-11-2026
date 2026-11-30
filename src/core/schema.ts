@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CompanionSchema } from "./companion-schema";
 import { daysBetween, isDate } from "./schedule";
 
 export const DateSchema = z
@@ -233,7 +234,8 @@ export const RevisionSchema = z.object({
 });
 export const BackupSchema = z
   .object({
-    schemaVersion: z.literal(1),
+    companion: CompanionSchema.optional(),
+    schemaVersion: z.union([z.literal(1), z.literal(2)]),
     ownerId: z.string().uuid(),
     journeys: z.array(JourneySchema).max(10000),
     missions: z.array(MissionSchema).max(200000),

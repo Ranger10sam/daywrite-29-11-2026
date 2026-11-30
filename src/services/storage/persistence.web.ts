@@ -22,6 +22,7 @@ export async function saveData(data: DaywriteData): Promise<void> {
 export async function deleteData(ownerId: string): Promise<void> {
   localStorage.removeItem(`daywrite-v1:${ownerId}`);
   localStorage.removeItem(`daywrite.draft.${ownerId}`);
+  localStorage.removeItem(`companion-capture:${ownerId}`);
   const keys = Array.from({ length: localStorage.length }, (_, i) =>
     localStorage.key(i),
   );

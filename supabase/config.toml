@@ -1,5 +1,8 @@
 project_id = "daywrite"
 
+[functions.interpret-update]
+verify_jwt = true
+
 [api]
 enabled = true
 port = 54321

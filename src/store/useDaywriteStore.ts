@@ -1,5 +1,16 @@
 import { create } from "zustand";
 import {
+  applyProposal,
+  undoProposal,
+  validateCompanion,
+  nodeComplete,
+} from "../core/companion";
+import {
+  emptyCompanion,
+  type Proposal,
+  type Companion,
+} from "../core/companion-schema";
+import {
   analytics,
   canCreateJourney,
   canEditJourney,
@@ -43,6 +54,13 @@ import {
 type SyncStatus =
   "Saved on device" | "Syncing" | "Synced" | "Sync needs attention";
 interface DaywriteStore {
+  confirmProposal: (proposal: Proposal) => Promise<void>;
+  undoProposal: (id: string) => Promise<void>;
+  replaceCompanionSync: (
+    companion: Companion,
+    ownerId: string,
+    expectedRevision: number,
+  ) => Promise<void>;
   ready: boolean;
   error: string | null;
   data: DaywriteData;
@@ -269,7 +287,13 @@ export const useDaywriteStore = create<DaywriteStore>((set, get) => {
     await queued(async () => {
       set({ ready: false, error: null, entitlement: none });
       try {
-        const original = await loadData(ownerId);
+        const loaded = await loadData(ownerId);
+        const original = {
+          ...loaded,
+          schemaVersion: 2 as const,
+          companion: loaded.companion ?? emptyCompanion(),
+        };
+        validateCompanion(original.companion);
         const data = queueChanges(original, refreshMissions(original));
         await saveData(data);
         set({ data, ready: true, syncStatus: "Saved on device" });
@@ -339,6 +363,49 @@ export const useDaywriteStore = create<DaywriteStore>((set, get) => {
   }
   return {
     ready: false,
+    confirmProposal: (proposal) =>
+      mutate((data) => {
+        const companion = applyProposal(
+          data.companion ?? emptyCompanion(),
+          proposal,
+          data.ownerId,
+          localDate(new Date(), data.preferences.timezone),
+        );
+        const prior = new Set((data.companion?.nodes ?? []).map((n) => n.id));
+        const roots = companion.nodes.filter(
+          (n) => !n.parentId && !n.paused && !nodeComplete(companion, n.id),
+        );
+        if (
+          !hasPro(get().entitlement) &&
+          roots.some((n) => !prior.has(n.id)) &&
+          roots.length +
+            data.journeys.filter((j) => j.status === "active").length >
+            4
+        )
+          throw new Error(
+            "Free includes four active journeys or standalone goals. Pause a roadmap or explore Pro; existing progress is kept.",
+          );
+        return { data: { ...data, companion }, result: undefined };
+      }),
+    undoProposal: (id) =>
+      mutate((data) => ({
+        data: {
+          ...data,
+          companion: undoProposal(data.companion ?? emptyCompanion(), id),
+        },
+        result: undefined,
+      })),
+    replaceCompanionSync: (companion, ownerId, expectedRevision) =>
+      mutate((data) => {
+        if (
+          data.ownerId !== ownerId ||
+          (data.companion?.revision ?? 0) !== expectedRevision
+        )
+          throw new Error(
+            "Your account or roadmap changed during sync. Retry with the current version.",
+          );
+        return { data: { ...data, companion }, result: undefined };
+      }),
     error: null,
     data: emptyData(),
     entitlement: none,
