@@ -1,0 +1,128 @@
+1<?xml version="1.0" encoding="utf-8"?>
+2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+3    package="expo.modules.daywritewidgets" >
+4
+5    <uses-sdk android:minSdkVersion="24" />
+5-->INJECTED
+5-->INJECTED
+6
+7    <application>
+7-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:2:3-19:17
+8        <receiver
+8-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:3:5-6:16
+9            android:name="expo.modules.daywritewidgets.TodayMissionWidget"
+9-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:3:15-49
+10            android:exported="true"
+10-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:3:50-73
+11            android:label="Today&apos;s Mission" >
+11-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:3:74-105
+12            <intent-filter>
+12-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:4:7-281
+13                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+13-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:4:22-88
+13-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:4:30-86
+14                <action android:name="android.intent.action.DATE_CHANGED" />
+14-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:4:88-147
+14-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:4:96-145
+15                <action android:name="android.intent.action.TIME_SET" />
+15-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:4:147-202
+15-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:4:155-200
+16                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+16-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:4:202-265
+16-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:4:210-263
+17            </intent-filter>
+18
+19            <meta-data
+19-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:5:7-100
+20                android:name="android.appwidget.provider"
+20-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:5:18-59
+21                android:resource="@xml/daywrite_today" />
+21-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:5:60-98
+22        </receiver>
+23        <receiver
+23-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:7:5-10:16
+24            android:name="expo.modules.daywritewidgets.JourneyProgressWidget"
+24-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:7:15-52
+25            android:exported="true"
+25-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:7:53-76
+26            android:label="Journey Progress" >
+26-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:7:77-109
+27            <intent-filter>
+27-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:8:7-226
+28                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+28-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:4:22-88
+28-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:4:30-86
+29                <action android:name="android.intent.action.DATE_CHANGED" />
+29-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:4:88-147
+29-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:4:96-145
+30                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+30-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:4:202-265
+30-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:4:210-263
+31            </intent-filter>
+32
+33            <meta-data
+33-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:5:7-100
+34                android:name="android.appwidget.provider"
+34-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:5:18-59
+35                android:resource="@xml/daywrite_journey" />
+35-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:5:60-98
+36        </receiver>
+37        <receiver
+37-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:11:5-14:16
+38            android:name="expo.modules.daywritewidgets.DailyOverviewWidget"
+38-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:11:15-50
+39            android:exported="true"
+39-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:11:51-74
+40            android:label="Daily Overview" >
+40-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:11:75-105
+41            <intent-filter>
+41-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:8:7-226
+42                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+42-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:4:22-88
+42-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:4:30-86
+43                <action android:name="android.intent.action.DATE_CHANGED" />
+43-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:4:88-147
+43-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:4:96-145
+44                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+44-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:4:202-265
+44-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:4:210-263
+45            </intent-filter>
+46
+47            <meta-data
+47-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:5:7-100
+48                android:name="android.appwidget.provider"
+48-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:5:18-59
+49                android:resource="@xml/daywrite_overview" />
+49-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:5:60-98
+50        </receiver>
+51        <receiver
+51-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:15:5-18:16
+52            android:name="expo.modules.daywritewidgets.ProCompactWidget"
+52-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:15:15-47
+53            android:exported="true"
+53-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:15:48-71
+54            android:label="Daywrite Pro Compact" >
+54-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:15:72-108
+55            <intent-filter>
+55-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:8:7-226
+56                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+56-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:4:22-88
+56-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:4:30-86
+57                <action android:name="android.intent.action.DATE_CHANGED" />
+57-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:4:88-147
+57-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:4:96-145
+58                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+58-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:4:202-265
+58-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:4:210-263
+59            </intent-filter>
+60
+61            <meta-data
+61-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:5:7-100
+62                android:name="android.appwidget.provider"
+62-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:5:18-59
+63                android:resource="@xml/daywrite_pro" />
+63-->D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:5:60-98
+64        </receiver>
+65    </application>
+66
+67</manifest>

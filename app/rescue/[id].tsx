@@ -97,14 +97,14 @@ export default function Rescue() {
         <Label muted style={{ fontSize: 12 }}>
           {choice.feasible
             ? "This change is available. Estimated pacing depends on the time and work you actually record."
-            : "No sessions fit the remaining window. Extend the deadline or rebuild your schedule."}
+            : "This option cannot fit your remaining work as proposed. Try another option."}
         </Label>
         <Button
           label="Accept this plan change"
           disabled={!choice.feasible}
           loading={task.busy}
           onPress={() =>
-            task.run(() => store.acceptRescue(id, selected)).then(() => {})
+            task.run(() => store.acceptRescue(id, selected), "Plan updated").then(() => {})
           }
         />
       </Card>
@@ -127,7 +127,7 @@ export default function Rescue() {
                   label="Undo this change"
                   variant="secondary"
                   onPress={() =>
-                    task.run(() => store.revertRevision(rev.id)).then(() => {})
+                    task.run(() => store.revertRevision(rev.id), "Plan change undone").then(() => {})
                   }
                 />
               )}

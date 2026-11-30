@@ -11,6 +11,7 @@ import { authService, startSessionRefresh } from "../src/services/auth";
 import { Button, ErrorText, Label } from "../src/components/ui";
 import { useTheme } from "../src/theme/useTheme";
 import { useServices } from "../src/hooks/useServices";
+import { ToastProvider } from "../src/components/Toast";
 
 export default function RootLayout() {
   useServices();
@@ -90,6 +91,7 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
+        <ToastProvider key={ownerId}>
         <StatusBar style={t.background === "#202233" ? "light" : "dark"} />
         {!ready || (!fonts && !fontError) ? (
           <View
@@ -128,6 +130,7 @@ export default function RootLayout() {
             }}
           />
         )}
+        </ToastProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

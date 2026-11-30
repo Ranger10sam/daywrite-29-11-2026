@@ -51,8 +51,11 @@ AppWidgetProvider receivers using Android RemoteViews: Today's Mission, Journey
 Progress, Daily Overview, Pro Compact. Native private SharedPreferences holds a
 validated, bounded snapshot without notes or credentials. Writes trigger updates;
 30-minute Android periodic refreshes and date/time broadcasts render without a
-running React Native process. Android may defer these updates. Widgets deep link
-into the app; completion is performed inside the app. Pro appearance checks the
+running React Native process. Android may defer these updates. The app can follow
+the system or use an explicit Light/Dark mode. Widget colors use Android's own
+day/night resources, independently of the app setting; verify both modes on the
+target launcher with widgets already pinned. Widgets deep link into the app;
+completion is performed inside the app. Pro widget content checks the
 server-validated expiry in the snapshot; it cannot grant application entitlements.
 The app passes the user's selected journey ID to `buildWidgetSnapshot`. Clear
 snapshots on sign-out, deletion, or account switching. Cached occurrence history
@@ -80,6 +83,19 @@ replay, feature-flag preloading and person profiles are disabled. A strict event
 and property allowlist excludes goal text, journal text, emails, tokens and prompts.
 
 ## Required verification outside this workspace
+
+On Windows, run `npx.cmd expo prebuild --platform android --no-install` from the
+repository root to apply native configuration changes to an existing `android`
+directory. Set `ANDROID_HOME` to your Android SDK before building; Expo prebuild
+can regenerate `android` and remove its machine-local `local.properties`.
+Expo configures CMake to shorten object paths for the Windows Ninja
+shipped with the Android SDK and stages the app's autolinked C++ build in the
+gitignored `.cxx` directory at the repository root. If Ninja still reports
+`mkdir` or `Filename longer than 260 characters` errors, use a shorter checkout such as
+`D:\dw`, and regenerate the native project there. Windows long-path support
+alone is not sufficient for the older Ninja binary. When building only for an
+x86_64 emulator, use `.\gradlew.bat :app:assembleDebug -PreactNativeArchitectures=x86_64`
+from the `android` directory; omit that override for a multi-ABI build.
 
 - Android SDK/Gradle release compilation and actual Expo local module autolinking.
 - Add all four widgets on representative launchers; kill the app, cross local

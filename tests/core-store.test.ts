@@ -148,7 +148,11 @@ describe("domain store integration (mocked platform persistence)", () => {
     ).toBeCloseTo(baseline);
   });
   it("updates actual upcoming mission workload after accepting a lighter plan", async () => {
-    const journey = await store.getState().createJourney(input());
+    const journey = await store.getState().createJourney({
+      ...input(),
+      measurement: "distance",
+      unit: "km",
+    });
     const before = store.getState().data.missions[0]!.quantity;
     await store.getState().acceptRescue(journey.id, "lighter");
     expect(store.getState().data.journeys[0]?.sessionQuantity).toBeCloseTo(

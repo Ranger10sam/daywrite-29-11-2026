@@ -3,6 +3,7 @@ import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useDaywriteStore } from "../../src/store/useDaywriteStore";
 import { progress } from "../../src/core/engine";
+import { measurableMilestones } from "../../src/core/measurement";
 import { AdaptiveSuggestions } from "../../src/components/AdaptiveSuggestions";
 import { PlanHistory } from "../../src/components/PlanHistory";
 import { localDate } from "../../src/core/schedule";
@@ -50,10 +51,12 @@ export default function JourneyDetail() {
   const missions = store.data.missions
     .filter(
       (m) =>
-        m.journeyId === id && m.date >= today && m.status !== "rescheduled",
+        m.journeyId === id && m.date >= today &&
+        ["scheduled", "partial", "in_progress"].includes(m.status),
     )
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .slice(0, 7);
+    .sort((a, b) => a.date.localeCompare(b.date) ||
+      (a.scheduledTime ?? "").localeCompare(b.scheduledTime ?? ""));
+  const milestones = measurableMilestones(journey);
   const notes = store.data.notes
     .filter(
       (n) =>
@@ -121,13 +124,13 @@ export default function JourneyDetail() {
             .run(async () => {
               await store.logProgress(id, Number(amount));
               setAmount("");
-            })
+            }, "Progress recorded")
             .then(() => {})
         }
       />
       <ErrorText message={task.error} />
       <Section title="Milestones" />
-      {journey.milestones.map((m) => (
+      {milestones.map((m) => (
         <Card key={m.id} style={{ padding: 15, marginBottom: 8 }}>
           <View style={styles.row}>
             <Label style={{ fontSize: 22, color: t.strong }}>
@@ -137,16 +140,21 @@ export default function JourneyDetail() {
               <Label style={{ fontFamily: "Nunito_700Bold" }}>{m.title}</Label>
               <Label muted style={{ fontSize: 12 }}>
                 {formatNumber(m.targetValue)} {journey.unit} ·{" "}
-                {m.completed ? "achieved" : "ahead of you"}
+                {m.completed ? "reached" : "not yet reached"}
               </Label>
             </View>
           </View>
         </Card>
       ))}
-      <Section title="Your next steps" />
-      {missions.map((m) => (
-        <MissionCard key={m.id} mission={m} journey={journey} />
-      ))}
+      <Section title="Next session" />
+      {missions[0] ? (
+        <>
+          <Label muted style={{ marginBottom: 8 }}>
+            {missions[0].date === today ? "Today" : missions[0].date}
+          </Label>
+          <MissionCard mission={missions[0]} journey={journey} />
+        </>
+      ) : <Label muted>No upcoming sessions.</Label>}
       <AdaptiveSuggestions journey={journey} />
       <Button
         label="Explore Rescue Mode"
@@ -190,7 +198,7 @@ export default function JourneyDetail() {
               else await store.addNote(id, note, kind);
               setNote("");
               setEditing(null);
-            })
+            }, "Private note saved")
             .then(() => {})
         }
       />

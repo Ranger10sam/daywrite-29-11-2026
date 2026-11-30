@@ -6,6 +6,7 @@ output/
 .playwright-cli/
 coverage/
 /android/
+/.cxx/
 /ios/
 .bootstrap/
 .tmp/

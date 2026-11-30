@@ -435,7 +435,7 @@ describe("planning and adaptation", () => {
     expect(() => goal({ targetDate: "9999-12-31" })).toThrow("within 10 years");
   });
   it("changes assigned quantities when a lighter recovery is accepted and rejects unsafe catch-up pressure", () => {
-    const j = goal();
+    const j = goal({ measurement: "distance", unit: "km" });
     const baseline = mockPlan(j, "2026-11-29").missions[0]!.quantity;
     const lighter = rescueOptions(j, "2026-11-29").find(
       (o) => o.kind === "lighter",
@@ -459,6 +459,23 @@ describe("planning and adaptation", () => {
         (o) => o.kind === "gradual",
       )?.feasible,
     ).toBe(false);
+  });
+  it("plans two coding problems over 78 available days without splitting a problem", () => {
+    const j = goal({
+      title: "Complete 2 DSA questions",
+      startDate: "2026-11-29",
+      targetDate: "2027-02-14",
+      targetValue: 2,
+      unit: "problems",
+    });
+    const plan = mockPlan(j, "2026-11-29");
+    expect(plan.milestones.map((m) => m.targetValue)).toEqual([1, 2]);
+    expect(plan.missions.map((m) => m.quantity)).toEqual(Array(7).fill(1));
+    const lighter = rescueOptions(j, "2026-11-29").find((o) => o.kind === "lighter")!;
+    expect(lighter.before).toContain("78 available sessions");
+    expect(lighter.after).toContain("work per session (problems): up to 1.");
+    expect(lighter.patch).toMatchObject({ sessionQuantity: 1, sessionMinutes: 15 });
+    expect(lighter.after).toContain("Your remaining work fits this schedule.");
   });
   it("does not claim a deadline extension can invent dates in a fixed-date schedule", () => {
     const j = goal({

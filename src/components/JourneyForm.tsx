@@ -25,7 +25,7 @@ import {
   defaultSchedule,
   localDate,
   addDays,
-  detectConflicts,
+  sessionOverlaps,
 } from "../core/schedule";
 import { createJourney, progress } from "../core/engine";
 import { JourneyInputSchema, PlanSchema } from "../core/schema";
@@ -35,6 +35,9 @@ import { useTheme } from "../theme/useTheme";
 import { GatewayPlanSchema, planWithFallback } from "../core/planning";
 import { invokeAuthenticated } from "../services/api";
 import { analyticsService } from "../services/analytics";
+import { formatNumber, sessionTarget, usesWholeUnits } from "../core/measurement";
+import { OverlapWarning, SetupHelp } from "./SetupDetails";
+import { GoalIntake } from "./GoalIntake";
 
 const categories: Category[] = [
   "fitness",
@@ -97,10 +100,13 @@ export function JourneyForm({ onboarding = false }: { onboarding?: boolean }) {
           if (draft.input && typeof draft.step === "number") {
             setInput(draft.input);
             const restoredPlan = PlanSchema.safeParse(draft.plan);
-            if (restoredPlan.success) setPlan(restoredPlan.data);
+            const usable = restoredPlan.success && (!usesWholeUnits(draft.input) ||
+              (restoredPlan.data.milestones.every((m) => Number.isInteger(m.targetValue)) &&
+                restoredPlan.data.missions.every((m) => Number.isInteger(m.quantity))));
+            if (usable) setPlan(restoredPlan.data);
             setStep(
               Math.min(
-                restoredPlan.success ? 4 : 3,
+                usable ? 4 : 3,
                 Math.max(onboarding ? 0 : 1, draft.step),
               ),
             );
@@ -168,23 +174,27 @@ export function JourneyForm({ onboarding = false }: { onboarding?: boolean }) {
       });
       await Storage.removeItem(draftKey);
       router.replace("/(tabs)");
-    });
+    }, "Journey created");
   const scheduleConflicts = useMemo(() => {
     if (!plan) return [];
     const valid = JourneyInputSchema.safeParse(input);
     if (!valid.success) return [];
     const preview = createJourney(valid.data, store.data.ownerId);
     const combined = [...store.data.journeys, preview];
+    const seen = new Set<string>();
     return plan.missions.flatMap((mission) =>
-      detectConflicts(combined, mission.date, preview.schedule.timezone)
-        .filter((pair) => pair.includes(preview.id))
-        .map((pair) => ({
-          date: mission.date,
-          title:
-            store.data.journeys.find((journey) => pair.includes(journey.id))
-              ?.title ?? "Another journey",
-        })),
-    );
+      sessionOverlaps(combined, mission.date, preview.schedule.timezone).flatMap(([a, b]) => {
+        if (a.id !== preview.id && b.id !== preview.id) return [];
+        const [own, other] = a.id === preview.id ? [a, b] : [b, a];
+        const key = `${own.start}:${other.id}:${other.start}`;
+        if (seen.has(key)) return [];
+        seen.add(key);
+        return [[
+          { ...own, title: preview.title },
+          { ...other, title: combined.find((j) => j.id === other.id)?.title ?? "Another journey" },
+        ] as const];
+      }),
+    ).map(([a, b]): [typeof a, typeof b] => [a, b]);
   }, [input, plan, store.data.journeys, store.data.ownerId]);
   return (
     <KeyboardAvoidingView
@@ -261,7 +271,11 @@ export function JourneyForm({ onboarding = false }: { onboarding?: boolean }) {
         {step === 1 && (
           <View style={{ gap: 14 }}>
             <Title>What are you working toward?</Title>
-            <Label muted>Pick a direction. Make it your own.</Label>
+            <Label muted>Start with what you want to achieve. You can adjust the details next.</Label>
+            <GoalIntake ownerId={store.data.ownerId} onPrefill={(draft) => {
+              patch(draft);
+              setStep(2);
+            }} />
             <View style={styles.wrap}>
               {categories.map((category) => (
                 <Chip
@@ -276,6 +290,7 @@ export function JourneyForm({ onboarding = false }: { onboarding?: boolean }) {
                       title: suggestion.title,
                       unit: suggestion.unit,
                       targetValue: suggestion.target,
+                      measurement: category === "fitness" ? "distance" : "quantity",
                     });
                   }}
                 />
@@ -308,42 +323,40 @@ export function JourneyForm({ onboarding = false }: { onboarding?: boolean }) {
         {step === 2 && (
           <View style={{ gap: 8 }}>
             <Title>What does success look like?</Title>
-            <Label muted>Choose a measure you can actually track.</Label>
+            <Label muted>Choose what you want to count. These details are editable.</Label>
+            <SetupHelp topic="How to measure progress">Use whole items for books or problems, time spent for minutes, distance for kilometers, or your own measure for something else.</SetupHelp>
             <View style={styles.wrap}>
               {(
                 [
-                  "quantity",
-                  "duration",
-                  "distance",
-                  "completion",
-                  "modules",
-                  "frequency",
-                  "custom",
+                  ["quantity", "Items"], ["duration", "Time spent"],
+                  ["distance", "Distance"], ["completion", "Finish a goal"],
+                  ["modules", "Parts or lessons"], ["frequency", "Times done"],
+                  ["custom", "Something else"],
                 ] as const
-              ).map((measurement) => (
+              ).map(([measurement, label]) => (
                 <Chip
                   key={measurement}
-                  label={measurement}
+                  label={label}
                   selected={input.measurement === measurement}
                   onPress={() => patch({ measurement })}
                 />
               ))}
             </View>
             <NumericField
-              label="Target amount"
+              label="How much do you want to finish?"
               value={input.targetValue}
               keyboardType="decimal-pad"
               onChangeValue={(targetValue) => patch({ targetValue })}
             />
             <Field
-              label="Measurement unit"
+              label="What are you counting?"
               value={input.unit}
               onChangeText={(unit) => patch({ unit })}
               placeholder="books, minutes, km, lessons…"
               maxLength={40}
             />
             <NumericField
-              label="Already completed"
+              label="How much have you already done?"
               value={input.currentValue}
               keyboardType="decimal-pad"
               onChangeValue={(currentValue) => patch({ currentValue })}
@@ -358,21 +371,7 @@ export function JourneyForm({ onboarding = false }: { onboarding?: boolean }) {
               value={input.targetDate}
               onChangeText={(targetDate) => patch({ targetDate })}
             />
-            <Label style={{ fontFamily: "Nunito_700Bold" }}>
-              Your preferred pace
-            </Label>
-            <View style={styles.wrap}>
-              {(["gentle", "balanced", "focused"] as const).map(
-                (difficulty) => (
-                  <Chip
-                    key={difficulty}
-                    label={difficulty}
-                    selected={input.difficulty === difficulty}
-                    onPress={() => patch({ difficulty })}
-                  />
-                ),
-              )}
-            </View>
+            <SetupHelp topic="Start and target dates">The start date is the first day you can work. The target date is when you want to finish. Both dates are included in scheduling.</SetupHelp>
             <Button label="Find my rhythm" onPress={() => setStep(3)} />
             <Button label="Back" variant="ghost" onPress={() => setStep(1)} />
           </View>
@@ -381,8 +380,15 @@ export function JourneyForm({ onboarding = false }: { onboarding?: boolean }) {
           <View style={{ gap: 8 }}>
             <Title>Make room for your goal.</Title>
             <Label muted>
-              A good plan fits your real life. Rest days count as rest.
+              Choose how long you can spend at a time, then pick your available days.
             </Label>
+            <SetupHelp topic="Session length">This is the time reserved on each scheduled day. Shorter sessions reduce the time commitment, not your overall goal.</SetupHelp>
+            <View style={styles.wrap}>
+              {[10, 20, 40].map((minutes) => (
+                <Chip key={minutes} label={`${minutes} min`} selected={input.sessionMinutes === minutes}
+                  onPress={() => patch({ sessionMinutes: minutes })} />
+              ))}
+            </View>
             <NumericField
               label="Minutes per session"
               value={input.sessionMinutes}
@@ -432,7 +438,7 @@ export function JourneyForm({ onboarding = false }: { onboarding?: boolean }) {
                 {input.title}
               </Label>
               <Label muted>
-                {input.currentValue} → {input.targetValue} {input.unit} · by{" "}
+                {formatNumber(input.currentValue)} → {formatNumber(input.targetValue)} {input.unit} · by{" "}
                 {input.targetDate}
               </Label>
               <Progress
@@ -451,7 +457,7 @@ export function JourneyForm({ onboarding = false }: { onboarding?: boolean }) {
             {plan.milestones.map((m, i) => (
               <Field
                 key={m.id}
-                label={`${i + 1}. Milestone at ${m.targetValue} ${input.unit}`}
+                label={`${i + 1}. Checkpoint at ${formatNumber(m.targetValue)} ${input.unit}`}
                 value={m.title}
                 onChangeText={(title) =>
                   setPlan({
@@ -463,47 +469,15 @@ export function JourneyForm({ onboarding = false }: { onboarding?: boolean }) {
                 }
               />
             ))}
-            <Section title="Your first scheduled steps" />
-            {scheduleConflicts.length > 0 && (
-              <Card style={{ marginBottom: 12, gap: 8 }}>
-                <Label style={{ fontFamily: "Nunito_800ExtraBold" }}>
-                  A little overlap to consider
-                </Label>
-                <Label muted>
-                  These sessions overlap with another journey. Choose another
-                  time if it would make your plan more comfortable.
-                </Label>
-                {scheduleConflicts.map((conflict, index) => (
-                  <Label key={`${conflict.date}-${index}`}>
-                    {conflict.date} · {conflict.title}
-                  </Label>
-                ))}
-                <Button
-                  label="Adjust overlapping schedule"
-                  variant="secondary"
-                  onPress={() => setStep(3)}
-                />
+            <Section title="First session preview" />
+            <OverlapWarning overlaps={scheduleConflicts} timezone={input.schedule.timezone} onEdit={() => setStep(3)} />
+            {plan.missions[0] && (
+              <Card style={{ gap: 8 }}>
+                <Label>{plan.missions[0].date} · {input.schedule.time} · {plan.missions[0].minutes} min</Label>
+                <Label>{sessionTarget(input, plan.missions[0].quantity)}</Label>
+                <Label muted>This is your first calendar session. As you go, upcoming sessions appear in your calendar.</Label>
               </Card>
             )}
-            {plan.missions.map((m) => (
-              <Card key={m.id} style={{ padding: 15 }}>
-                <Label muted style={{ fontSize: 12 }}>
-                  {m.date} · {m.minutes} min · {m.quantity} {m.unit}
-                </Label>
-                <Field
-                  label="Session title"
-                  value={m.title}
-                  onChangeText={(title) =>
-                    setPlan({
-                      ...plan,
-                      missions: plan.missions.map((x) =>
-                        x.id === m.id ? { ...x, title } : x,
-                      ),
-                    })
-                  }
-                />
-              </Card>
-            ))}
             {!plan.missions.length && (
               <Label muted>
                 No sessions fit this date range. Edit your schedule or deadline

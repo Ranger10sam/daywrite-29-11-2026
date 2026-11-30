@@ -1,4 +1,5 @@
 import { ComponentProps, PropsWithChildren, useEffect, useState } from "react";
+import { useToast } from "./Toast";
 import {
   ActivityIndicator,
   Alert,
@@ -206,6 +207,7 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
       accessibilityState={{ disabled: disabled || loading, busy: loading }}
       disabled={disabled || loading}
       onPress={() => {
@@ -425,22 +427,25 @@ export function Empty({
   );
 }
 export function useTask() {
+  const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const run = async (fn: () => unknown | Promise<unknown>) => {
+  const run = async (fn: () => unknown | Promise<unknown>, successMessage?: string) => {
     setBusy(true);
     setError("");
     try {
       await fn();
+      if (successMessage) toast(successMessage);
       return true;
     } catch (e) {
-      setError(
+      const message =
         e instanceof ZodError
           ? (e.issues[0]?.message ?? "Please check your entries.")
           : e instanceof Error
             ? e.message
-            : "Something went wrong. Your saved work is still here.",
-      );
+            : "Something went wrong. Your saved work is still here.";
+      setError(message);
+      toast(message, "error");
       return false;
     } finally {
       setBusy(false);

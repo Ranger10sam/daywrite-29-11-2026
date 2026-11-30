@@ -1,4 +1,5 @@
 import { wallClockInstant } from "../../core/time";
+import { measurableMilestones } from "../../core/measurement";
 import type { Journey, Mission, Preferences } from "../../core/types";
 import { localDate } from "../../core/schedule";
 export { wallClockInstant } from "../../core/time";
@@ -111,7 +112,7 @@ export function reminderCandidates(
     const nearMilestone = journeys.find(
       (j) =>
         j.status === "active" &&
-        j.milestones.some(
+        measurableMilestones(j).some(
           (m) =>
             !m.completed &&
             m.targetValue > j.currentValue &&

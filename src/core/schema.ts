@@ -66,7 +66,7 @@ export const ScheduleSchema = z
           "Choose enough available weekdays for the requested weekly frequency.",
       });
   });
-const JourneyFieldsSchema = z.object({
+export const JourneyFieldsSchema = z.object({
   title: z.string().trim().min(2).max(120),
   description: z.string().max(3000),
   category: z.enum([
@@ -196,6 +196,7 @@ export const PreferencesSchema = z.object({
   onboarded: z.boolean(),
   displayName: z.string().max(80),
   theme: z.enum(["mint", "midnight", "sunrise", "sage", "aurora"]),
+  appearance: z.enum(["system", "light", "dark"]).optional(),
   reducedMotion: z.boolean(),
   analyticsConsent: z.boolean(),
   personalization: z.boolean(),

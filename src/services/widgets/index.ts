@@ -1,4 +1,5 @@
 import { Platform } from "react-native";
+import { measurableMilestones } from "../../core/measurement";
 import type { Entitlement, Journey, Mission } from "../../core/types";
 
 let snapshotQueue: Promise<unknown> = Promise.resolve();
@@ -56,7 +57,7 @@ export function buildWidgetSnapshot(
       targetValue: j.targetValue,
       unit: j.unit,
       nextMilestone:
-        j.milestones.find((m) => !m.completed)?.title ??
+        measurableMilestones(j).find((m) => !m.completed)?.title ??
         "All milestones reached",
     })),
     missions: missions

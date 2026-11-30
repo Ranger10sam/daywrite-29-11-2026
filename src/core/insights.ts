@@ -1,4 +1,5 @@
 import type { DaywriteData, Journey, Mission } from "./types";
+import { sessionCapacity } from "./engine";
 import {
   addDays,
   daysBetween,
@@ -125,7 +126,6 @@ export function journeyInsights(
       : workDates.length >= 3 && observedDays >= 3 && forecastDays <= 3650
         ? addDays(today, forecastDays)
         : null;
-  const allPlannedSessions = scheduledCount(journey);
   const dueSessions =
     today < journey.startDate
       ? 0
@@ -135,11 +135,7 @@ export function journeyInsights(
         });
   const plannedByToday = Math.min(
     journey.targetValue,
-    journey.initialValue +
-      (journey.sessionQuantity ??
-        (journey.targetValue - journey.initialValue) /
-          Math.max(1, allPlannedSessions)) *
-        dueSessions,
+    journey.initialValue + sessionCapacity(journey) * dueSessions,
   );
   return {
     thisWeek,

@@ -3,7 +3,10 @@ import { router } from "expo-router";
 import { Card, Chip, Icon, IconName, Label, Progress, styles } from "./ui";
 import type { Category, Journey, Mission } from "../core/types";
 import { progress } from "../core/engine";
+import { formatNumber, sessionTarget } from "../core/measurement";
 import { useTheme } from "../theme/useTheme";
+
+export { formatNumber } from "../core/measurement";
 
 export const categoryIcons: Record<Category, IconName> = {
   fitness: "fitness-outline",
@@ -122,9 +125,12 @@ export function MissionCard({
             {mission.title}
           </Label>
           <Label muted style={{ fontSize: 12 }}>
-            {mission.minutes} min · {formatNumber(mission.quantity)}{" "}
-            {mission.unit}
-            {journey ? ` · ${journey.schedule.time}` : ""}
+            {mission.minutes} min · {journey
+              ? sessionTarget(journey, mission.quantity)
+              : `${formatNumber(mission.quantity)} ${mission.unit}`}
+            {mission.scheduledTime || journey
+              ? ` · ${mission.scheduledTime ?? journey?.schedule.time}`
+              : ""}
           </Label>
         </View>
         <Icon
@@ -139,10 +145,5 @@ export function MissionCard({
         </View>
       )}
     </Card>
-  );
-}
-export function formatNumber(n: number) {
-  return new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(
-    n,
   );
 }

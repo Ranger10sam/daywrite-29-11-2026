@@ -1,0 +1,9 @@
+expo.modules.daywritewidgets.daywrite-widgets-pngs-0 D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\build\generated\res\pngs\debug
+expo.modules.daywritewidgets.daywrite-widgets-updated_navigation_xml-1 D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\build\generated\updated_navigation_xml\debug
+expo.modules.daywritewidgets.daywrite-widgets-mergeDebugResources-2 D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\build\intermediates\incremental\debug\mergeDebugResources\merged.dir
+expo.modules.daywritewidgets.daywrite-widgets-mergeDebugResources-3 D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\build\intermediates\incremental\debug\mergeDebugResources\stripped.dir
+expo.modules.daywritewidgets.daywrite-widgets-debug-4 D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\build\intermediates\merged_res\debug\mergeDebugResources
+expo.modules.daywritewidgets.daywrite-widgets-debug-5 D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\build\intermediates\packaged_res\debug\packageDebugResources
+expo.modules.daywritewidgets.daywrite-widgets-debug-6 D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\debug\res
+expo.modules.daywritewidgets.daywrite-widgets-main-7 D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\res
+gradleHome-0 C:\Users\sampr\.gradle

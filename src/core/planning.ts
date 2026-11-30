@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { PlanSchema, DateSchema } from "./schema";
 import { mockPlan } from "./engine";
+import { usesWholeUnits } from "./measurement";
 import {
   isScheduled,
   localDate,
@@ -46,6 +47,8 @@ export const GatewayPlanSchema = z.object({
 /** Bound provider suggestions to the actual goal before a plan can be saved. */
 export function mapGatewayPlan(response: unknown, journey: Journey) {
   const plan = GatewayPlanSchema.parse(response);
+  const whole = usesWholeUnits(journey);
+  if (whole && plan.source === "mock") return mockPlan(journey);
   const dates = new Set(plan.missions.map((m) => m.scheduledDate));
   if (
     dates.size !== plan.missions.length ||
@@ -58,13 +61,18 @@ export function mapGatewayPlan(response: unknown, journey: Journey) {
           journey.schedule,
         ) ||
         m.unit !== journey.unit ||
+        (whole && !Number.isInteger(m.targetQuantity)) ||
         m.targetQuantity >
           Math.max(0, journey.targetValue - journey.currentValue),
     )
   )
     throw new Error("The planner returned an invalid schedule or measurement.");
   if (
-    plan.milestones.some((m) => m.targetValue > journey.targetValue) ||
+    plan.milestones.some((m, i) =>
+      m.targetValue > journey.targetValue ||
+      (whole && !Number.isInteger(m.targetValue)) ||
+      (i > 0 && m.targetValue <= plan.milestones[i - 1]!.targetValue),
+    ) ||
     plan.milestones.at(-1)!.targetValue !== journey.targetValue
   )
     throw new Error("The planner changed your goal target.");
@@ -77,7 +85,7 @@ export function mapGatewayPlan(response: unknown, journey: Journey) {
       weight: 1,
       completed: journey.currentValue >= m.targetValue,
     })),
-    missions: plan.missions.map((m) => ({
+    missions: [...plan.missions].sort((a, b) => a.scheduledDate.localeCompare(b.scheduledDate)).map((m) => ({
       id: stableOccurrenceId(journey.id, m.scheduledDate),
       journeyId: journey.id,
       title: m.title,

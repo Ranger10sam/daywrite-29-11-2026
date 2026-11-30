@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="daywrite_journey_description">Your selected journey, measurable progress, and next milestone.</string>
+    <string name="daywrite_overview_description">Your scheduled, completed, and remaining missions today.</string>
+    <string name="daywrite_pro_description">A compact lavender overview for Daywrite Pro.</string>
+    <string name="daywrite_today_description">Your next mission, available time, and journey.</string>
+</resources>

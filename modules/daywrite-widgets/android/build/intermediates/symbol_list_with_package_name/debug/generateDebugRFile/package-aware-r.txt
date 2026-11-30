@@ -1,0 +1,18 @@
+expo.modules.daywritewidgets
+drawable daywrite_widget_background
+drawable daywrite_widget_midnight
+id brand
+id detail
+id eyebrow
+id progress
+id title
+id widget_root
+layout daywrite_widget
+string daywrite_journey_description
+string daywrite_overview_description
+string daywrite_pro_description
+string daywrite_today_description
+xml daywrite_journey
+xml daywrite_overview
+xml daywrite_pro
+xml daywrite_today

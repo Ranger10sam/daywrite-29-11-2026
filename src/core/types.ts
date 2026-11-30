@@ -131,6 +131,7 @@ export interface Preferences {
   onboarded: boolean;
   displayName: string;
   theme: "mint" | "midnight" | "sunrise" | "sage" | "aurora";
+  appearance?: "system" | "light" | "dark";
   reducedMotion: boolean;
   analyticsConsent: boolean;
   personalization: boolean;

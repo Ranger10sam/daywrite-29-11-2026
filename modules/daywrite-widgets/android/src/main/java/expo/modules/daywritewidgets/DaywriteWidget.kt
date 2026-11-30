@@ -6,10 +6,10 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
 import android.net.Uri
 import android.widget.RemoteViews
 import org.json.JSONObject
+import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -44,11 +44,6 @@ open class DaywriteWidget(private val kind: String) : AppWidgetProvider() {
     val pro = kind == "pro" && entitled
     val views = RemoteViews(context.packageName, R.layout.daywrite_widget)
     views.setTextViewText(R.id.brand, if (pro) "DAYWRITE · PRO" else "DAYWRITE")
-    views.setTextColor(R.id.brand, Color.parseColor(if (pro) "#D3C7F5" else "#345849"))
-    views.setTextColor(R.id.eyebrow, Color.parseColor(if (pro) "#D3C7F5" else "#667085"))
-    views.setTextColor(R.id.title, Color.parseColor(if (pro) "#FFFFFF" else "#344054"))
-    views.setTextColor(R.id.detail, Color.parseColor(if (pro) "#E4E0EB" else "#52675D"))
-    views.setInt(R.id.widget_root, "setBackgroundResource", if (pro) R.drawable.daywrite_widget_midnight else R.drawable.daywrite_widget_background)
     var link = "daywrite://calendar"
     var progress = 0
     when (kind) {
@@ -58,7 +53,8 @@ open class DaywriteWidget(private val kind: String) : AppWidgetProvider() {
         progress = if (target > 0) ((current / target) * 100).roundToInt().coerceIn(0, 100) else 0
         views.setTextViewText(R.id.eyebrow, "YOUR JOURNEY")
         views.setTextViewText(R.id.title, journey?.optString("title") ?: "Your next chapter awaits")
-        views.setTextViewText(R.id.detail, if (journey != null) "${"%.1f".format(current)} / ${"%.1f".format(target)} ${journey.optString("unit")} · $progress%\n${journey.optString("nextMilestone", "One step at a time")}" else "Create a journey in Daywrite to see your progress here.")
+        val number = NumberFormat.getNumberInstance().apply { maximumFractionDigits = 2 }
+        views.setTextViewText(R.id.detail, if (journey != null) "${number.format(current)} / ${number.format(target)} ${journey.optString("unit")} · $progress%\n${journey.optString("nextMilestone", "One step at a time")}" else "Create a journey in Daywrite to see your progress here.")
         if (journey != null) link = "daywrite://journey/${journey.optString("id")}" 
       }
       "overview" -> {

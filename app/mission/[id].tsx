@@ -21,8 +21,8 @@ import {
 import {
   categoryColors,
   categoryIcons,
-  formatNumber,
 } from "../../src/components/journey";
+import { sessionTarget, usesWholeUnits } from "../../src/core/measurement";
 import { useTheme } from "../../src/theme/useTheme";
 
 export default function Mission() {
@@ -33,7 +33,9 @@ export default function Mission() {
   const task = useTask();
   const t = useTheme();
   const [value, setValue] = useState(
-    String(mission?.actualValue || mission?.quantity || 0),
+    String(mission?.actualValue || (journey && usesWholeUnits(journey)
+      ? Math.floor(mission?.quantity ?? 0)
+      : Number((mission?.quantity ?? 0).toPrecision(8)))),
   );
   const [minutes, setMinutes] = useState(
     String(mission?.actualMinutes || mission?.minutes || 0),
@@ -79,7 +81,7 @@ export default function Mission() {
           reflection,
         );
       setSuccess(true);
-    });
+    }, complete ? "Session completed" : "Progress recorded");
   return (
     <Screen back title="One meaningful step">
       <View
@@ -111,7 +113,7 @@ export default function Mission() {
           Your small step
         </Label>
         <Label style={{ fontSize: 26, fontFamily: "Nunito_800ExtraBold" }}>
-          {formatNumber(mission.quantity)} {mission.unit}
+          {sessionTarget(journey, mission.quantity)}
         </Label>
         <Label muted style={{ fontSize: 13 }}>
           Any amount of meaningful progress counts.

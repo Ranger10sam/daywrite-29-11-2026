@@ -164,6 +164,20 @@ export function detectConflicts(
   date: string,
   referenceTimezone = journeys[0]?.schedule.timezone ?? "UTC",
 ): [string, string][] {
+  const seen = new Set<string>();
+  return sessionOverlaps(journeys, date, referenceTimezone).flatMap(([a, b]) => {
+    const key = [a.id, b.id].sort().join(":");
+    if (seen.has(key)) return [];
+    seen.add(key);
+    return [[a.id, b.id]];
+  });
+}
+
+export function sessionOverlaps(
+  journeys: Journey[],
+  date: string,
+  referenceTimezone: string,
+) {
   if (!isDate(date)) return [];
   const sessions: { id: string; start: number; end: number }[] = [];
   for (const journey of journeys.filter((j) => j.status === "active"))
@@ -192,21 +206,17 @@ export function detectConflicts(
       )
         sessions.push({ id: journey.id, start, end });
     }
-  const conflicts: [string, string][] = [];
-  const seen = new Set<string>();
+  const conflicts: [typeof sessions[number], typeof sessions[number]][] = [];
   for (let i = 0; i < sessions.length; i++)
     for (let k = i + 1; k < sessions.length; k++) {
       const a = sessions[i]!,
         b = sessions[k]!;
-      const key = [a.id, b.id].sort().join(":");
       if (
         a.id !== b.id &&
         a.start < b.end &&
-        b.start < a.end &&
-        !seen.has(key)
+        b.start < a.end
       ) {
-        conflicts.push([a.id, b.id]);
-        seen.add(key);
+        conflicts.push([a, b]);
       }
     }
   return conflicts;

@@ -47,7 +47,7 @@ export default function Profile() {
     void notificationService.permission().then(setPermission);
   }, [store.data.ownerId]);
   const update = (patch: Partial<Preferences>) =>
-    void task.run(() => store.updatePreferences(patch));
+    void task.run(() => store.updatePreferences(patch), "Settings saved");
   const signOut = () =>
     task.run(async () => {
       const owner = store.data.ownerId;
@@ -178,6 +178,14 @@ export default function Profile() {
       </Card>
       <Section title="Appearance" />
       <Card>
+        <Label muted>App mode · Widgets always follow your device</Label>
+        <View style={styles.wrap}>
+          {([["system", "System"], ["light", "Light"], ["dark", "Dark"]] as const).map(([appearance, label]) => (
+            <Chip key={appearance} label={label}
+              selected={(p.appearance ?? (p.theme === "midnight" && pro ? "dark" : "system")) === appearance}
+              onPress={() => update({ appearance })} />
+          ))}
+        </View>
         <View style={styles.wrap}>
           {(
             [
@@ -194,7 +202,7 @@ export default function Profile() {
               selected={p.theme === theme && (pro || theme === "mint")}
               onPress={() =>
                 theme === "mint" || pro
-                  ? update({ theme })
+                  ? update({ theme, ...(theme === "midnight" ? { appearance: "dark" as const } : {}) })
                   : router.push("/subscription")
               }
             />

@@ -1,6 +1,7 @@
 import { View } from "react-native";
 import { router } from "expo-router";
 import { journeyInsights } from "../../src/core/insights";
+import { measurableMilestones } from "../../src/core/measurement";
 import type { DaywriteData, Journey } from "../../src/core/types";
 import { useDaywriteStore } from "../../src/store/useDaywriteStore";
 import { analytics, hasPro } from "../../src/core/engine";
@@ -127,8 +128,8 @@ export default function Insights() {
           </Label>
           <Progress value={(j.currentValue / j.targetValue) * 100} />
           <Label muted style={{ fontSize: 12 }}>
-            {j.milestones.filter((m) => m.completed).length} of{" "}
-            {j.milestones.length} milestones reached
+            {measurableMilestones(j).filter((m) => m.completed).length} of{" "}
+            {measurableMilestones(j).length} milestones reached
           </Label>
         </Card>
       ))}
@@ -201,7 +202,7 @@ function JourneyDeepInsights({
 }) {
   const insight = journeyInsights(data, journey);
   const t = useTheme();
-  const nextMilestone = journey.milestones
+  const nextMilestone = measurableMilestones(journey)
     .filter((m) => m.targetValue > journey.currentValue)
     .sort((a, b) => a.targetValue - b.targetValue)[0];
   return (
