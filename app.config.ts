@@ -1,5 +1,10 @@
 import type { ExpoConfig } from "expo/config";
-import { withProjectBuildGradle } from "@expo/config-plugins";
+import {
+  type ConfigPlugin,
+  withAppBuildGradle,
+  withProjectBuildGradle,
+  withSettingsGradle,
+} from "@expo/config-plugins";
 
 const windowsNativeObjectPaths = `
 // Keep native object paths short enough for the Windows Ninja bundled with Android CMake.
@@ -20,10 +25,35 @@ if (System.getProperty("os.name").startsWith("Windows")) {
 }
 `;
 
+// Local release builds sign with the Play upload key when the
+// DAYWRITE_UPLOAD_* Gradle properties are set (keep them in
+// ~/.gradle/gradle.properties, never in the repository). EAS builds inject their
+// own credentials, and unset properties keep Expo's debug-signing default.
+const uploadKeySigningConfig = `
+        if (findProperty('DAYWRITE_UPLOAD_STORE_FILE')) {
+            release {
+                storeFile file(findProperty('DAYWRITE_UPLOAD_STORE_FILE'))
+                storePassword findProperty('DAYWRITE_UPLOAD_STORE_PASSWORD')
+                keyAlias findProperty('DAYWRITE_UPLOAD_KEY_ALIAS')
+                keyPassword findProperty('DAYWRITE_UPLOAD_KEY_PASSWORD')
+            }
+        }`;
+
+// React Native caches autolinking.json until package files change. An IDE Gradle
+// sync during prebuild can cache the template's `com.helloworld` namespace, so
+// app/build.gradle is tracked too and namespace changes regenerate the cache.
+const defaultAutolinkingCommand =
+  "ex.autolinkLibrariesFromCommand(expoAutolinking.rnConfigCommand)";
+const namespaceAwareAutolinkingCommand = `ex.autolinkLibrariesFromCommand(
+      expoAutolinking.rnConfigCommand,
+      file("../"),
+      files("../yarn.lock", "../package-lock.json", "../package.json", "../react-native.config.js", "app/build.gradle")
+    )`;
+
 const config: ExpoConfig = {
   name: "Daywrite",
   slug: "daywrite",
-  version: "1.0.0",
+  version: "2.0.0",
   scheme: "daywrite",
   orientation: "portrait",
   userInterfaceStyle: "automatic",
@@ -31,9 +61,11 @@ const config: ExpoConfig = {
   android: {
     allowBackup: false,
     package: "com.ranger10sam.daywritemobile",
-    versionCode: 1,
+    // Starts above the previous Daywrite POC's 1.2.1 / 6; every Play upload needs a higher code.
+    versionCode: 7,
     adaptiveIcon: {
       foregroundImage: "./assets/brand/adaptive-foreground.png",
+      monochromeImage: "./assets/brand/monochrome.png",
       backgroundColor: "#FFF9F2",
     },
     permissions: ["POST_NOTIFICATIONS", "RECORD_AUDIO"],
@@ -56,7 +88,10 @@ const config: ExpoConfig = {
   plugins: [
     "expo-router",
     "expo-secure-store",
-    "expo-notifications",
+    [
+      "expo-notifications",
+      { icon: "./assets/brand/notification-icon.png", color: "#345849" },
+    ],
     "expo-font",
     [
       "expo-splash-screen",
@@ -67,6 +102,7 @@ const config: ExpoConfig = {
       },
     ],
     ["expo-sqlite", { enableFTS: true, useSQLCipher: true }],
+    "expo-web-browser",
   ],
   experiments: { typedRoutes: false },
   extra: {
@@ -75,18 +111,60 @@ const config: ExpoConfig = {
     termsUrl: "https://formabit.in/terms",
   },
 };
-export default withProjectBuildGradle(config, (gradle) => {
-  const { contents } = gradle.modResults;
-  if (contents.includes(windowsNativeObjectPaths)) return gradle;
-  const rootPlugin = 'apply plugin: "expo-root-project"';
-  if (!contents.includes(rootPlugin)) {
-    throw new Error(
-      "Cannot configure Windows CMake paths: Expo root plugin not found.",
+const withWindowsNativeObjectPaths: ConfigPlugin = (expoConfig) =>
+  withProjectBuildGradle(expoConfig, (gradle) => {
+    const { contents } = gradle.modResults;
+    if (contents.includes(windowsNativeObjectPaths)) return gradle;
+    const rootPlugin = 'apply plugin: "expo-root-project"';
+    if (!contents.includes(rootPlugin)) {
+      throw new Error(
+        "Cannot configure Windows CMake paths: Expo root plugin not found.",
+      );
+    }
+    gradle.modResults.contents = contents.replace(
+      rootPlugin,
+      `${windowsNativeObjectPaths}\n${rootPlugin}`,
     );
-  }
-  gradle.modResults.contents = contents.replace(
-    rootPlugin,
-    `${windowsNativeObjectPaths}\n${rootPlugin}`,
-  );
-  return gradle;
-});
+    return gradle;
+  });
+
+const withUploadKeySigning: ConfigPlugin = (expoConfig) =>
+  withAppBuildGradle(expoConfig, (gradle) => {
+    const { contents } = gradle.modResults;
+    if (contents.includes("DAYWRITE_UPLOAD_STORE_FILE")) return gradle;
+    const signingConfigs = /(signingConfigs\s*\{)/;
+    const releaseSigning =
+      /(buildTypes\s*\{[\s\S]*?release\s*\{[\s\S]*?)signingConfig signingConfigs\.debug/;
+    if (!signingConfigs.test(contents) || !releaseSigning.test(contents)) {
+      throw new Error(
+        "Cannot configure upload-key signing: Expo signing blocks not found.",
+      );
+    }
+    gradle.modResults.contents = contents
+      .replace(signingConfigs, `$1${uploadKeySigningConfig}`)
+      .replace(
+        releaseSigning,
+        "$1signingConfig findProperty('DAYWRITE_UPLOAD_STORE_FILE') ? signingConfigs.release : signingConfigs.debug",
+      );
+    return gradle;
+  });
+
+const withNamespaceAwareAutolinking: ConfigPlugin = (expoConfig) =>
+  withSettingsGradle(expoConfig, (settings) => {
+    const { contents } = settings.modResults;
+    if (contents.includes(namespaceAwareAutolinkingCommand)) return settings;
+    if (!contents.includes(defaultAutolinkingCommand)) {
+      throw new Error(
+        "Cannot track the Android namespace for autolinking: Expo autolinking command not found.",
+      );
+    }
+    settings.modResults.contents = contents.replace(
+      defaultAutolinkingCommand,
+      namespaceAwareAutolinkingCommand,
+    );
+    return settings;
+  });
+
+export default withNamespaceAwareAutolinking(
+  withUploadKeySigning(withWindowsNativeObjectPaths(config)),
+);

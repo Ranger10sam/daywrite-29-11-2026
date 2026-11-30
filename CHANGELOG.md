@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-11-30 — Setup guide for new accounts
+
+- Added docs/env-and-play-store-setup.md: a step-by-step guide that explains where every `.env` and `.env.server` value comes from (Supabase, OpenAI, Brevo, Google Play, PostHog, Google sign-in) and how to make the app Play Store upload ready with a new upload key, EAS, subscriptions, the purchase-verification service account, RTDN, testing tracks and the production cut-over.
+- Docs no longer assume the old POC upload keystore or Firebase project; the old key is documented only as a fallback for an existing Play listing.
+
+## 2026-11-30 — Carried over from the previous Daywrite app
+
+- Continued the existing Play listing: version 2.0.0 / versionCode 7 (after the old app's 1.2.1 / 6). Local release builds sign with the existing upload key through user-level `DAYWRITE_UPLOAD_*` Gradle properties. `eas submit` targets the internal track as a draft.
+- Restored optional Google sign-in through Supabase OAuth (PKCE, in-app browser session, readable OAuth errors), including Google re-confirmation for deleting Google-only accounts.
+- Added a monochrome Android notification icon with brand accent, and a themed-icon monochrome layer.
+- The profile screen shows the configured app version instead of a fixed string.
+- Fixed Android builds failing with `package com.helloworld does not exist`: the Gradle autolinking cache now also tracks `android/app/build.gradle`, so a cache captured from the prebuild template is regenerated with the real package.
+
 ## 2026-11-30 — Real-service development and direct Play billing
 
 - Removed the intermediary billing SDK; added native Google Play Billing 9.1.0, authenticated account binding, server verification/acknowledgement and signed Google RTDN processing.

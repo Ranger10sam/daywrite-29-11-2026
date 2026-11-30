@@ -7,10 +7,11 @@ import {
   rememberAccount,
   getAccountGeneration,
 } from "./context";
+import { authRedirectUrl as redirectTo, isAuthCallbackUrl } from "./redirect";
 
 export { getSupabase, startSessionRefresh };
-const redirectTo =
-  process.env.EXPO_PUBLIC_AUTH_REDIRECT_URL || "daywrite://auth/callback";
+const googleAuthEnabled =
+  process.env.EXPO_PUBLIC_GOOGLE_AUTH_ENABLED === "true";
 let identityOperations: Promise<unknown> = Promise.resolve();
 let callbackAttempt: { code: string; promise: Promise<void> } | undefined;
 function withIdentityOperation<T>(operation: () => Promise<T>): Promise<T> {
@@ -19,6 +20,7 @@ function withIdentityOperation<T>(operation: () => Promise<T>): Promise<T> {
   return task;
 }
 class AccountChangedError extends Error {}
+export class ReauthenticationRequiredError extends Error {}
 async function rememberAuthenticated(session: Session): Promise<void> {
   await rememberAccount(session);
 }
@@ -40,6 +42,8 @@ async function rememberReturnedSession(
 }
 export const authService = {
   isConfigured: () => Boolean(getSupabase()),
+  isGoogleEnabled: () => googleAuthEnabled && Boolean(getSupabase()),
+  redirectUrl: redirectTo,
   getOfflineAccount: () =>
     isLocalOnlyDevelopment() ? Promise.resolve(null) : getOfflineAccount(),
   async getSession(): Promise<Session | null> {
@@ -103,6 +107,21 @@ export const authService = {
       return data.session;
     });
   },
+  /** Returns the Google consent URL; the caller opens it and passes the redirect to handleCallback. */
+  async startGoogleSignIn(): Promise<string> {
+    const { data, error } = await requireSupabase().auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo,
+        skipBrowserRedirect: true,
+        queryParams: { prompt: "select_account" },
+      },
+    });
+    if (error) throw error;
+    if (!data.url)
+      throw new Error("Google sign-in could not start. Please try again.");
+    return data.url;
+  },
   async resetPassword(email: string): Promise<void> {
     const { error } = await requireSupabase().auth.resetPasswordForEmail(
       email.trim(),
@@ -129,14 +148,16 @@ export const authService = {
     });
   },
   async handleCallback(url: string): Promise<void> {
+    if (!isAuthCallbackUrl(url)) return;
     const parsed = new URL(url);
-    const expected = new URL(redirectTo);
-    if (
-      parsed.protocol !== expected.protocol ||
-      parsed.host !== expected.host ||
-      parsed.pathname !== expected.pathname
-    )
-      return;
+    // Supabase returns provider/link failures as query or fragment parameters.
+    const failure = [
+      parsed.searchParams,
+      new URLSearchParams(parsed.hash.replace(/^#/, "")),
+    ]
+      .map((params) => params.get("error_description") || params.get("error"))
+      .find(Boolean);
+    if (failure) throw new Error(`Sign-in did not finish: ${failure}`);
     const code = parsed.searchParams.get("code");
     if (!code)
       throw new Error(
@@ -201,8 +222,8 @@ export const authService = {
       "context" in error &&
       (error.context as { status?: number } | undefined)?.status === 403
     )
-      throw new Error(
-        "For account security, sign in again with your password, then return here to delete your account within ten minutes.",
+      throw new ReauthenticationRequiredError(
+        "For account security, sign in again (with your password or Google), then return here to delete your account within ten minutes.",
       );
     if (error)
       throw new Error(

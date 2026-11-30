@@ -13,6 +13,7 @@ import {
 } from "../../src/components/ui";
 import { View } from "react-native";
 import { authService } from "../../src/services/auth";
+import { signInWithGoogle } from "../../src/services/auth/google";
 
 export default function Auth() {
   const [mode, setMode] = useState<"login" | "signup" | "reset" | "password">(
@@ -128,6 +129,27 @@ export default function Auth() {
         loading={task.busy}
         onPress={submit}
       />
+      {(mode === "login" || mode === "signup") &&
+        authService.isGoogleEnabled() && (
+          <>
+            <Label
+              muted
+              style={{ textAlign: "center", fontSize: 13, marginVertical: 10 }}
+            >
+              or
+            </Label>
+            <Button
+              label="Continue with Google"
+              variant="secondary"
+              loading={task.busy}
+              onPress={() =>
+                task.run(async () => {
+                  if (await signInWithGoogle()) router.replace("/");
+                })
+              }
+            />
+          </>
+        )}
       {!authService.isConfigured() && (
         <Label muted style={{ fontSize: 13, marginTop: 14 }}>
           Cloud accounts are waiting for the owner’s Supabase configuration.

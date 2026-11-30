@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Linking, View } from "react-native";
+import Constants from "expo-constants";
 import { router } from "expo-router";
 import { useDaywriteStore } from "../../src/store/useDaywriteStore";
 import { hasPro } from "../../src/core/engine";
@@ -424,7 +425,7 @@ export default function Profile() {
           onPress={() => router.push("/settings/licenses")}
         />
         <Label muted style={{ textAlign: "center", fontSize: 12 }}>
-          Daywrite 1.0.0 · One Day Closer
+          Daywrite {Constants.expoConfig?.version ?? ""} · One Day Closer
         </Label>
       </Card>
       <ErrorText message={task.error} />

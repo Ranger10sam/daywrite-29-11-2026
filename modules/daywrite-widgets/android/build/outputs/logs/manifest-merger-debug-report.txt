@@ -1,71 +1,87 @@
 -- Merging decision tree log ---
 manifest
-ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:1:1-20:12
-INJECTED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:1:1-20:12
+ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:1:1-23:12
+INJECTED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:1:1-23:12
 	package
 		INJECTED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml
 	xmlns:android
 		ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:1:11-69
+uses-permission#com.android.vending.BILLING
+ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:2:3-64
+	android:name
+		ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:2:20-62
+uses-permission#android.permission.RECORD_AUDIO
+ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:3:3-68
+	android:name
+		ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:3:20-66
+queries
+ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:4:3-97
+intent#action:name:android.speech.RecognitionService
+ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:4:12-87
+action#android.speech.RecognitionService
+ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:4:20-78
+	android:name
+		ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:4:28-76
 application
-ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:2:3-19:17
+ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:5:3-22:17
 receiver#expo.modules.daywritewidgets.TodayMissionWidget
-ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:3:5-6:16
+ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:6:5-9:16
 	android:label
-		ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:3:74-105
+		ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:6:74-105
 	android:exported
-		ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:3:50-73
+		ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:6:50-73
 	android:name
-		ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:3:15-49
+		ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:6:15-49
 intent-filter#action:name:android.appwidget.action.APPWIDGET_UPDATE+action:name:android.intent.action.DATE_CHANGED+action:name:android.intent.action.TIMEZONE_CHANGED+action:name:android.intent.action.TIME_SET
-ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:4:7-281
+ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:7:7-281
 action#android.appwidget.action.APPWIDGET_UPDATE
-ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:4:22-88
+ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:7:22-88
 	android:name
-		ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:4:30-86
+		ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:7:30-86
 action#android.intent.action.DATE_CHANGED
-ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:4:88-147
+ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:7:88-147
 	android:name
-		ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:4:96-145
+		ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:7:96-145
 action#android.intent.action.TIME_SET
-ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:4:147-202
+ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:7:147-202
 	android:name
-		ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:4:155-200
+		ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:7:155-200
 action#android.intent.action.TIMEZONE_CHANGED
-ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:4:202-265
+ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:7:202-265
 	android:name
-		ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:4:210-263
+		ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:7:210-263
 meta-data#android.appwidget.provider
-ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:5:7-100
+ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:8:7-100
 	android:resource
-		ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:5:60-98
+		ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:8:60-98
 	android:name
-		ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:5:18-59
+		ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:8:18-59
 receiver#expo.modules.daywritewidgets.JourneyProgressWidget
-ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:7:5-10:16
+ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:10:5-13:16
 	android:label
-		ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:7:77-109
+		ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:10:77-109
 	android:exported
-		ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:7:53-76
+		ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:10:53-76
 	android:name
-		ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:7:15-52
+		ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:10:15-52
 intent-filter#action:name:android.appwidget.action.APPWIDGET_UPDATE+action:name:android.intent.action.DATE_CHANGED+action:name:android.intent.action.TIMEZONE_CHANGED
-ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:8:7-226
+ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:11:7-226
 receiver#expo.modules.daywritewidgets.DailyOverviewWidget
-ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:11:5-14:16
+ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:14:5-17:16
 	android:label
-		ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:11:75-105
+		ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:14:75-105
 	android:exported
-		ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:11:51-74
+		ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:14:51-74
 	android:name
-		ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:11:15-50
+		ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:14:15-50
 receiver#expo.modules.daywritewidgets.ProCompactWidget
-ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:15:5-18:16
+ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:18:5-21:16
 	android:label
-		ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:15:72-108
+		ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:18:72-108
 	android:exported
-		ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:15:48-71
+		ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:18:48-71
 	android:name
-		ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:15:15-47
+		ADDED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml:18:15-47
 uses-sdk
 INJECTED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml reason: use-sdk injection requested
 INJECTED from D:\Projects\DayWrite\daywrite-one-step-closer\modules\daywrite-widgets\android\src\main\AndroidManifest.xml

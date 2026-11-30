@@ -2,6 +2,8 @@
 
 Use a separate Supabase development project, OpenAI project/key, Brevo sender and Google Play license-test accounts. The app now uses **direct Google Play Billing 9.1.0**, not the removed intermediary SDK. Repository code and mocked tests do not mean these external accounts are already configured.
 
+Setting everything up with new accounts? Follow the step-by-step [environment and Play Store setup guide](env-and-play-store-setup.md). It explains where every `.env` and `.env.server` value comes from, the new upload key, the Play Console setup and the production cut-over. This page focuses on test modes and the test journey.
+
 ## 1. Choose the test mode
 
 | Command/build | Auth/email | AI | Billing |
@@ -101,6 +103,24 @@ Enable email/password login and **Confirm email** in Supabase Auth. Add exact re
 
 The app uses PKCE: open the newest verification/reset link on the same installation/browser that requested it. The callback exchanges its one-use code once even if both the root link handler and callback screen receive it.
 
+### Google sign-in (optional)
+
+The previous Daywrite app (Firebase) offered Google sign-in. This app keeps that option through **Supabase's Google provider**: the app opens Google's consent page in an in-app browser tab, and Supabase returns a one-use PKCE code to `daywrite://auth/callback`. No Android OAuth client, SHA-1 registration, `google-services.json` or Google Sign-In SDK is needed. The old Firebase project and its `google-services.json` (registered for a different package, `com.daywrite`) are not used.
+
+1. In Google Cloud Console, use the project you created for Daywrite. Configure the **OAuth consent screen** (Google Auth Platform):
+   - External audience; app name Daywrite; support email `hello@formabit.in`.
+   - Privacy and terms URLs on `formabit.in`.
+   - The default `openid`/`email`/`profile` scopes.
+   - Add `YOUR-PROJECT.supabase.co` to the authorized domains.
+   - Publish the app to production. These scopes do not need Google's sensitive-scope verification.
+2. Under **Clients**, create a **Web application** OAuth client. Add the authorized redirect URI `https://YOUR-PROJECT.supabase.co/auth/v1/callback` exactly. Detailed steps: [setup guide §6.1](env-and-play-store-setup.md#61-google-sign-in).
+3. In Supabase → **Authentication → Sign In / Providers → Google**, enable the provider and paste that client's **Client ID** and **Client Secret**. The client secret is private: never put it in `.env`, EAS public variables or the repository.
+4. Keep `daywrite://auth/callback` (and the localhost URL for browser testing) in the redirect allowlist above.
+5. Set `EXPO_PUBLIC_GOOGLE_AUTH_ENABLED=true` in `.env` and restart Metro with `--clear`. For EAS builds, set the same variable in each EAS environment that should show the button. While it is `false`, the button stays hidden.
+6. Test: **Profile → Sign in or create an account → Continue with Google**, choose an account, and confirm you return signed in. Close the browser tab without choosing (nothing should change), then test **Profile → Account → Delete account permanently** on a Google-only test account: it confirms by asking you to choose the same Google account again.
+
+Supabase links a Google identity to an existing account automatically only when both use the same verified email address. Each account still has its own isolated local space.
+
 ## 4. Connect Brevo email
 
 1. In Brevo, authenticate your sending domain using its supplied DNS records and verify a sender address. Enable transactional sending for the account.
@@ -114,7 +134,7 @@ The hook sends signup, recovery, magic-link, invitation and email-change message
 
 ## 5. Configure Google Play subscriptions and server permissions
 
-1. Use the existing Play app/package **`com.ranger10sam.daywritemobile`**. Do not create a different package for these products.
+1. Use the Play app for package **`com.ranger10sam.daywritemobile`**. Do not create a different package for these products. If you are starting with a new Play developer account, first check which package-name case applies to you ([setup guide §5.2](env-and-play-store-setup.md#52-decide-what-to-do-with-the-package-name)).
 2. Create subscription product **`daywrite_pro`** with two auto-renewing base plans: **`monthly`** and **`yearly`**. Activate plans, choose countries and set your intended prices. If you use different IDs, change both app and server env values to match exactly.
 3. Optionally create the eligible seven-day free-trial offers in Play. The app displays the actual eligible phases, localized prices and renewal terms returned by Google; it does not manufacture a trial.
 4. Enable the **Google Play Android Developer API** in Google Cloud. Create a dedicated service account and grant that identity access to this app in Play Console with the permissions required to read purchases and manage subscriptions/orders (including acknowledgement). A Cloud role alone does not grant Play Console app access.
@@ -161,9 +181,42 @@ For the Play internal track:
 npm run build:android:play-test
 ```
 
-This uses EAS's **preview** environment for public development-backend values and enables test tools in a release AAB. Upload the AAB to the existing app's internal testing track, preserve its signing identity and choose a version code above the current Play build. Install through the track invitation. Its JS is bundled and does not need Metro. Never upload the `play-test` build to production: production must use production Supabase values and disable test tools.
+This uses EAS's **preview** environment for public development-backend values and enables test tools in a release AAB. Upload the AAB to the existing app's internal testing track, preserve its signing identity and choose a version code above the current Play build (see [Play signing and versions](#play-signing-and-versions)). Install through the track invitation. Its JS is bundled and does not need Metro. Never upload the `play-test` build to production: production must use production Supabase values and disable test tools.
 
 After installation, sign in and open **Profile → Integration checks**. Check backend configuration, run the explicit AI smoke request (uses API quota), and query Play offers (no purchase). These diagnostics do not create goals. Configuration-presence checks cannot prove email delivery, Play permissions, RTDN delivery or a successful purchase.
+
+### Play signing and versions
+
+Source version is 2.0.0 / `versionCode: 7`. Every Play upload needs a higher `versionCode` than any build Play has seen for the package. Raise `android.versionCode` for local builds, or the EAS counter for EAS builds.
+
+Every upload of one app must be signed with the **upload key registered in Play Console** (**App integrity → App signing → Upload key certificate**). The recommended path is a **new** upload key: create it with `keytool`, or let EAS generate it, as described in [setup guide §5.4](env-and-play-store-setup.md#54-create-a-new-upload-key).
+
+- **New app (package never uploaded before):** the first bundle you upload registers your new key automatically.
+- **Same Play account as the old POC app, with builds already uploaded:** you can request an upload-key reset with the new key's PEM certificate. Alternatively, keep signing with the old key: the old repository's `daywrite.keystore` (PKCS12, alias `daywrite`, SHA-1 `64:BE:FE:80:30:FC:E2:0C:C6:B0:9F:42:E3:AE:BB:7F:2D:5E:23:E3`), copied to the gitignored `credentials\daywrite-upload.keystore`.
+
+**Local release builds** sign with the upload key when these properties are in your user-level `%USERPROFILE%\.gradle\gradle.properties` (never in the repository):
+
+```properties
+DAYWRITE_UPLOAD_STORE_FILE=D:/path/to/your-upload.keystore
+DAYWRITE_UPLOAD_KEY_ALIAS=your-alias
+DAYWRITE_UPLOAD_STORE_PASSWORD=...
+DAYWRITE_UPLOAD_KEY_PASSWORD=...
+```
+
+`app.config.ts` adds the matching `release` signing config during prebuild. Without the properties, local release builds fall back to Expo's debug key and cannot be uploaded.
+
+- `.\gradlew.bat :app:signingReport` (run in `android` after prebuild) shows the release variant's SHA-1.
+- `.\gradlew.bat :app:bundleRelease` writes `android\app\build\outputs\bundle\release\app-release.aab`.
+- Local release bundles take public values from `.env.production.local`, then `.env.local`, then `.env.production`, then `.env`.
+- `npm run doctor:e2e` reports whether the properties and keystore file are present, without printing them.
+
+**EAS builds** ignore those properties and use EAS credentials. Generate or upload the keystore with `npx eas-cli@27.11.0 credentials -p android` (production profile → Keystore).
+
+Because `eas.json` uses remote versioning, seed the counter once with `npx eas-cli@27.11.0 build:version:set -p android` and enter 7 or higher; `autoIncrement` continues from there.
+
+`npx eas-cli@27.11.0 submit -p android --profile production` uploads to the **internal** track as a **draft** release. It needs a Play service account with release permissions, configured through `eas credentials`. The first upload of a new app must be made manually in Play Console.
+
+Keep at least two offline backups of the keystore and its passwords. Losing them means requesting an upload-key reset from Play.
 
 `npm run doctor:e2e` checks local public config and reports missing names without printing secret values. It does not contact external services or verify deployed credentials. The local developer environment in this workspace still lacks your Supabase URL/key and private service secrets.
 

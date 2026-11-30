@@ -1,5 +1,11 @@
 R_DEF: Internal format may change without notice
 local
+color daywrite_widget_brand
+color daywrite_widget_muted
+color daywrite_widget_progress
+color daywrite_widget_surface
+color daywrite_widget_text
+color daywrite_widget_track
 drawable daywrite_widget_background
 drawable daywrite_widget_midnight
 id brand

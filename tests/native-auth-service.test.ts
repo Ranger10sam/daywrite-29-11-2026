@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { authService } from "../src/services/auth";
+import {
+  authService,
+  ReauthenticationRequiredError,
+} from "../src/services/auth";
 
 const state = vi.hoisted(() => {
   const a = {
@@ -26,6 +29,7 @@ const state = vi.hoisted(() => {
     signOut: vi.fn(),
     update: vi.fn(),
     invoke: vi.fn(),
+    oauth: vi.fn(),
     exchange: vi.fn(async () => ({ error: null })),
   };
 });
@@ -49,6 +53,7 @@ vi.mock("../src/services/auth/client", () => ({
     auth: {
       getSession: async () => ({ data: { session: state.session } }),
       signInWithPassword: state.signIn,
+      signInWithOAuth: state.oauth,
       signOut: state.signOut,
       updateUser: state.update,
       exchangeCodeForSession: state.exchange,
@@ -87,6 +92,41 @@ describe("account-approved authentication mutations with mocked Supabase", () =>
       "https://attacker.example/auth/callback?code=foreign",
     );
     expect(state.exchange).not.toHaveBeenCalled();
+  });
+  it("starts Google sign-in through the app redirect without leaving the app itself", async () => {
+    state.oauth.mockResolvedValueOnce({
+      data: { url: "https://project.supabase.co/auth/v1/authorize?provider=google" },
+      error: null,
+    });
+    await expect(authService.startGoogleSignIn()).resolves.toBe(
+      "https://project.supabase.co/auth/v1/authorize?provider=google",
+    );
+    expect(state.oauth).toHaveBeenCalledWith({
+      provider: "google",
+      options: {
+        redirectTo: "daywrite://auth/callback",
+        skipBrowserRedirect: true,
+        queryParams: { prompt: "select_account" },
+      },
+    });
+  });
+  it.each([
+    "daywrite://auth/callback?error=access_denied&error_description=User+cancelled+the+login",
+    "daywrite://auth/callback#error=access_denied&error_description=User+cancelled+the+login",
+  ])("reports a provider error redirect instead of a missing code: %s", async (url) => {
+    await expect(authService.handleCallback(url)).rejects.toThrow(
+      "Sign-in did not finish: User cancelled the login",
+    );
+    expect(state.exchange).not.toHaveBeenCalled();
+  });
+  it("asks for a fresh sign-in when the server rejects a stale session for deletion", async () => {
+    state.invoke.mockResolvedValueOnce({
+      error: { message: "Forbidden", context: { status: 403 } },
+    });
+    await expect(
+      authService.deleteAccount(state.a.user.id),
+    ).rejects.toBeInstanceOf(ReauthenticationRequiredError);
+    expect(state.signOut).not.toHaveBeenCalled();
   });
   it("refuses to sign out a different account", async () => {
     await expect(authService.signOut(state.b.user.id)).rejects.toThrow(

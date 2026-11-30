@@ -7,6 +7,7 @@
 - [ ] Confirm the owner GitHub repository and review the published develop changes before release.
 - [ ] Review `TODO.md`, QA evidence and known limitations; resolve all P0 release gates.
 - [ ] Provision Supabase in the desired region; configure backups/retention, signed Brevo email hook, verification, reset and allowed deep-link redirects.
+- [ ] If Google sign-in is offered, configure the Google OAuth consent screen and web client, enable the Supabase Google provider, and set `EXPO_PUBLIC_GOOGLE_AUTH_ENABLED=true` in the build environment. Test sign-in, cancellation and Google-only account deletion.
 - [ ] Review migration; run actual Supabase pgTAP multiuser tests; deploy migrations and all functions. Configure CORS/origins and operational monitoring without private payloads.
 - [ ] Configure server provider/model/HTTPS URL/key, per-user quotas and global AI budget plus provider spending cap. Verify real model output rejection, timeout and deterministic fallback.
 - [ ] Configure optional offline entitlement signing secret and bundled public key using the documented key generator; secure the private material, plan key rotation and review the 48-hour maximum offline ticket window.
@@ -17,9 +18,9 @@
 
 ## Android application
 
-- [ ] Preserve package `com.ranger10sam.daywritemobile` and the existing Play signing identity.
+- [ ] Confirm package `com.ranger10sam.daywritemobile` is available in your Play account (docs/env-and-play-store-setup.md#52-decide-what-to-do-with-the-package-name). Sign every upload with one upload key: a new key from `keytool` or EAS, backed up offline. Confirm its SHA-1 (`.\gradlew.bat :app:signingReport` or `eas credentials`) matches Play's **App integrity → Upload key certificate** after the first upload. Use EAS credentials, or set the local `DAYWRITE_UPLOAD_*` Gradle properties (docs/end-to-end-testing.md#play-signing-and-versions).
 - [ ] Initialize the owner EAS project; supply its project ID through `eas init`; configure EAS secrets and environment variables.
-- [ ] Confirm version name/code. Source `versionCode: 1` must be replaced/seeded above the current Play code. Configure EAS remote versioning before auto-incrementing production.
+- [ ] Confirm version name/code. Source is 2.0.0 / `versionCode: 7`, above the old POC's 1.2.1 / 6. Each upload needs a code higher than Play Console's highest uploaded code. Seed EAS remote versioning (`eas build:version:set`) before auto-incrementing production.
 - [ ] Review generated target/compile SDK against current Play requirements and Expo-supported toolchain. Do not infer policy compliance from Expo selection alone.
 - [ ] Compile a new development build; verify native module linkage, SQLCipher, notifications, direct Play Billing 9.1.0, R8 and achievement rendering.
 - [ ] Test all widgets across launcher sizes, process death, OS delay, reboot, date/timezone change, subscription expiration and account switching.
@@ -33,7 +34,7 @@
 - [ ] Replace owner-review placeholders in static privacy/terms/deletion/support source with reviewed real operator/jurisdiction/effective-date/retention details.
 - [ ] Deploy and verify `https://formabit.in/privacy`, `/terms`, `/delete-account`, `/support`; monitor hello@formabit.in and staff external deletion requests.
 - [ ] Route `https://formabit.in/api` only if actual authenticated hosting/proxy is configured and tested. Existing Supabase endpoints remain the default otherwise.
-- [ ] Complete Play Data Safety, account-deletion disclosures, content rating, store listing, licensed assets and current subscription disclosure requirements.
+- [ ] Complete Play Data Safety (including Google sign-in account data when enabled), account-deletion disclosures, content rating, store listing, licensed assets and current subscription disclosure requirements.
 - [ ] Verify signing credentials/secrets are absent from Git and client bundles. Run final dependency/security checks.
 - [ ] Complete internal/closed testing and obtain owner release approval for the exact artifact. Existing Play approval is not a guarantee of update approval.
 - [ ] Prepare rollback and monitoring plan; retain database and migration backups.

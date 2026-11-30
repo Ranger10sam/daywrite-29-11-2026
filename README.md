@@ -22,7 +22,7 @@ Data upgrades from v1 to v2 without resetting journeys, progress, notes, owners 
 
 ## Run locally
 
-For real OpenAI, Brevo email, Google Play license-test purchases and two-device testing, follow the complete [end-to-end setup guide](docs/end-to-end-testing.md). Use `npm run dev:local` for guest/mock work and `npm run dev:e2e` for real Auth/AI. Private credentials belong in `.env.server` and Supabase secrets; the app `.env` contains only public configuration. The Google Play integration is direct; no RevenueCat SDK/account is required.
+To create the accounts and fill every `.env`/`.env.server` value from scratch, and to make the app Play Store upload ready, follow the step-by-step [environment and Play Store setup guide](docs/env-and-play-store-setup.md). For real OpenAI, Brevo email, Google Play license-test purchases and two-device testing, follow the complete [end-to-end setup guide](docs/end-to-end-testing.md). Use `npm run dev:local` for guest/mock work and `npm run dev:e2e` for real Auth/AI. Private credentials belong in `.env.server` and Supabase secrets; the app `.env` contains only public configuration. The Google Play integration is direct; no RevenueCat SDK/account is required.
 
 ### Development without login (default)
 
@@ -135,7 +135,7 @@ Vitest covers pure rules, real SQLite repository behavior and mocked mobile adap
 
 ## Android builds
 
-Package: `com.ranger10sam.daywritemobile`. EAS profiles are `development`, `preview` and `production`; production emits an AAB. Set the owner’s EAS project ID and credentials through EAS, preserve the existing Play signing identity, and inspect the app version before release. The `versionCode: 1` is an initial source placeholder; the owner must use a code greater than the current Play release. Production uses EAS remote versioning with auto-increment after project setup.
+Package: `com.ranger10sam.daywritemobile`. EAS profiles are `development`, `preview` and `production`; production emits an AAB and `eas submit` targets the internal track as a draft. Set the owner’s EAS project ID (`extra.eas.projectId`) and credentials through EAS, use one upload key for every upload of the app (a new key is recommended, see [setup guide §5.4](docs/env-and-play-store-setup.md#54-create-a-new-upload-key)), and inspect the app version before release. Source version is 2.0.0 / `versionCode: 7` (above the previous POC's 1.2.1 / 6); seed EAS remote versioning at 7 or higher before production auto-increment. Local release builds sign with the upload key through user-level `DAYWRITE_UPLOAD_*` Gradle properties. See [Play signing and versions](docs/end-to-end-testing.md#play-signing-and-versions).
 
 ```powershell
 npx eas-cli@27.11.0 login
