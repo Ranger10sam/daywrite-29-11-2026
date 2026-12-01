@@ -36,6 +36,8 @@ export const RoadmapNodeSchema = z.object({
   paused: z.boolean().default(false),
 });
 export const HabitSchema = z.object({
+  cue: z.string().max(200).optional(),
+  reward: z.string().max(200).optional(),
   scheduleHistory: z
     .array(
       z.object({
@@ -70,6 +72,12 @@ export const ContributionSchema = z.object({
   unit: z.string().min(1).max(40),
 });
 export const ActivitySchema = z.object({
+  experience: z
+    .object({
+      title: z.string().min(1).max(200),
+      place: z.string().max(200).optional(),
+    })
+    .optional(),
   id,
   date,
   minutes: z.number().finite().min(0).max(1440).optional(),

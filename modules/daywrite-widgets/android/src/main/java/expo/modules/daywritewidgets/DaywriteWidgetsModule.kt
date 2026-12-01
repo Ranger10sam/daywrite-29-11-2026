@@ -6,10 +6,11 @@ import org.json.JSONObject
 import expo.modules.kotlin.Promise
 
 class DaywriteWidgetsModule : Module() {
-  private val voice = VoiceCapture()
+  private val voice = VoiceCapture { update -> sendEvent("voiceUpdate", update) }
   private val billing = PlayBilling()
   override fun definition() = ModuleDefinition {
     Name("DaywriteWidgets")
+    Events("voiceUpdate")
     AsyncFunction("playOffers") { products: List<String>, promise: Promise ->
       val context=appContext.reactContext
       if(context==null)promise.reject("PLAY_CONTEXT","No application context.",null) else billing.offers(context,products,promise)

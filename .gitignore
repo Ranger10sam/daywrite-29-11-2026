@@ -25,3 +25,8 @@ credentials.json
 test-results/
 playwright-report/
 *.tsbuildinfo
+
+# Generated native and backend tool state
+/modules/daywrite-widgets/android/build/
+/modules/daywrite-widgets/android/.gradle/
+/supabase/.temp/

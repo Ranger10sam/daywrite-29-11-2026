@@ -99,3 +99,10 @@ Browser screenshots include output/playwright/calendar-mobile.png and output/pla
 - Earlier native export/prebuild/audit evidence describes the original version unless a new result is recorded below.
 - Final Chrome browser run passed all **3 scenarios** in 2.2 minutes: preserved legacy flows/Free limit plus the adaptive reading flow, corrections, guarded undo, offline progress, restart, zero captured runtime/console errors in the companion scenario and mobile/desktop overflow checks. Screenshot: output/playwright/companion-reading-mobile.png. One pre-existing navigation timing race in the legacy test was fixed by capturing its URL after the destination became visible.
 - Final Android JavaScript/Hermes export passed for the revamp: **2,341 modules, 30 assets, approximately 9 MB Hermes bundle**, exported to dist-android. This verifies JavaScript bundling; it does not compile or exercise the new Kotlin speech-recognition implementation.
+
+## Conversation-first revamp — 2026-12-01
+
+- 219 unit/regression tests passed, including experience creation/correction without fabricated goal or mood progress.
+- TypeScript, lint, build-configuration checks and interpreter Deno type-check executed; final outcomes reported in the change summary.
+- Browser webview attachment timed out. The updated browser journey is committed but not claimed as executed.
+- No APK/AAB, Gradle build or physical speech test performed at the owner’s request. Platform speech timing can vary.

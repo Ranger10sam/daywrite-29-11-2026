@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-01 — Conversation-first experience
+
+- Replaced dashboard navigation clutter with a conversation canvas, account-scoped chat drafts, follow-up questions, compact editable reviews and daily next steps.
+- Added Android partial transcript/sound-level events and a three-second silence-stop timer, with one-time OS microphone permission checks.
+- Added root/supporting-goal/habit filters, routine cues/rewards, standalone daily habit suggestions, and reviewable travel experiences.
+- Added an interactive animated 7/30-day activity view with categorical check-ins and separate goal outcomes.
+- Split settings into focused menus and removed generated native outputs/caches from Git tracking.
+- No Android build performed. New native voice events require a later rebuild, and the revised AI interpreter needs deployment. See docs/conversation-revamp.md.
+
+
 ## 2026-11-30 — Google-only sign-in
 
 - Replaced email/password forms and service methods with Supabase Google OAuth, PKCE code exchange, Android system-browser return and web same-tab return.

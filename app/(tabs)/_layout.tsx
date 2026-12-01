@@ -66,10 +66,10 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="profile"
         options={{
-          title: "Profile",
+          title: "Settings",
           tabBarIcon: ({ color, size }) => (
             <Ionicons
-              name="person-outline"
+              name="options-outline"
               color={typeof color === "string" ? color : t.muted}
               size={size}
             />

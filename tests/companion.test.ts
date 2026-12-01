@@ -596,3 +596,32 @@ describe("additive migration and portable backups", () => {
     validateCompanion(merged.companion!);
   });
 });
+
+it("records and corrects an experience without manufacturing goal or mood progress", () => {
+  const c = seed().c;
+  const experience = {
+    id: uuid(),
+    date: today,
+    note: "",
+    contributions: [],
+    habitIds: [],
+    voided: false,
+    experience: { title: "Visited the botanical garden", place: "Kolkata" },
+  };
+  const saved = apply(c, [{ type: "activity", value: experience }]);
+  expect(saved.activities[0]?.experience?.place).toBe("Kolkata");
+  expect(saved.checkIns).toHaveLength(0);
+  expect(nodeValue(saved, c.nodes[0]!.id)).toBe(nodeValue(c, c.nodes[0]!.id));
+  const corrected = apply(saved, [
+    {
+      type: "activity",
+      value: {
+        ...experience,
+        id: uuid(),
+        supersedes: experience.id,
+        experience: { title: "Visited the museum" },
+      },
+    },
+  ]);
+  expect(companionInsights(corrected, today).activities).toBe(1);
+});

@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <color name="daywrite_widget_brand">#DBCEF9</color>
-    <color name="daywrite_widget_muted">#E4E0EB</color>
-    <color name="daywrite_widget_progress">#B5DDCA</color>
-    <color name="daywrite_widget_surface">#252236</color>
-    <color name="daywrite_widget_text">#FFFFFF</color>
-    <color name="daywrite_widget_track">#59526B</color>
-</resources>

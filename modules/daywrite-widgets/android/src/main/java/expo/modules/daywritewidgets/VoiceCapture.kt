@@ -11,7 +11,10 @@ import android.speech.SpeechRecognizer
 import expo.modules.kotlin.Promise
 
 /** OS recognition owns audio; Daywrite never writes raw recordings to disk. */
-class VoiceCapture {
+class VoiceCapture(private val emit: (Map<String, Any>) -> Unit = {}) {
+  private var silence = 0
+  private val grace = object : Runnable { override fun run() { if (pending == null) return; silence++; if(silence >= 3) { recognizer?.stopListening(); return }; emit(mapOf("remaining" to (3-silence))); main.postDelayed(this,1000) } }
+  private fun resumeGrace() { silence=0;main.removeCallbacks(grace);main.postDelayed(grace,1000) }
   private var recognizer: SpeechRecognizer? = null
   private var pending: Promise? = null
   private var generation = 0
@@ -26,13 +29,13 @@ class VoiceCapture {
     try {
       recognizer = SpeechRecognizer.createSpeechRecognizer(context)
       recognizer!!.setRecognitionListener(object : RecognitionListener {
-        override fun onReadyForSpeech(params: Bundle?) {}
-        override fun onBeginningOfSpeech() {}
-        override fun onRmsChanged(rmsdB: Float) {}
+        override fun onReadyForSpeech(params: Bundle?) { if(currentGeneration==generation)resumeGrace() }
+        override fun onBeginningOfSpeech() { if(currentGeneration==generation)resumeGrace() }
+        override fun onRmsChanged(rmsdB: Float) { if(currentGeneration != generation)return;emit(mapOf("level" to ((rmsdB+2)/12).coerceIn(0f,1f)));if(rmsdB>2)resumeGrace() }
         override fun onBufferReceived(buffer: ByteArray?) {}
-        override fun onEndOfSpeech() {}
+        override fun onEndOfSpeech() { if(currentGeneration==generation)resumeGrace() }
         override fun onPartialResults(partialResults: Bundle?) {
-          if (currentGeneration == generation) transcript.update(partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull())
+          if (currentGeneration == generation) { val text=partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull();transcript.update(text);if(text!=null)emit(mapOf("text" to text));resumeGrace() }
         }
         override fun onEvent(eventType: Int, params: Bundle?) {}
         override fun onError(error: Int) {
@@ -56,6 +59,7 @@ class VoiceCapture {
       val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
         .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
         .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+        .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 3000L)
         .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
       recognizer!!.startListening(intent)
       main.postDelayed(timeout, 60000)
@@ -64,5 +68,5 @@ class VoiceCapture {
   fun stop() { main.post { recognizer?.stopListening() } }
   fun cancel() { main.post { fail("Voice input cancelled. Your existing text is unchanged.") } }
   private fun fail(message: String) { val callback = pending; cleanup(); callback?.reject("VOICE_FAILED", message, null) }
-  private fun cleanup() { generation++; main.removeCallbacks(timeout); pending = null; val previous = recognizer; recognizer = null; previous?.cancel(); previous?.destroy() }
+  private fun cleanup() { generation++; main.removeCallbacks(timeout); main.removeCallbacks(grace); pending = null; val previous = recognizer; recognizer = null; previous?.cancel(); previous?.destroy() }
 }
