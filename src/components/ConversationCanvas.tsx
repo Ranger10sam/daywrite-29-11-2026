@@ -151,7 +151,7 @@ export function ConversationCanvas({
           editable={!busy && !listening}
           style={{
             color: t.text,
-            fontFamily: "Nunito_400Regular",
+            fontFamily: "Nunito_500Medium",
             fontSize: 20,
             lineHeight: 29,
             minHeight: 130,
