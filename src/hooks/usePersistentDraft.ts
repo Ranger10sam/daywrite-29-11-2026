@@ -46,7 +46,7 @@ export function usePersistentDraft<T>(
       .catch(() => {
         if (live)
           setError(
-            "Your saved journey is safe, but its unfinished draft could not be loaded.",
+            "Your saved entries are safe, but this unfinished draft could not be loaded.",
           );
         if (live) setLoadedKey(key);
       });

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, AppState, View } from "react-native";
+import { ActivityIndicator, View } from "react-native";
 import { Stack } from "expo-router";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -10,11 +10,11 @@ import { useDaywriteStore } from "../src/store/useDaywriteStore";
 import { authService, startSessionRefresh } from "../src/services/auth";
 import { Button, ErrorText, Label } from "../src/components/ui";
 import { useTheme } from "../src/theme/useTheme";
-import { useServices } from "../src/hooks/useServices";
+import { useJournalRuntime } from "../src/journal/runtime";
 import { ToastProvider } from "../src/components/Toast";
 
 export default function RootLayout() {
-  useServices();
+  useJournalRuntime();
   const [fonts, fontError] = useFonts({
     Nunito_500Medium: require("@expo-google-fonts/nunito/500Medium/Nunito_500Medium.ttf"),
     Nunito_700Bold: require("@expo-google-fonts/nunito/700Bold/Nunito_700Bold.ttf"),
@@ -64,13 +64,6 @@ export default function RootLayout() {
         .catch((e) => setStartupError(String(e)));
     });
     const stopRefresh = startSessionRefresh();
-    const listener = AppState.addEventListener("change", (state) => {
-      if (state === "active" && useDaywriteStore.getState().ready)
-        void useDaywriteStore
-          .getState()
-          .refresh()
-          .catch(() => {});
-    });
     const onUrl = (url: string) => {
       void authService
         .handleCallback(url)
@@ -84,7 +77,6 @@ export default function RootLayout() {
       active = false;
       stop();
       stopRefresh();
-      listener.remove();
       links.remove();
     };
   }, []);
@@ -92,44 +84,44 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <ToastProvider key={ownerId}>
-        <StatusBar style={t.background === "#202233" ? "light" : "dark"} />
-        {!ready || (!fonts && !fontError) ? (
-          <View
-            style={{
-              flex: 1,
-              backgroundColor: t.background,
-              justifyContent: "center",
-              padding: 32,
-              gap: 18,
-            }}
-          >
-            <ActivityIndicator color={t.strong} />
-            <Label style={{ textAlign: "center" }}>
-              Opening your next chapter…
-            </Label>
-            <ErrorText message={startupError || error} />
-            {(startupError || error) && (
-              <Button
-                label="Try again"
-                onPress={async () => {
-                  const context = await authService.getOfflineAccount();
-                  await useDaywriteStore
-                    .getState()
-                    .initialize(context?.ownerId);
-                }}
-              />
-            )}
-          </View>
-        ) : (
-          <Stack
-            key={ownerId}
-            screenOptions={{
-              headerShown: false,
-              contentStyle: { backgroundColor: t.background },
-              animation: reducedMotion ? "none" : "fade_from_bottom",
-            }}
-          />
-        )}
+          <StatusBar style={t.background === "#202233" ? "light" : "dark"} />
+          {!ready || (!fonts && !fontError) ? (
+            <View
+              style={{
+                flex: 1,
+                backgroundColor: t.background,
+                justifyContent: "center",
+                padding: 32,
+                gap: 18,
+              }}
+            >
+              <ActivityIndicator color={t.strong} />
+              <Label style={{ textAlign: "center" }}>
+                Opening your next chapter…
+              </Label>
+              <ErrorText message={startupError || error} />
+              {(startupError || error) && (
+                <Button
+                  label="Try again"
+                  onPress={async () => {
+                    const context = await authService.getOfflineAccount();
+                    await useDaywriteStore
+                      .getState()
+                      .initialize(context?.ownerId);
+                  }}
+                />
+              )}
+            </View>
+          ) : (
+            <Stack
+              key={ownerId}
+              screenOptions={{
+                headerShown: false,
+                contentStyle: { backgroundColor: t.background },
+                animation: reducedMotion ? "none" : "fade_from_bottom",
+              }}
+            />
+          )}
         </ToastProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

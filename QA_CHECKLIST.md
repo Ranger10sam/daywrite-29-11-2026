@@ -112,3 +112,11 @@ Browser screenshots include output/playwright/calendar-mobile.png and output/pla
 - All 219 regression tests passed. TypeScript and lint checks executed for the revised modal, controls and navigation.
 - Browser scenario updated for the Create action; browser interaction and native code-7 behavior remain unverified on hardware.
 - No Android build performed.
+
+## Journal MVP reset — 2026-12-01
+
+- Full Vitest suite: 228 tests passed in 24 files, including 8 journal/calendar/web-persistence tests and 1 actual SQLite account-isolation/CRUD test.
+- TypeScript, ESLint, configuration checks and interpret-journal Deno type-check passed.
+- Manual browser flow: onboarding with a name, mood selection, private text entry, editable review, save, calendar Logs navigation, reopening the exact saved text, Settings and switching to light appearance. The initial empty-text warning was corrected and the refreshed screen showed no warning.
+- No live AI extraction, cloud deployment, Android voice/device check or APK/AAB build was performed.
+- Original env files/templates, package dependencies, signing/version/EAS/native configuration have no changes. Existing backend configuration is retained; only a new function entry is added.

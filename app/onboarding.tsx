@@ -1,63 +1,74 @@
 import { useState } from "react";
+import { TextInput, View } from "react-native";
 import { router } from "expo-router";
-import {
-  Button,
-  Card,
-  ErrorText,
-  Field,
-  Label,
-  Screen,
-  Title,
-} from "../src/components/ui";
 import { useDaywriteStore } from "../src/store/useDaywriteStore";
+import {
+  JournalScreen,
+  JListText,
+  JAction,
+  MoodFace,
+  useJournalColors,
+  journalStyles as s,
+} from "../src/journal/ui";
 export default function Welcome() {
-  const { updatePreferences } = useDaywriteStore();
+  const c = useJournalColors();
   const [name, setName] = useState("");
-  const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   return (
-    <Screen
-      title="A little closer, every day."
-      subtitle="Tell Daywrite where you want to go. Build a realistic path, then record life as it happens."
-    >
-      <Card>
-        <Title small>Your goals, your pace.</Title>
-        <Label>
-          No timer or perfect streak required. Describe an ambition, review the
-          roadmap, and adapt it as you learn.
-        </Label>
-        <Label>
-          Mood and energy check-ins are optional. You choose what to share.
-        </Label>
-      </Card>
-      <Field
-        label="What should we call you? (optional)"
+    <JournalScreen>
+      <View style={{ alignItems: "flex-start", marginVertical: 25, gap: 24 }}>
+        <MoodFace mood="calm" size={145} />
+        <JListText
+          style={{
+            fontSize: 39,
+            lineHeight: 47,
+            fontFamily: "Nunito_800ExtraBold",
+            letterSpacing: -1.2,
+          }}
+        >
+          Feel it. Name it.{`\n`}Give it room.
+        </JListText>
+        <JListText style={{ color: c.muted }}>
+          A quiet journal for your emotions, the moments that shape your day,
+          and the little things you learn along the way.
+        </JListText>
+      </View>
+      <JListText>What should we call you?</JListText>
+      <TextInput
+        accessibilityLabel="Your name (optional)"
+        placeholder="Your first name, if you like"
+        placeholderTextColor={c.muted}
         value={name}
         onChangeText={setName}
+        maxLength={80}
+        style={[
+          s.input,
+          {
+            color: c.ink,
+            borderBottomWidth: 1,
+            borderBottomColor: c.line,
+            paddingBottom: 12,
+          },
+        ]}
       />
-      <ErrorText message={error} />
-      <Button
-        label="Start my next chapter"
-        loading={busy}
-        onPress={async () => {
+      <JAction
+        label={busy ? "Opening your journal�" : "Begin your journal"}
+        disabled={busy}
+        onPress={() => {
           setBusy(true);
-          try {
-            await updatePreferences({
-              displayName: name.trim().slice(0, 80),
-              onboarded: true,
-            });
-            router.replace("/(tabs)");
-          } catch (e) {
-            setError(
-              e instanceof Error
-                ? e.message
-                : "Could not save your preferences.",
-            );
-          } finally {
-            setBusy(false);
-          }
+          void useDaywriteStore
+            .getState()
+            .updatePreferences({ displayName: name.trim(), onboarded: true })
+            .then(() => router.replace("/(tabs)"))
+            .catch(() => setError("Could not save your name. Try again."))
+            .finally(() => setBusy(false));
         }}
       />
-    </Screen>
+      <JListText style={{ color: c.muted, fontSize: 12 }}>
+        No streak to protect. No perfect way to feel.
+      </JListText>
+      {!!error && <JListText>{error}</JListText>}
+    </JournalScreen>
   );
 }

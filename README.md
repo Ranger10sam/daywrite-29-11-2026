@@ -1,3 +1,11 @@
+# Daywrite — a mood journal
+
+The current MVP is a private journal for emotions, daily events and learnings: **Today · Logs · Settings**. Write or speak, optionally ask AI to extract a reflection, review it, and save it under its calendar date. Goal, habit, roadmap, subscription and insight screens are no longer part of the active app.
+
+See [the journal MVP architecture and deployment notes](docs/journal-mvp.md). Journal pages are device-only in this version; existing account/build/service configuration remains in place. Historical documentation below describes the previous product and is retained for migration context.
+
+---
+
 # Daywrite — One Day Closer
 
 An Android-first, local-first adaptive goal companion built with Expo SDK 58, React Native, Expo Router and strict TypeScript. Describe an ambition, review a roadmap, speak or type what happened, and confirm accurate progress without starting a timer.

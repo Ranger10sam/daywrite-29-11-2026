@@ -17,6 +17,7 @@ export async function invokeAuthenticated<T>(
   const controller = new AbortController();
   const aiRequest = [
     "interpret-update",
+    "interpret-journal",
     "plan-journey",
     "refresh-missions",
     "analyze-progress",

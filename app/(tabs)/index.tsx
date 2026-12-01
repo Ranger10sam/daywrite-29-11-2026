@@ -1,4 +1,1 @@
-import { CompanionDashboard } from "../../src/components/CompanionDashboard";
-export default function Today() {
-  return <CompanionDashboard />;
-}
+export { JournalHome as default } from "../../src/journal/Screens";

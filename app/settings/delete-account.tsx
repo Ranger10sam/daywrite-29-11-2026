@@ -1,3 +1,5 @@
+import { draftStorage } from "../../src/services/drafts";
+import { clearEntries } from "../../src/journal/repository";
 import { useState } from "react";
 import { router } from "expo-router";
 import {
@@ -21,12 +23,12 @@ export default function DeleteAccount() {
     <Screen back title="Delete your account">
       <Card>
         <Label>
-          This permanently deletes your cloud account and its journeys, notes,
-          progress, and other private records. Your account’s local data will
-          also be removed from this device.
+          This permanently deletes your cloud account and its saved records,
+          including local journal pages. Your account’s local data will also be
+          removed from this device.
         </Label>
         <Label muted>
-          Export a backup first if you want to keep your work. Deleting an
+          Keep a copy of any journal pages you want to retain. Deleting an
           account does not cancel a Google Play subscription. Manage your
           subscription in Google Play.
         </Label>
@@ -75,6 +77,8 @@ export default function DeleteAccount() {
                 "Your account changed. Review deletion from the current account.",
               );
             await authService.deleteAccount(owner);
+            await clearEntries(owner);
+            await draftStorage.removeItem(`journal-composer:${owner}`);
             await deleteData(owner);
             // Auth's owner transition owns reminder/widget cleanup. An older
             // deletion response must never clear a newly signed-in account.

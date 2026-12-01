@@ -1,15 +1,27 @@
+import { useDaywriteStore } from "../../src/store/useDaywriteStore";
 import { useEffect, useState, ComponentProps } from "react";
-import { Animated } from "react-native";
+import { Animated, useWindowDimensions, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useReducedMotion } from "react-native-reanimated";
 import { Tabs } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useTheme } from "../../src/theme/useTheme";
+import { useJournalColors } from "../../src/journal/ui";
 
 export default function TabsLayout() {
-  const t = useTheme();
+  const c = useJournalColors();
+  const t = {
+    surface: c.surface,
+    strong: c.ink,
+    muted: c.muted,
+    border: c.line,
+    background: c.bg,
+  };
   const insets = useSafeAreaInsets();
-  const reduced = useReducedMotion();
+  const { width } = useWindowDimensions();
+  const barWidth = Math.min(width - 48, 420);
+  const systemReduced = useReducedMotion();
+  const preference = useDaywriteStore((s) => s.data.preferences.reducedMotion);
+  const reduced = systemReduced || preference;
   return (
     <Tabs
       screenOptions={{
@@ -19,12 +31,12 @@ export default function TabsLayout() {
         tabBarInactiveTintColor: t.muted,
         tabBarStyle: {
           position: "absolute",
-          left: 16,
-          right: 16,
+          left: (width - barWidth) / 2,
+          width: barWidth,
           bottom: Math.max(12, insets.bottom),
           borderRadius: 26,
-          borderWidth: 1,
-          elevation: 8,
+          borderWidth: 0.5,
+          elevation: 3,
           backgroundColor: t.surface,
           borderTopColor: t.border,
           paddingTop: 9,
@@ -54,29 +66,15 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="journeys"
+        name="logs"
         options={{
-          title: "Journeys",
+          title: "Logs",
           tabBarIcon: ({ color, size, focused }) => (
             <TabGlyph
-              focused={focused}
-              name="trail-sign-outline"
-              color={typeof color === "string" ? color : t.muted}
+              name="book-outline"
+              color={typeof color === "string" ? color : c.ink}
               size={size}
-            />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="insights"
-        options={{
-          title: "Insights",
-          tabBarIcon: ({ color, size, focused }) => (
-            <TabGlyph
               focused={focused}
-              name="stats-chart-outline"
-              color={typeof color === "string" ? color : t.muted}
-              size={size}
             />
           ),
         }}
@@ -104,11 +102,13 @@ function TabGlyph({
   ...props
 }: ComponentProps<typeof Ionicons> & { focused: boolean }) {
   const [scale] = useState(() => new Animated.Value(1));
-  const reduced = useReducedMotion();
+  const systemReduced = useReducedMotion();
+  const preference = useDaywriteStore((s) => s.data.preferences.reducedMotion);
+  const reduced = systemReduced || preference;
   useEffect(() => {
     const animation = Animated.spring(scale, {
       toValue: focused ? 1.12 : 1,
-      useNativeDriver: true,
+      useNativeDriver: Platform.OS !== "web",
       damping: 15,
       stiffness: 180,
     });

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-01 — Mood journal MVP reset
+
+- Rebuilt Today, Logs, Settings, onboarding and sign-in around a focused emotional journal with ivory/lavender/peach styling and expressive vector faces.
+- Added optional AI extraction of emotions, events and learnings with editable review, plus private saving without AI.
+- Added account-isolated journal persistence, a calendar log browser and page detail/deletion.
+- Removed former product routes/main components and stopped legacy background feature orchestration.
+- Preserved environment variables, provider secrets, dependencies, signing/build settings and historical user data. See docs/journal-mvp.md for deployment and limits.
+
+
 ## 2026-12-01 — Chat modal and navigation corrections
 
 - Moved conversations into a 90% width/height modal with bubbles, a voice/text composer and an internal draft-review step.
