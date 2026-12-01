@@ -8,6 +8,7 @@ import {
   journalStyles as s,
 } from "./ui";
 import { useDaywriteStore } from "../store/useDaywriteStore";
+import { RevisitCard } from "./RevisitCard";
 import type { Entry } from "./model";
 
 export function EntryDetail({
@@ -67,6 +68,9 @@ export function EntryDetail({
               ))}
             </View>
           ))}
+        {entry.revisit && (
+          <RevisitCard owner={entry.ownerId} revisit={entry.revisit} />
+        )}
         <JAction label="Close page" onPress={onClose} />
         {onDelete && (
           <JAction label="Delete page" secondary onPress={onDelete} />

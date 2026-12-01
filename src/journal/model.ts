@@ -1,4 +1,9 @@
 import { z } from "zod";
+import {
+  SpaceSchema,
+  CompanionResponseSchema,
+  CompanionContextSchema,
+} from "./companionModel.ts";
 export const moods = ["joyful", "calm", "neutral", "tense", "low"] as const;
 const TimezoneSchema = z
   .string()
@@ -28,10 +33,16 @@ export const EntrySchema = ReflectionSchema.extend({
   text: z.string().trim().min(1).max(8000),
   source: z.enum(["manual", "ai"]),
   timezone: TimezoneSchema.optional(),
+  space: SpaceSchema.optional(),
+  completedSpaceIds: z.array(z.uuid()).max(5).optional(),
+  revisit: z
+    .object({ text: z.string().max(600), entryIds: z.array(z.uuid()).max(3) })
+    .optional(),
 });
 export const JournalAIResponseSchema = ReflectionSchema.extend({
   relevant: z.boolean(),
   moodCheck: z.string().max(600).nullable(),
+  companion: CompanionResponseSchema.optional(),
 });
 export const DailyReflectionSchema = z.object({
   summary: z.string().trim().min(1).max(4000),
@@ -51,6 +62,7 @@ export const JournalRequestSchema = z
     date: z.iso.date(),
     mood: z.enum(moods).nullable(),
     timezone: TimezoneSchema,
+    context: CompanionContextSchema.optional(),
   })
   .strict();
 export type Reflection = z.infer<typeof ReflectionSchema>;

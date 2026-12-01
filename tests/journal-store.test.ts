@@ -55,6 +55,55 @@ beforeEach(() => {
   });
 });
 afterEach(() => vi.useRealTimers());
+it("atomically stores selected completions and preserves them on save retry", async () => {
+  const habit = {
+    ...entry("2026-12-01"),
+    space: {
+      title: "Sing",
+      cue: "After tea",
+      kind: "habit" as const,
+      date: "2026-12-01",
+      time: "19:00",
+      notify: false,
+      active: true,
+    },
+  };
+  await useJournal.getState().save(habit);
+  const completed = {
+    ...entry("2026-12-01"),
+    id: "192253b8-4919-44c5-9373-2c365c8ad177",
+    completedSpaceIds: [habit.id, "293253b8-4919-44c5-9373-2c365c8ad178"],
+  };
+  await useJournal.getState().save(completed);
+  await useJournal.getState().save(completed);
+  expect(
+    useJournal.getState().entries.find((e) => e.id === completed.id)
+      ?.completedSpaceIds,
+  ).toEqual([habit.id]);
+  expect(useJournal.getState().entries).toHaveLength(2);
+});
+it("pausing an activity keeps its page and rejects another account's changes", async () => {
+  const habit = {
+    ...entry("2026-12-01"),
+    space: {
+      title: "Sing",
+      cue: "After tea",
+      kind: "habit" as const,
+      date: "2026-12-01",
+      time: "19:00",
+      notify: false,
+      active: true,
+    },
+  };
+  await useJournal.getState().save(habit);
+  await useJournal.getState().setSpaceActive(owner, habit.id, false);
+  expect(useJournal.getState().entries[0]?.space?.active).toBe(false);
+  expect(useJournal.getState().entries[0]?.text).toBe(habit.text);
+  mock.app.data.ownerId = "192253b8-4919-44c5-9373-2c365c8ad177";
+  await expect(
+    useJournal.getState().setSpaceActive(owner, habit.id, true),
+  ).rejects.toThrow("account changed");
+});
 it("revalidates the timezone's current day at the actual save, not when the editor opened", async () => {
   await useJournal.getState().save(entry("2026-12-01"));
   expect(mock.write).toHaveBeenCalledWith(

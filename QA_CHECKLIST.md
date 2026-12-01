@@ -2,6 +2,16 @@
 
 Evidence labels: **local** means actually executed in this workspace; **mocked** means a platform/provider boundary was replaced; **device/external** requires the actual named environment. A mock test does not verify the corresponding real integration.
 
+## Make space and revisit — 2026-12-01
+
+- **Local:** TypeScript passed; 253 tests in 28 Vitest files passed. New cases cover metadata compatibility, date-based daily completion, persistent one-time completion, privacy/owner context filtering, unsupported AI IDs/evidence, save retry idempotence, pause ownership, and mocked notification scheduling/cancellation/permission denial. The `interpret-journal` Edge Function passed Deno check with the existing functions config.
+- **Not executed:** live OpenAI quality, browser interaction for this release, Android notification delivery/reboot behavior, device frame timing, or an Android build. Notification tests replace the OS SDK.
+- Deploy the revised AI endpoint before using these features: `npx supabase functions deploy interpret-journal --import-map supabase/functions/deno.json`. This deployment has not been performed here. The client accepts older endpoint responses, but those responses do not include the new proposals.
+- First version: daily habits start today; one-time reminders accept a future device-local date/time. Device alerts are optional, native-only, and reconciled on launch, foreground, journal changes and date changes. Daily notifications recur at their chosen time, including days already logged. At most 30 activity notifications are scheduled. Pausing or deleting the originating page cancels its reminder on the next reconciliation.
+- AI context contains up to 30 active activities and 12 earlier AI-assisted page titles/summary excerpts. Private entries are excluded from this context (daily recap consent remains a separate existing setting). Completion matching is conservative and reviewable; exact excerpts and valid IDs do not prove semantic correctness.
+- Revisit cards cite existing owner-scoped pages and can be hidden for the current view. Deleting a cited page removes its expandable citation; hiding is not yet durable feedback to the model. Activity metadata is device-local, like journal entries; no new cloud sync service was added.
+- Removal points: `companionModel.ts` defines optional metadata, `companion.ts` handles context/matching, `CompanionReview.tsx` and `SpacesPanel.tsx` own activity UI, `RevisitCard.tsx` owns connections, and `spaceReminders.ts` owns OS scheduling. Keep entry schema compatibility if disabling the UI. `allowImportingTsExtensions` permits the same schema to typecheck in Expo and Deno.
+
 ## Navigation render audit — 2026-12-01
 
 Source audit found multiple contributors, beyond icon animation. React Native's installed `Pressability` calls the action on release but can delay `onPressOut` to meet its default 130 ms minimum press duration. `Pressable` updates React pressed state when its style/children are functions. The tab styles and homepage icon render functions enabled that extra update after navigation had begun. This is a source-level explanation of the reported ordering, not a measured Android frame trace.

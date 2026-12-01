@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-01 — Make space and revisit
+
+- Added optional AI activity proposals with Make space / Just log it, daily habit or one-time reminder selection, and opt-in native device notifications.
+- Existing activities can be matched from subsequent voice/text entries; exact supporting excerpts and removable completion selections appear in the review before the final save.
+- Added homepage activities with pause/resume and saved, cited revisit connections in review, page detail and Insights. Citations expand inline without additional modals.
+- Improved reflection instructions to add grounded value without chatbot questions, mandatory mood confirmation or forced productivity advice.
+- Activity creation/completion lives in optional journal metadata, preserving existing entries and making saves retry-safe. No environment, signing or native dependency changes.
+
 ## 2026-12-01 — Navigation render audit
 
 - Removed delayed React pressed-state rendering and icon effects from navigation controls, using native Android ripple feedback.

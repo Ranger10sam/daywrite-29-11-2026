@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { AppState } from "react-native";
-import { notificationService } from "../services/notifications";
+import { syncSpaceReminders } from "./spaceReminders";
 import { clearWidgetSnapshot } from "../services/widgets";
 import { useDaywriteStore } from "../store/useDaywriteStore";
 import { billingService } from "../services/billing";
@@ -106,9 +106,21 @@ export function useJournalRuntime() {
     journal.summarizing,
   ]);
   useEffect(() => {
-    void Promise.allSettled([
-      notificationService.clear(),
-      clearWidgetSnapshot(),
-    ]);
+    if (!ready) return;
+    void syncSpaceReminders(
+      journal.owner === owner ? journal.entries : [],
+      owner,
+      today,
+    )
+      .then(() => useJournal.setState({ reminderError: "" }))
+      .catch(() =>
+        useJournal.setState({
+          reminderError:
+            "Device reminders could not be updated. Open the app again to retry.",
+        }),
+      );
+  }, [ready, owner, today, journal.owner, journal.entries, retryTick]);
+  useEffect(() => {
+    void Promise.allSettled([clearWidgetSnapshot()]);
   }, []);
 }

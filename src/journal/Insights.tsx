@@ -6,6 +6,7 @@ import { useJournalToday } from "./dates";
 import { AUTO_RECAP_DAYS, dayRevision, recapsEnabled } from "./daily";
 import { generateDailySummary } from "./summaries";
 import type { Entry, DaySummary } from "./model";
+import { RevisitCard } from "./RevisitCard";
 import { EntryDetail } from "./EntryDetail";
 import { StaticAppIcon as AppIcon } from "./StaticAppIcon";
 import {
@@ -112,6 +113,12 @@ export function JournalInsights() {
           {error || journal.error || journal.summaryError}
         </JListText>
       )}
+      {entries
+        .filter((e) => e.revisit)
+        .slice(0, 5)
+        .map((e) => (
+          <RevisitCard key={e.id} owner={owner} revisit={e.revisit!} />
+        ))}
       {!days.length && (
         <JListText>
           Save your first page to begin. A daily recap becomes available after

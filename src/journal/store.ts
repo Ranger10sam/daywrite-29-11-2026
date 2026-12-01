@@ -10,24 +10,42 @@ import { journalDateAllowed, type Entry, type DaySummary } from "./model";
 import { useDaywriteStore } from "../store/useDaywriteStore";
 import { hasPro } from "../core/engine";
 import { localDate } from "../core/schedule";
+import { SpaceSchema } from "./companionModel";
+import { spacesFor } from "./companion";
 export const useJournal = create<{
   owner: string | null;
   entries: Entry[];
   summaries: DaySummary[];
   summaryError: string;
+  reminderError: string;
   summarizing: string | null;
   saveSummary: (summary: DaySummary) => Promise<void>;
   error: string;
   load: (owner: string) => Promise<void>;
   save: (entry: Entry) => Promise<void>;
   remove: (owner: string, id: string) => Promise<void>;
+  setSpaceActive: (owner: string, id: string, active: boolean) => Promise<void>;
 }>((set, get) => ({
   owner: null,
   entries: [],
   summaries: [],
   summaryError: "",
+  reminderError: "",
   summarizing: null,
   error: "",
+  async setSpaceActive(owner, id, active) {
+    if (useDaywriteStore.getState().data.ownerId !== owner)
+      throw new Error("Your account changed.");
+    const entry = get().entries.find((e) => e.ownerId === owner && e.id === id);
+    if (!entry?.space) return;
+    const updated = { ...entry, space: { ...entry.space, active } };
+    await writeEntry(updated);
+    if (get().owner === owner)
+      set({
+        entries: get().entries.map((e) => (e.id === id ? updated : e)),
+        summaries: get().summaries.filter((s) => s.date !== entry.date),
+      });
+  },
   async load(owner) {
     if (get().owner === owner) return;
     set({
@@ -77,7 +95,48 @@ export const useJournal = create<{
           ? "Future pages cannot be logged. Choose today instead."
           : "A new day has started, or this is a past date. Past-date logging requires Pro. Reopen today's page; your draft is safe.",
       );
-    const valid = { ...entry, timezone: app.data.preferences.timezone };
+    if (entry.space) {
+      SpaceSchema.parse(entry.space);
+      if (entry.space.kind === "habit" && entry.space.date !== today)
+        throw new Error(
+          "Daily habits start today. Use Just once for a future reminder.",
+        );
+      if (entry.space.date < today)
+        throw new Error("Choose today or a future start date.");
+      if (
+        entry.space.kind === "once" &&
+        new Date(`${entry.space.date}T${entry.space.time}:00`).getTime() <=
+          Date.now()
+      )
+        throw new Error("Choose a future time for this reminder.");
+      if (
+        entry.space.notify &&
+        !(await (
+          await import("../services/notifications")
+        ).notificationService.requestPermission())
+      )
+        throw new Error(
+          "Notifications are unavailable or not allowed. Enable them in device settings, or turn off Notify me.",
+        );
+    }
+    if (useDaywriteStore.getState().data.ownerId !== entry.ownerId)
+      throw new Error("Your account changed.");
+    const eligible = new Set(
+      spacesFor(
+        get().entries.filter((e) => e.id !== entry.id),
+        entry.ownerId,
+        entry.date,
+      )
+        .filter((s) => !s.done)
+        .map((s) => s.id),
+    );
+    const valid = {
+      ...entry,
+      completedSpaceIds: [...new Set(entry.completedSpaceIds || [])].filter(
+        (id) => eligible.has(id),
+      ),
+      timezone: app.data.preferences.timezone,
+    };
     const oldDate = get().entries.find((item) => item.id === entry.id)?.date;
     await writeEntry(valid);
     if (get().owner === entry.ownerId)

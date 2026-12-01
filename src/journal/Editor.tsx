@@ -6,6 +6,9 @@ import { startVoice, cancelVoice, stopVoice } from "../services/voice";
 import { usePersistentDraft } from "../hooks/usePersistentDraft";
 import { useDaywriteStore } from "../store/useDaywriteStore";
 import { reflect } from "./service";
+import { companionContext, groundedCompanion } from "./companion";
+import type { Space, CompanionResponse } from "./companionModel";
+import { CompanionReview } from "./CompanionReview";
 import {
   privateReflection,
   ReflectionSchema,
@@ -47,12 +50,14 @@ export function JournalEditor({
   );
   const [feeling, setFeeling] = useState(mood);
   const [review, setReview] = useState<Reflection | null>(null);
+  const [companion, setCompanion] = useState<CompanionResponse | null>(null);
+  const [space, setSpace] = useState<Space | null>(null);
+  const [completedIds, setCompletedIds] = useState<string[]>([]);
   const [source, setSource] = useState<Entry["source"]>("manual");
   const [busy, setBusy] = useState(false);
   const [listening, setListening] = useState(false);
   const [error, setError] = useState("");
   const [moodCheck, setMoodCheck] = useState<string | null>(null);
-  const [moodConfirmed, setMoodConfirmed] = useState(false);
   const [grace, setGrace] = useState<number>();
   const alive = useRef(true);
   useEffect(() => {
@@ -113,6 +118,29 @@ export function JournalEditor({
         setGrace(undefined);
       }
     }
+  };
+  const saveReview = async (acceptedSpace = space) => {
+    if (!review) return;
+    const valid = ReflectionSchema.parse({
+      ...review,
+      emotions: review.emotions.filter(Boolean),
+      events: review.events.filter(Boolean),
+      learnings: review.learnings.filter(Boolean),
+    });
+    await useJournal.getState().save({
+      ...valid,
+      id: entryId,
+      ownerId: owner,
+      date,
+      createdAt: new Date().toISOString(),
+      text: draft.text,
+      source,
+      ...(acceptedSpace ? { space: acceptedSpace } : {}),
+      completedSpaceIds: completedIds,
+      ...(companion?.revisit ? { revisit: companion.revisit } : {}),
+    });
+    await clearDraft();
+    onClose();
   };
   const inputStyle = [s.input, { color: c.ink }];
   return (
@@ -196,8 +224,11 @@ export function JournalEditor({
               <JListText style={{ fontSize: 12, color: c.muted }}>
                 AI reflection sends this entry, chosen mood and timezone to your
                 configured AI service to suggest emotions, events and learnings.
-                You review everything before saving. Voice uses your device’s
-                speech service and may process audio remotely.
+                It also shares your active activities and up to 12 earlier
+                AI-assisted page titles and reflection excerpts to find
+                connections. Privately saved pages are excluded from this
+                context. You review everything before saving. Voice uses your
+                device’s speech service and may process audio remotely.
                 {recapsEnabled(preferences.journalSummaryConsent)
                   ? " Daily AI sharing is on: all saved pages can also be included in completed-day recaps. Manage this in Insights."
                   : " Daily AI sharing is off."}
@@ -224,9 +255,20 @@ export function JournalEditor({
                             ...result,
                             mood: feeling || result.mood,
                           });
+                          const next = groundedCompanion(
+                            result.companion,
+                            companionContext(
+                              useJournal.getState().entries,
+                              owner,
+                              date,
+                            ),
+                            draft.text,
+                          );
+                          setCompanion(next);
+                          setSpace(null);
+                          setCompletedIds(next?.matches.map((m) => m.id) || []);
                           setSource("ai");
                           setMoodCheck(result.moodCheck);
-                          setMoodConfirmed(false);
                         }
                       });
                     }}
@@ -239,6 +281,9 @@ export function JournalEditor({
                     disabled={busy || listening || !draft.text.trim()}
                     onPress={() => {
                       setReview(privateReflection(draft.text, feeling));
+                      setCompanion(null);
+                      setSpace(null);
+                      setCompletedIds([]);
                       setSource("manual");
                       setMoodCheck(null);
                     }}
@@ -271,19 +316,32 @@ export function JournalEditor({
                     Only you know how you feel. Keep your choice or adjust it
                     above.
                   </JListText>
-                  <Pressable
-                    android_ripple={{ color: "#858BB025" }}
-                    accessibilityRole="checkbox"
-                    accessibilityState={{ checked: moodConfirmed }}
-                    onPress={() => setMoodConfirmed(!moodConfirmed)}
-                    style={{ paddingVertical: 10 }}
-                  >
-                    <JListText>
-                      {moodConfirmed ? "✓ " : "○ "}This mood feels right for
-                      this page
-                    </JListText>
-                  </Pressable>
                 </View>
+              )}
+              {!!review.summary && (
+                <View style={{ paddingVertical: 8, gap: 10 }}>
+                  <JListText
+                    style={{ fontFamily: "Nunito_700Bold", fontSize: 19 }}
+                  >
+                    {review.title}
+                  </JListText>
+                  <JListText>{review.summary}</JListText>
+                </View>
+              )}
+              {companion && (
+                <CompanionReview
+                  result={companion}
+                  owner={owner}
+                  date={date}
+                  space={space}
+                  onSpace={setSpace}
+                  completedIds={completedIds}
+                  onCompleted={setCompletedIds}
+                  disabled={busy}
+                  onJustLog={() => {
+                    void task(() => saveReview(null));
+                  }}
+                />
               )}
               {(
                 [
@@ -339,30 +397,23 @@ export function JournalEditor({
                 </JListText>
                 <JListText>{draft.text}</JListText>
               </View>
+
               <View style={s.pair}>
                 <View style={s.half}>
                   <JAction
-                    label={busy ? "Saving…" : "Save to journal"}
-                    disabled={busy || (!!moodCheck && !moodConfirmed)}
+                    label={
+                      busy
+                        ? "Saving…"
+                        : space
+                          ? "Save & make space"
+                          : completedIds.length
+                            ? "Save & complete"
+                            : "Save to journal"
+                    }
+                    disabled={busy}
                     onPress={() => {
                       void task(async () => {
-                        const valid = ReflectionSchema.parse({
-                          ...review,
-                          emotions: review.emotions.filter(Boolean),
-                          events: review.events.filter(Boolean),
-                          learnings: review.learnings.filter(Boolean),
-                        });
-                        await useJournal.getState().save({
-                          ...valid,
-                          id: entryId,
-                          ownerId: owner,
-                          date,
-                          createdAt: new Date().toISOString(),
-                          text: draft.text,
-                          source,
-                        });
-                        await clearDraft();
-                        onClose();
+                        await saveReview();
                       });
                     }}
                   />

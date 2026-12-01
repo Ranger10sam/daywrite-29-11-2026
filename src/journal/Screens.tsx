@@ -16,6 +16,7 @@ import {
   JournalTransition,
 } from "./ui";
 import { useJournal } from "./store";
+import { SpacesPanel } from "./SpacesPanel";
 import { JournalEditor } from "./Editor";
 import { monthDates, shiftMonth, type Entry } from "./model";
 import { useJournalToday } from "./dates";
@@ -307,6 +308,11 @@ const JournalHomeContent = memo(function JournalHomeContent({
           </JListText>
         )}
       </View>
+      <SpacesPanel
+        owner={owner}
+        today={today}
+        onLog={() => onWrite({ owner, date: today, mood })}
+      />
       {!!error && <JListText>{error}</JListText>}
     </JournalScreen>
   );

@@ -5,6 +5,8 @@ import {
   type Entry,
 } from "./model";
 import { reflectionBatches } from "./daily";
+import { companionContext } from "./companion";
+import { useJournal } from "./store";
 export async function reflect(
   text: string,
   date: string,
@@ -18,7 +20,13 @@ export async function reflect(
     );
   return invokeAuthenticated(
     "interpret-journal",
-    { text, date, mood, timezone },
+    {
+      text,
+      date,
+      mood,
+      timezone,
+      context: companionContext(useJournal.getState().entries, owner, date),
+    },
     JournalAIResponseSchema,
     owner,
   );
