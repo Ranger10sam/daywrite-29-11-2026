@@ -1,6 +1,8 @@
 import {
   PropsWithChildren,
   useEffect,
+  useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -32,7 +34,7 @@ import {
   moodImages,
   subscribeToMoodAssets,
 } from "./moodAssets";
-import { AppIcon } from "./AppIcon";
+import { StaticAppIcon as AppIcon } from "./StaticAppIcon";
 export function useJournalMotion() {
   const system = useReducedMotion();
   const preference = useDaywriteStore((s) => s.data.preferences.reducedMotion);
@@ -43,56 +45,58 @@ export function useJournalColors() {
   const system = useColorScheme();
   const theme = useDaywriteStore((s) => s.data.preferences.theme);
   const entitlement = useDaywriteStore((s) => s.entitlement);
-  const dark = mode === "dark" || (mode !== "light" && system === "dark");
-  const base = dark
-    ? {
-        bg: "#24242D",
-        surface: "#30303B",
-        ink: "#F6F1E8",
-        muted: "#C1BAC9",
-        line: "#484550",
-        lavender: "#7E83AA",
-        soft: "#404356",
-        orange: "#F28B55",
-      }
-    : {
-        bg: "#F8F6F0",
-        surface: "#FFFFFF",
-        ink: "#292B38",
-        muted: "#777782",
-        line: "#E8E4DD",
-        lavender: "#858BB0",
-        soft: "#E9E7F3",
-        orange: "#EB8650",
-      };
-  const selected =
-    ["mint", "sage", "midnight"].includes(theme) || hasPro(entitlement)
-      ? theme
-      : "mint";
-  const accents =
-    selected === "sage"
+  return useMemo(() => {
+    const dark = mode === "dark" || (mode !== "light" && system === "dark");
+    const base = dark
       ? {
-          lavender: dark ? "#6A9B87" : "#547965",
-          soft: dark ? "#30483F" : "#E1EDE3",
-          orange: "#B7CC98",
-          bg: dark ? "#202B26" : "#F2F6EF",
+          bg: "#24242D",
+          surface: "#30303B",
+          ink: "#F6F1E8",
+          muted: "#C1BAC9",
+          line: "#484550",
+          lavender: "#7E83AA",
+          soft: "#404356",
+          orange: "#F28B55",
         }
-      : selected === "sunrise"
+      : {
+          bg: "#F8F6F0",
+          surface: "#FFFFFF",
+          ink: "#292B38",
+          muted: "#777782",
+          line: "#E8E4DD",
+          lavender: "#858BB0",
+          soft: "#E9E7F3",
+          orange: "#EB8650",
+        };
+    const selected =
+      ["mint", "sage", "midnight"].includes(theme) || hasPro(entitlement)
+        ? theme
+        : "mint";
+    const accents =
+      selected === "sage"
         ? {
-            lavender: "#B57A75",
-            soft: dark ? "#503C3B" : "#F7E3D8",
-            orange: "#F0AE83",
-            bg: dark ? "#2D2426" : "#FFF4EC",
+            lavender: dark ? "#6A9B87" : "#547965",
+            soft: dark ? "#30483F" : "#E1EDE3",
+            orange: "#B7CC98",
+            bg: dark ? "#202B26" : "#F2F6EF",
           }
-        : selected === "aurora"
+        : selected === "sunrise"
           ? {
-              lavender: "#8F82BE",
-              soft: dark ? "#3F3756" : "#EBE2FA",
-              orange: "#C9B2EC",
-              bg: dark ? "#262334" : "#F6F1FC",
+              lavender: "#B57A75",
+              soft: dark ? "#503C3B" : "#F7E3D8",
+              orange: "#F0AE83",
+              bg: dark ? "#2D2426" : "#FFF4EC",
             }
-          : {};
-  return { ...base, ...accents, dark };
+          : selected === "aurora"
+            ? {
+                lavender: "#8F82BE",
+                soft: dark ? "#3F3756" : "#EBE2FA",
+                orange: "#C9B2EC",
+                bg: dark ? "#262334" : "#F6F1FC",
+              }
+            : {};
+    return { ...base, ...accents, dark };
+  }, [mode, system, theme, entitlement]);
 }
 export function JournalTransition({
   children,
@@ -100,8 +104,11 @@ export function JournalTransition({
 }: PropsWithChildren<{ changeKey: string }>) {
   const motion = useJournalMotion();
   const [progress] = useState(() => new Animated.Value(1));
+  const previousKey = useRef(changeKey);
   useEffect(() => {
-    if (!motion) {
+    const changed = previousKey.current !== changeKey;
+    previousKey.current = changeKey;
+    if (!motion || !changed) {
       progress.setValue(1);
       return;
     }
@@ -109,6 +116,7 @@ export function JournalTransition({
     const animation = Animated.timing(progress, {
       toValue: 1,
       duration: 180,
+      isInteraction: false,
       useNativeDriver: Platform.OS !== "web",
     });
     animation.start();
@@ -229,6 +237,7 @@ export function JournalScreen({
         <View style={{ flexDirection: "row", alignItems: "center", gap: 9 }}>
           {back && (
             <Pressable
+              android_ripple={{ color: "#858BB025" }}
               accessibilityRole="button"
               accessibilityLabel="Go back"
               onPress={
@@ -240,9 +249,7 @@ export function JournalScreen({
               }
               style={{ padding: 10, marginLeft: -10 }}
             >
-              {({ pressed }) => (
-                <AppIcon name="back" size={23} color={c.ink} active={pressed} />
-              )}
+              <AppIcon name="back" size={23} color={c.ink} />
             </Pressable>
           )}
           <Image
@@ -296,20 +303,21 @@ export function JAction({
   const c = useJournalColors();
   return (
     <Pressable
+      android_ripple={{ color: "#858BB025" }}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => ({
+      style={{
         minHeight: 48,
         borderRadius: 24,
         padding: 13,
         backgroundColor: secondary ? c.soft : c.orange,
-        opacity: disabled ? 0.45 : pressed ? 0.75 : 1,
+        opacity: disabled ? 0.45 : 1,
         alignItems: "center",
         justifyContent: "center",
-      })}
+      }}
     >
       <JListText
         style={{
@@ -366,6 +374,7 @@ export function MoodPicker({
     >
       {moods.map((m) => (
         <Pressable
+          android_ripple={{ color: "#858BB025" }}
           key={m}
           accessibilityRole="button"
           accessibilityLabel={m}

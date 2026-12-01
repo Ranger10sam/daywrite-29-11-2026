@@ -1,13 +1,13 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Pressable, ScrollView, Switch, View } from "react-native";
 import { useDaywriteStore } from "../store/useDaywriteStore";
 import { useJournal } from "./store";
 import { useJournalToday } from "./dates";
 import { AUTO_RECAP_DAYS, dayRevision, recapsEnabled } from "./daily";
 import { generateDailySummary } from "./summaries";
-import type { Entry } from "./model";
+import type { Entry, DaySummary } from "./model";
 import { EntryDetail } from "./EntryDetail";
-import { AppIcon } from "./AppIcon";
+import { StaticAppIcon as AppIcon } from "./StaticAppIcon";
 import {
   JAction,
   JListText,
@@ -17,31 +17,50 @@ import {
   journalStyles as s,
 } from "./ui";
 
+const noEntries: Entry[] = [];
+const noSummaries: DaySummary[] = [];
+
 export function JournalInsights() {
   const c = useJournalColors();
   const owner = useDaywriteStore((state) => state.data.ownerId);
   const preferences = useDaywriteStore((state) => state.data.preferences);
   const today = useJournalToday(preferences.timezone);
   const journal = useJournal();
-  const entries = journal.owner === owner ? journal.entries : [];
-  const summaries = journal.owner === owner ? journal.summaries : [];
+  const entries = journal.owner === owner ? journal.entries : noEntries;
+  const summaries = journal.owner === owner ? journal.summaries : noSummaries;
   const [date, setDate] = useState<string | null>(null);
   const [entry, setEntry] = useState<Entry | null>(null);
   const [error, setError] = useState("");
-  const days = [
-    ...new Set(
-      entries.filter((item) => item.date <= today).map((item) => item.date),
-    ),
-  ]
-    .sort()
-    .reverse();
-  const selectedEntries = entries
-    .filter((item) => item.date === date)
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  const selectedSummary = summaries.find(
-    (item) =>
-      item.date === date && item.revision === dayRevision(selectedEntries),
+  // Hash each day's pages only when journal data changes, never when opening a modal.
+  const days = useMemo(() => {
+    const groups = new Map<string, Entry[]>();
+    for (const item of entries) {
+      if (item.date > today) continue;
+      const daily = groups.get(item.date) || [];
+      daily.push(item);
+      groups.set(item.date, daily);
+    }
+    const byDate = new Map(summaries.map((summary) => [summary.date, summary]));
+    return [...groups.entries()]
+      .sort(([a], [b]) => b.localeCompare(a))
+      .map(([day, daily]) => {
+        const candidate = byDate.get(day);
+        const revision = candidate ? dayRevision(daily) : null;
+        return {
+          day,
+          daily,
+          summary: candidate?.revision === revision ? candidate : undefined,
+        };
+      });
+  }, [entries, summaries, today]);
+  const selectedEntries = useMemo(
+    () =>
+      [...(days.find((item) => item.day === date)?.daily || [])].sort((a, b) =>
+        a.createdAt.localeCompare(b.createdAt),
+      ),
+    [days, date],
   );
+  const selectedSummary = days.find((item) => item.day === date)?.summary;
   return (
     <JournalScreen title="A little perspective.">
       <JListText style={{ color: c.muted }}>
@@ -99,13 +118,10 @@ export function JournalInsights() {
           that day ends.
         </JListText>
       )}
-      {days.map((day) => {
-        const daily = entries.filter((item) => item.date === day);
-        const summary = summaries.find(
-          (item) => item.date === day && item.revision === dayRevision(daily),
-        );
+      {days.map(({ day, daily, summary }) => {
         return (
           <Pressable
+            android_ripple={{ color: "#858BB025" }}
             key={day}
             accessibilityRole="button"
             accessibilityLabel={`Open insights for ${day}`}
@@ -181,6 +197,7 @@ export function JournalInsights() {
             </JListText>
             {selectedEntries.map((item) => (
               <Pressable
+                android_ripple={{ color: "#858BB025" }}
                 key={item.id}
                 accessibilityRole="button"
                 accessibilityLabel={`Read ${item.title}`}
@@ -191,33 +208,26 @@ export function JournalInsights() {
                   borderBottomColor: c.line,
                 }}
               >
-                {({ pressed }) => (
-                  <>
-                    <View
-                      style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: 8,
-                      }}
-                    >
-                      <JListText style={{ flex: 1 }}>{item.title}</JListText>
-                      <AppIcon
-                        name="open"
-                        size={17}
-                        color={c.muted}
-                        active={pressed}
-                      />
-                    </View>
-                    <JListText style={{ fontSize: 12, color: c.muted }}>
-                      {item.mood || "No mood chosen"} ·{" "}
-                      {new Intl.DateTimeFormat(undefined, {
-                        timeZone: item.timezone || preferences.timezone,
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      }).format(new Date(item.createdAt))}
-                    </JListText>
-                  </>
-                )}
+                <>
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 8,
+                    }}
+                  >
+                    <JListText style={{ flex: 1 }}>{item.title}</JListText>
+                    <AppIcon name="open" size={17} color={c.muted} />
+                  </View>
+                  <JListText style={{ fontSize: 12, color: c.muted }}>
+                    {item.mood || "No mood chosen"} ·{" "}
+                    {new Intl.DateTimeFormat(undefined, {
+                      timeZone: item.timezone || preferences.timezone,
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    }).format(new Date(item.createdAt))}
+                  </JListText>
+                </>
               </Pressable>
             ))}
             <JAction

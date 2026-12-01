@@ -2,6 +2,26 @@
 
 Evidence labels: **local** means actually executed in this workspace; **mocked** means a platform/provider boundary was replaced; **device/external** requires the actual named environment. A mock test does not verify the corresponding real integration.
 
+## Navigation render audit — 2026-12-01
+
+Source audit found multiple contributors, beyond icon animation. React Native's installed `Pressability` calls the action on release but can delay `onPressOut` to meet its default 130 ms minimum press duration. `Pressable` updates React pressed state when its style/children are functions. The tab styles and homepage icon render functions enabled that extra update after navigation had begun. This is a source-level explanation of the reported ordering, not a measured Android frame trace.
+
+| Navigation area | Change |
+| --- | --- |
+| Four tabs | Static press content/styles with native Android ripple; scenes prepared once at startup rather than on first tap. Startup now does more work. |
+| Homepage editor cards and CTA | Stable memoized home content; editor state hosted outside it; no press-triggered icon effect. |
+| Logs calendar/date/entry/editor | Static controls; memoized calendar and date calculations; no first-mount calendar fade. |
+| Insights day/page/back | Static controls; memoized grouped entries and recap revisions rather than rehashing on each modal action. |
+| Settings sections and back | Static controls; selected labels/colors still update immediately. |
+| Auth/onboarding/account deletion/licenses/not-found | Audited redirects and shared controls. Removed shared button pressed-state style renders and card entry animations that overlapped native stack transitions. Auth and destructive-action checks retained. |
+| Modal/review/voice | One modal entrance fade; content starts visible and animates only on actual step changes. Retained voice pulse is non-interactive; back/close/mic icons are static. |
+| Root navigator | Journal runtime moved to a sibling component so journal background updates don't re-render the root stack; memoized palette objects. |
+
+- **Local:** TypeScript and ESLint passed. All 243 existing Vitest tests in 26 files passed during the audit. These tests do not measure navigation latency.
+- Extended browser regression coverage to include both homepage editor cards, one-modal-only behavior, closing back to Today, and all nested settings sections/back controls. The scenario has not been executed: local browser control approval timed out on both permitted attempts.
+- Metro compiled a web bundle during the attempted browser check. Native SVG accessibility props were subsequently restricted to native platforms after that preview emitted SVG component diagnostics. Final browser rendering remains unverified.
+- **Device/external:** Validate rapid taps, cancelled drags, first and repeat tab visits, editor open/close/review, Android back and keyboard dismissal on the affected device with frame timing. No Android build or device performance trace was run. Environment and signing configuration are unchanged.
+
 ## Immediate tab navigation follow-up — 2026-12-01
 
 - Removed navbar motion entirely after reported device contention persisted. Tab icons use plain SVG, with no focus-triggered animation, replay counter or motion preference subscription.

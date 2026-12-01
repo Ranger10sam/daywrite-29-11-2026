@@ -1,4 +1,5 @@
 import Svg, { Circle, Path, Rect } from "react-native-svg";
+import { Platform } from "react-native";
 import type { ReactNode } from "react";
 import type { AppIconName } from "./iconTypes";
 
@@ -84,9 +85,13 @@ export function StaticAppIcon({
 }) {
   return (
     <Svg
-      accessible={false}
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
+      {...(Platform.OS === "web"
+        ? { "aria-hidden": true as const }
+        : {
+            accessible: false,
+            accessibilityElementsHidden: true,
+            importantForAccessibility: "no-hide-descendants" as const,
+          })}
       width={size}
       height={size}
       viewBox="0 0 24 24"

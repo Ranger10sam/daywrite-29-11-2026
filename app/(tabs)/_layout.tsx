@@ -17,6 +17,8 @@ export default function TabsLayout() {
         // Tabs and their static icons switch immediately, without animation work.
         animation: "none",
         freezeOnBlur: false,
+        // Prepare the four tab scenes once, instead of mounting a scene on its first tap.
+        lazy: false,
         sceneStyle: { backgroundColor: c.bg },
       }}
     >

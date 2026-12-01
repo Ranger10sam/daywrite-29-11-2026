@@ -15,8 +15,12 @@ import { ToastProvider } from "../src/components/Toast";
 import { useJournalColors, useJournalMotion } from "../src/journal/ui";
 import { prefetchMoodImages } from "../src/journal/moodAssets";
 
-export default function RootLayout() {
+function JournalRuntime() {
   useJournalRuntime();
+  return null;
+}
+
+export default function RootLayout() {
   const [fonts, fontError] = useFonts({
     Nunito_500Medium: require("@expo-google-fonts/nunito/500Medium/Nunito_500Medium.ttf"),
     Nunito_700Bold: require("@expo-google-fonts/nunito/700Bold/Nunito_700Bold.ttf"),
@@ -96,6 +100,7 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
+        <JournalRuntime />
         <ToastProvider key={ownerId}>
           <StatusBar style={journalColors.dark ? "light" : "dark"} />
           {!ready || (!fonts && !fontError) ? (

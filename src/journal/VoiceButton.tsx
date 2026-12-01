@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Animated, Platform, Pressable, View } from "react-native";
 import { JListText, useJournalColors, useJournalMotion } from "./ui";
-import { AppIcon } from "./AppIcon";
+import { StaticAppIcon as AppIcon } from "./StaticAppIcon";
 
 export function VoiceButton({
   listening,
@@ -27,11 +27,13 @@ export function VoiceButton({
         Animated.timing(pulse, {
           toValue: 1.12,
           duration: 700,
+          isInteraction: false,
           useNativeDriver: Platform.OS !== "web",
         }),
         Animated.timing(pulse, {
           toValue: 1,
           duration: 700,
+          isInteraction: false,
           useNativeDriver: Platform.OS !== "web",
         }),
       ]),
@@ -41,6 +43,7 @@ export function VoiceButton({
   }, [listening, motion, pulse]);
   return (
     <Pressable
+      android_ripple={{ color: "#858BB025" }}
       accessibilityRole="button"
       accessibilityLabel={
         listening ? "Finish speaking" : "Speak your reflection"
@@ -59,45 +62,36 @@ export function VoiceButton({
         borderColor: listening ? "#5EAE82" : c.line,
       }}
     >
-      {({ pressed }) => (
-        <>
-          <Animated.View
-            style={{
-              transform: [{ scale: pulse }],
-              width: 44,
-              height: 44,
-              borderRadius: 22,
-              backgroundColor: listening ? "#397D59" : c.surface,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
+      <>
+        <Animated.View
+          style={{
+            transform: [{ scale: pulse }],
+            width: 44,
+            height: 44,
+            borderRadius: 22,
+            backgroundColor: listening ? "#397D59" : c.surface,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <AppIcon name="mic" size={24} color={listening ? "#FFFFFF" : c.ink} />
+        </Animated.View>
+        <View style={{ flex: 1 }}>
+          <JListText style={{ fontFamily: "Nunito_700Bold" }}>
+            {listening ? "Listening · tap to finish" : "Speak your reflection"}
+          </JListText>
+          <JListText
+            accessibilityLiveRegion="polite"
+            style={{ fontSize: 12, color: c.muted }}
           >
-            <AppIcon
-              name="mic"
-              size={24}
-              color={listening ? "#FFFFFF" : c.ink}
-              active={pressed}
-            />
-          </Animated.View>
-          <View style={{ flex: 1 }}>
-            <JListText style={{ fontFamily: "Nunito_700Bold" }}>
-              {listening
-                ? "Listening · tap to finish"
-                : "Speak your reflection"}
-            </JListText>
-            <JListText
-              accessibilityLiveRegion="polite"
-              style={{ fontSize: 12, color: c.muted }}
-            >
-              {listening
-                ? grace
-                  ? `Finishing in ${grace}…`
-                  : "Your words appear as you speak"
-                : "Tap the microphone to begin"}
-            </JListText>
-          </View>
-        </>
-      )}
+            {listening
+              ? grace
+                ? `Finishing in ${grace}…`
+                : "Your words appear as you speak"
+              : "Tap the microphone to begin"}
+          </JListText>
+        </View>
+      </>
     </Pressable>
   );
 }

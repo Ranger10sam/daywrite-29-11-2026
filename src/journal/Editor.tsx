@@ -24,7 +24,7 @@ import {
 } from "./ui";
 import { VoiceButton } from "./VoiceButton";
 import { recapsEnabled } from "./daily";
-import { AppIcon } from "./AppIcon";
+import { StaticAppIcon as AppIcon } from "./StaticAppIcon";
 export function JournalEditor({
   owner,
   date,
@@ -135,29 +135,27 @@ export function JournalEditor({
         }}
       >
         <Pressable
+          android_ripple={{ color: "#858BB025" }}
           accessibilityRole="button"
           accessibilityLabel="Back"
           disabled={busy}
           onPress={() => (review ? setReview(null) : onClose())}
           style={{ padding: 8 }}
         >
-          {({ pressed }) => (
-            <AppIcon name="back" color={c.ink} active={pressed} />
-          )}
+          <AppIcon name="back" color={c.ink} />
         </Pressable>
         <JListText style={{ fontFamily: "Nunito_700Bold" }}>
           {review ? "Make it yours" : "A page for your day"}
         </JListText>
         <Pressable
+          android_ripple={{ color: "#858BB025" }}
           accessibilityRole="button"
           accessibilityLabel="Close journal"
           disabled={busy}
           onPress={onClose}
           style={{ padding: 8 }}
         >
-          {({ pressed }) => (
-            <AppIcon name="close" color={c.ink} active={pressed} />
-          )}
+          <AppIcon name="close" color={c.ink} />
         </Pressable>
       </View>
       <ScrollView
@@ -274,6 +272,7 @@ export function JournalEditor({
                     above.
                   </JListText>
                   <Pressable
+                    android_ripple={{ color: "#858BB025" }}
                     accessibilityRole="checkbox"
                     accessibilityState={{ checked: moodConfirmed }}
                     onPress={() => setMoodConfirmed(!moodConfirmed)}

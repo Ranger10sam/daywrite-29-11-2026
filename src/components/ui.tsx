@@ -30,7 +30,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import { useTheme } from "../theme/useTheme";
 import Animated, {
-  FadeInDown,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -38,8 +37,6 @@ import Animated, {
 } from "react-native-reanimated";
 import { useDaywriteStore } from "../store/useDaywriteStore";
 import { ZodError } from "zod";
-
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 export type IconName = ComponentProps<typeof Ionicons>["name"];
 export function Icon({
@@ -173,29 +170,24 @@ export function Card({
   onPress,
 }: PropsWithChildren<{ style?: StyleProp<ViewStyle>; onPress?: () => void }>) {
   const t = useTheme();
-  const preference = useDaywriteStore((s) => s.data.preferences.reducedMotion);
-  const system = useReducedMotion();
-  const entering = preference || system ? undefined : FadeInDown.duration(220);
   return onPress ? (
-    <AnimatedPressable
-      entering={entering}
+    <Pressable
+      android_ripple={{ color: "#858BB025" }}
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }: { pressed: boolean }) => [
+      style={[
         styles.card,
         {
           backgroundColor: t.surface,
           borderColor: t.border,
-          opacity: pressed ? 0.8 : 1,
         },
         style,
       ]}
     >
       {compactActions(children)}
-    </AnimatedPressable>
+    </Pressable>
   ) : (
-    <Animated.View
-      entering={entering}
+    <View
       style={[
         styles.card,
         { backgroundColor: t.surface, borderColor: t.border },
@@ -203,7 +195,7 @@ export function Card({
       ]}
     >
       {compactActions(children)}
-    </Animated.View>
+    </View>
   );
 }
 export function Button({
@@ -235,6 +227,7 @@ export function Button({
         : t.strong;
   return (
     <Pressable
+      android_ripple={{ color: "#858BB025" }}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{
@@ -248,7 +241,7 @@ export function Button({
           void Haptics.selectionAsync().catch(() => {});
         void onPress();
       }}
-      style={({ pressed }) => [
+      style={[
         styles.button,
         {
           backgroundColor: selected
@@ -265,7 +258,7 @@ export function Button({
               ? t.border
               : "transparent",
           borderWidth: 1,
-          opacity: disabled || loading ? 0.5 : pressed ? 0.75 : 1,
+          opacity: disabled || loading ? 0.5 : 1,
         },
         style,
       ]}

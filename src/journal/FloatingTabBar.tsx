@@ -112,13 +112,14 @@ const FloatingTab = memo(function FloatingTab({
 }) {
   return (
     <Pressable
+      android_ripple={{ color: "#858BB025" }}
       accessibilityRole="tab"
       accessibilityLabel={label}
       accessibilityState={{ selected: focused }}
       testID={testID}
       onPress={onPress}
       onLongPress={onLongPress}
-      style={({ pressed }) => [styles.tab, { opacity: pressed ? 0.7 : 1 }]}
+      style={styles.tab}
     >
       <StaticAppIcon name={icon} color={color} size={24} />
       <JListText

@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { View, Pressable, TextInput, Switch } from "react-native";
 import { router } from "expo-router";
+import { useShallow } from "zustand/react/shallow";
 import { useDaywriteStore } from "../store/useDaywriteStore";
 import { authService } from "../services/auth";
 import { confirmAction } from "../components/ui";
@@ -21,7 +22,7 @@ import { useJournalToday } from "./dates";
 import { journalDateAllowed } from "./model";
 import { hasPro } from "../core/engine";
 import { EntryDetail } from "./EntryDetail";
-import { AppIcon } from "./AppIcon";
+import { StaticAppIcon as AppIcon } from "./StaticAppIcon";
 import type { AppIconName } from "./iconTypes";
 
 const settingsSections: { label: string; icon: AppIconName }[] = [
@@ -33,7 +34,9 @@ const settingsSections: { label: string; icon: AppIconName }[] = [
 function useEntries() {
   const owner = useDaywriteStore((s) => s.data.ownerId);
   const timezone = useDaywriteStore((s) => s.data.preferences.timezone);
-  const state = useJournal();
+  const state = useJournal(
+    useShallow((s) => ({ owner: s.owner, entries: s.entries, error: s.error })),
+  );
   useEffect(() => {
     void useJournal.getState().load(owner);
   }, [owner]);
@@ -49,6 +52,7 @@ function EntryRow({ entry, onPress }: { entry: Entry; onPress: () => void }) {
   const timezone = useDaywriteStore((state) => state.data.preferences.timezone);
   return (
     <Pressable
+      android_ripple={{ color: "#858BB025" }}
       accessibilityRole="button"
       accessibilityLabel={`Open ${entry.title}`}
       onPress={onPress}
@@ -61,53 +65,68 @@ function EntryRow({ entry, onPress }: { entry: Entry; onPress: () => void }) {
         borderBottomColor: c.line,
       }}
     >
-      {({ pressed }) => (
-        <>
-          {entry.mood ? (
-            <MoodFace mood={entry.mood} size={42} />
-          ) : (
-            <View
-              style={{
-                width: 42,
-                height: 42,
-                borderRadius: 21,
-                backgroundColor: c.soft,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <AppIcon name="insights" size={21} color={c.ink} />
-            </View>
-          )}
-          <View style={{ flex: 1, gap: 3 }}>
-            <JListText style={{ fontFamily: "Nunito_700Bold" }}>
-              {entry.title}
-            </JListText>
-            <JListText
-              numberOfLines={1}
-              style={{ fontSize: 12, color: c.muted }}
-            >
-              {entry.mood || "Just reflecting"} ·{" "}
-              {new Date(entry.createdAt).toLocaleTimeString([], {
-                hour: "2-digit",
-                minute: "2-digit",
-                timeZone: entry.timezone || timezone,
-              })}
-            </JListText>
+      <>
+        {entry.mood ? (
+          <MoodFace mood={entry.mood} size={42} />
+        ) : (
+          <View
+            style={{
+              width: 42,
+              height: 42,
+              borderRadius: 21,
+              backgroundColor: c.soft,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <AppIcon name="insights" size={21} color={c.ink} />
           </View>
-          <AppIcon name="open" size={18} color={c.muted} active={pressed} />
-        </>
-      )}
+        )}
+        <View style={{ flex: 1, gap: 3 }}>
+          <JListText style={{ fontFamily: "Nunito_700Bold" }}>
+            {entry.title}
+          </JListText>
+          <JListText numberOfLines={1} style={{ fontSize: 12, color: c.muted }}>
+            {entry.mood || "Just reflecting"} ·{" "}
+            {new Date(entry.createdAt).toLocaleTimeString([], {
+              hour: "2-digit",
+              minute: "2-digit",
+              timeZone: entry.timezone || timezone,
+            })}
+          </JListText>
+        </View>
+        <AppIcon name="open" size={18} color={c.muted} />
+      </>
     </Pressable>
   );
 }
+type EditorTarget = { owner: string; date: string; mood: Entry["mood"] };
 export function JournalHome() {
+  const [target, setTarget] = useState<EditorTarget | null>(null);
+  const openEditor = useCallback(
+    (target: EditorTarget) => setTarget(target),
+    [],
+  );
+  const closeEditor = useCallback(() => setTarget(null), []);
+  return (
+    <>
+      <JournalHomeContent onWrite={openEditor} />
+      {target && (
+        <JournalEditor key={target.owner} {...target} onClose={closeEditor} />
+      )}
+    </>
+  );
+}
+const JournalHomeContent = memo(function JournalHomeContent({
+  onWrite,
+}: {
+  onWrite: (target: EditorTarget) => void;
+}) {
   const c = useJournalColors();
   const { entries, owner, today, error } = useEntries();
   const p = useDaywriteStore((s) => s.data.preferences);
   const [googleName, setGoogleName] = useState("");
   const [mood, setMood] = useState<Entry["mood"]>(null);
-  const [writing, setWriting] = useState(false);
   useEffect(() => {
     let active = true;
     void authService
@@ -191,16 +210,17 @@ export function JournalHome() {
         </View>
         <JAction
           label="Share a little, feel a little lighter"
-          onPress={() => setWriting(true)}
+          onPress={() => onWrite({ owner, date: today, mood })}
         />
       </View>
       <View style={{ gap: 12 }}>
         <JListText style={s.heading}>A moment for yourself</JListText>
         <View style={s.pair}>
           <Pressable
+            android_ripple={{ color: "#858BB025" }}
             accessibilityRole="button"
             accessibilityLabel="Write about a moment"
-            onPress={() => setWriting(true)}
+            onPress={() => onWrite({ owner, date: today, mood })}
             style={{
               flex: 1,
               padding: 18,
@@ -209,27 +229,21 @@ export function JournalHome() {
               gap: 10,
             }}
           >
-            {({ pressed }) => (
-              <>
-                <AppIcon
-                  name="insights"
-                  size={25}
-                  color={c.ink}
-                  active={pressed}
-                />
-                <JListText style={{ fontFamily: "Nunito_700Bold" }}>
-                  What stayed{`\n`}with you?
-                </JListText>
-                <JListText style={{ fontSize: 12, color: c.muted }}>
-                  An event, big or small
-                </JListText>
-              </>
-            )}
+            <>
+              <AppIcon name="insights" size={25} color={c.ink} />
+              <JListText style={{ fontFamily: "Nunito_700Bold" }}>
+                What stayed{`\n`}with you?
+              </JListText>
+              <JListText style={{ fontSize: 12, color: c.muted }}>
+                An event, big or small
+              </JListText>
+            </>
           </Pressable>
           <Pressable
+            android_ripple={{ color: "#858BB025" }}
             accessibilityRole="button"
             accessibilityLabel="Write about a learning"
-            onPress={() => setWriting(true)}
+            onPress={() => onWrite({ owner, date: today, mood })}
             style={{
               flex: 1,
               padding: 18,
@@ -238,22 +252,15 @@ export function JournalHome() {
               gap: 10,
             }}
           >
-            {({ pressed }) => (
-              <>
-                <AppIcon
-                  name="learning"
-                  size={25}
-                  color={c.orange}
-                  active={pressed}
-                />
-                <JListText style={{ fontFamily: "Nunito_700Bold" }}>
-                  Something{`\n`}you learned
-                </JListText>
-                <JListText style={{ fontSize: 12, color: c.muted }}>
-                  A thought worth keeping
-                </JListText>
-              </>
-            )}
+            <>
+              <AppIcon name="learning" size={25} color={c.orange} />
+              <JListText style={{ fontFamily: "Nunito_700Bold" }}>
+                Something{`\n`}you learned
+              </JListText>
+              <JListText style={{ fontSize: 12, color: c.muted }}>
+                A thought worth keeping
+              </JListText>
+            </>
           </Pressable>
         </View>
       </View>
@@ -267,6 +274,7 @@ export function JournalHome() {
         >
           <JListText style={s.heading}>Today’s pages</JListText>
           <Pressable
+            android_ripple={{ color: "#858BB025" }}
             accessibilityRole="button"
             accessibilityLabel="See all journal logs"
             onPress={() => router.navigate("/(tabs)/logs")}
@@ -277,17 +285,10 @@ export function JournalHome() {
               gap: 4,
             }}
           >
-            {({ pressed }) => (
-              <>
-                <JListText style={{ color: c.lavender }}>See all</JListText>
-                <AppIcon
-                  name="open"
-                  size={16}
-                  color={c.lavender}
-                  active={pressed}
-                />
-              </>
-            )}
+            <>
+              <JListText style={{ color: c.lavender }}>See all</JListText>
+              <AppIcon name="open" size={16} color={c.lavender} />
+            </>
           </Pressable>
         </View>
         {todayEntries.length ? (
@@ -307,18 +308,9 @@ export function JournalHome() {
         )}
       </View>
       {!!error && <JListText>{error}</JListText>}
-      {writing && (
-        <JournalEditor
-          key={owner}
-          owner={owner}
-          date={today}
-          mood={mood}
-          onClose={() => setWriting(false)}
-        />
-      )}
     </JournalScreen>
   );
-}
+});
 export function JournalLogs() {
   const c = useJournalColors();
   const { entries, owner, today, error } = useEntries();
@@ -333,58 +325,20 @@ export function JournalLogs() {
   const entitlement = useDaywriteStore((state) => state.entitlement);
   const pro = hasPro(entitlement);
   const canWrite = journalDateAllowed(date, today, pro);
-  const datesWithEntries = new Set(entries.map((entry) => entry.date));
-  const dates = monthDates(month);
-  const daily = entries
-    .filter((e) => e.date === date)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  return (
-    <JournalScreen title="Your days, held gently.">
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-        }}
-      >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Previous month"
-          onPress={() => {
-            const next = shiftMonth(month, -1);
-            setMonth(next);
-            setDate(`${next}-01`);
-          }}
-          style={{ padding: 12 }}
-        >
-          {({ pressed }) => (
-            <AppIcon name="back" color={c.ink} active={pressed} />
-          )}
-        </Pressable>
-        <JListText style={{ fontFamily: "Nunito_700Bold", fontSize: 18 }}>
-          {new Date(month + "-01T12:00:00Z").toLocaleDateString(undefined, {
-            month: "long",
-            year: "numeric",
-            timeZone: "UTC",
-          })}
-        </JListText>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Next month"
-          disabled={month >= today.slice(0, 7)}
-          accessibilityState={{ disabled: month >= today.slice(0, 7) }}
-          onPress={() => {
-            const next = shiftMonth(month, 1);
-            setMonth(next);
-            setDate(`${next}-01`);
-          }}
-          style={{ padding: 12, opacity: month >= today.slice(0, 7) ? 0.3 : 1 }}
-        >
-          {({ pressed }) => (
-            <AppIcon name="next" color={c.ink} active={pressed} />
-          )}
-        </Pressable>
-      </View>
+  const datesWithEntries = useMemo(
+    () => new Set(entries.map((entry) => entry.date)),
+    [entries],
+  );
+  const dates = useMemo(() => monthDates(month), [month]);
+  const daily = useMemo(
+    () =>
+      entries
+        .filter((e) => e.date === date)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    [entries, date],
+  );
+  const calendar = useMemo(
+    () => (
       <JournalTransition changeKey={month}>
         <View
           style={{ backgroundColor: c.surface, borderRadius: 25, padding: 12 }}
@@ -414,6 +368,7 @@ export function JournalLogs() {
               >
                 {day && (
                   <Pressable
+                    android_ripple={{ color: "#858BB025" }}
                     accessibilityRole="button"
                     accessibilityLabel={`Journal date ${day}`}
                     accessibilityState={{
@@ -459,6 +414,55 @@ export function JournalLogs() {
           </View>
         </View>
       </JournalTransition>
+    ),
+    [month, date, dates, datesWithEntries, today, c],
+  );
+  return (
+    <JournalScreen title="Your days, held gently.">
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+        }}
+      >
+        <Pressable
+          android_ripple={{ color: "#858BB025" }}
+          accessibilityRole="button"
+          accessibilityLabel="Previous month"
+          onPress={() => {
+            const next = shiftMonth(month, -1);
+            setMonth(next);
+            setDate(`${next}-01`);
+          }}
+          style={{ padding: 12 }}
+        >
+          <AppIcon name="back" color={c.ink} />
+        </Pressable>
+        <JListText style={{ fontFamily: "Nunito_700Bold", fontSize: 18 }}>
+          {new Date(month + "-01T12:00:00Z").toLocaleDateString(undefined, {
+            month: "long",
+            year: "numeric",
+            timeZone: "UTC",
+          })}
+        </JListText>
+        <Pressable
+          android_ripple={{ color: "#858BB025" }}
+          accessibilityRole="button"
+          accessibilityLabel="Next month"
+          disabled={month >= today.slice(0, 7)}
+          accessibilityState={{ disabled: month >= today.slice(0, 7) }}
+          onPress={() => {
+            const next = shiftMonth(month, 1);
+            setMonth(next);
+            setDate(`${next}-01`);
+          }}
+          style={{ padding: 12, opacity: month >= today.slice(0, 7) ? 0.3 : 1 }}
+        >
+          <AppIcon name="next" color={c.ink} />
+        </Pressable>
+      </View>
+      {calendar}
       <View style={{ gap: 8 }}>
         <JListText style={[s.eyebrow, { color: c.muted }]}>
           {date === today ? "TODAY" : date} · {daily.length}{" "}
@@ -603,48 +607,36 @@ export function JournalSettings() {
           </JListText>
           {settingsSections.map(({ label, icon }) => (
             <Pressable
+              android_ripple={{ color: "#858BB025" }}
               key={label}
               accessibilityRole="button"
               accessibilityLabel={label}
               onPress={() => setSection(label)}
-              style={({ pressed }) => ({
+              style={{
                 flexDirection: "row",
                 alignItems: "center",
                 gap: 14,
                 paddingVertical: 17,
                 borderBottomWidth: 1,
                 borderBottomColor: c.line,
-                opacity: pressed ? 0.7 : 1,
-              })}
+              }}
             >
-              {({ pressed }) => (
-                <>
-                  <View
-                    style={{
-                      width: 44,
-                      height: 44,
-                      backgroundColor: c.soft,
-                      borderRadius: 15,
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <AppIcon
-                      name={icon}
-                      size={22}
-                      color={c.lavender}
-                      active={pressed}
-                    />
-                  </View>
-                  <JListText style={{ flex: 1 }}>{label}</JListText>
-                  <AppIcon
-                    name="next"
-                    size={18}
-                    color={c.muted}
-                    active={pressed}
-                  />
-                </>
-              )}
+              <>
+                <View
+                  style={{
+                    width: 44,
+                    height: 44,
+                    backgroundColor: c.soft,
+                    borderRadius: 15,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <AppIcon name={icon} size={22} color={c.lavender} />
+                </View>
+                <JListText style={{ flex: 1 }}>{label}</JListText>
+                <AppIcon name="next" size={18} color={c.muted} />
+              </>
             </Pressable>
           ))}
           <JListText style={{ fontSize: 12, color: c.muted, marginTop: 18 }}>
@@ -724,6 +716,7 @@ export function JournalSettings() {
           <JListText style={s.heading}>Keep it comfortable.</JListText>
           {(["light", "dark", "system"] as const).map((mode) => (
             <Pressable
+              android_ripple={{ color: "#858BB025" }}
               accessibilityRole="button"
               accessibilityLabel={mode}
               accessibilityState={{
@@ -769,6 +762,7 @@ export function JournalSettings() {
               !["mint", "sage"].includes(theme) && !hasPro(store.entitlement);
             return (
               <Pressable
+                android_ripple={{ color: "#858BB025" }}
                 key={theme}
                 accessibilityRole="button"
                 accessibilityLabel={label}

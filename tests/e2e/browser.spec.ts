@@ -348,11 +348,36 @@ test("floating tabs stay centered and rapid switching does not hide scenes", asy
       exact: true,
     }),
   ).toBeVisible();
+  // Both homepage entry points must open exactly one editor and return to Today.
+  for (const name of ["Write about a moment", "Write about a learning"]) {
+    await page.getByRole("button", { name, exact: true }).click();
+    await expect(
+      page.getByRole("textbox", { name: "Your journal entry", exact: true }),
+    ).toBeVisible();
+    await expect(page.getByTestId("journal-modal-panel")).toHaveCount(1);
+    await page
+      .getByRole("button", { name: "Close journal", exact: true })
+      .click();
+    await expect(page.getByTestId("journal-modal-panel")).toHaveCount(0);
+    await expect(
+      page.getByRole("tab", { name: "Today", exact: true }),
+    ).toHaveAttribute("aria-selected", "true");
+  }
   await page.getByRole("tab", { name: "Today", exact: true }).click();
   await page.getByRole("tab", { name: "Today", exact: true }).click();
   await page.getByRole("tab", { name: "Settings", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Appearance", exact: true }),
   ).toBeVisible();
+  for (const name of ["Appearance", "Privacy", "Account", "About Daywrite"]) {
+    await page.getByRole("button", { name, exact: true }).click();
+    await expect(
+      page.getByRole("heading", { name, exact: true }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Go back", exact: true }).click();
+    await expect(
+      page.getByRole("button", { name: "Appearance", exact: true }),
+    ).toBeVisible();
+  }
   expect(errors).toEqual([]);
 });

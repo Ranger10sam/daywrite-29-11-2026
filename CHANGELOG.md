@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-01 — Navigation render audit
+
+- Removed delayed React pressed-state rendering and icon effects from navigation controls, using native Android ripple feedback.
+- Prepared tab scenes at startup; removed nested first-mount fades while retaining native stack/modal transitions and review/month-change motion.
+- Isolated the homepage editor and root journal runtime, memoized calendar work and grouped Insights data, and stabilized palette objects.
+- Expanded navigation regression scenarios. See QA_CHECKLIST.md for source findings and the outstanding browser/device performance checks.
+
 ## 2026-12-01 — Immediate tab navigation
 
 - Removed navbar icon animation and replay state, preserving the current SVG shapes, pressed feedback and selected colors.
