@@ -13,11 +13,12 @@ import { useTheme } from "../src/theme/useTheme";
 import { useJournalRuntime } from "../src/journal/runtime";
 import { ToastProvider } from "../src/components/Toast";
 import { useJournalColors, useJournalMotion } from "../src/journal/ui";
+import { NotificationAccess } from "../src/journal/NotificationAccess";
 import { prefetchMoodImages } from "../src/journal/moodAssets";
 
 function JournalRuntime() {
   useJournalRuntime();
-  return null;
+  return <NotificationAccess />;
 }
 
 export default function RootLayout() {

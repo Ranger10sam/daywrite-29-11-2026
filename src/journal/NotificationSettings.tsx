@@ -1,0 +1,129 @@
+import { useCallback, useEffect, useState } from "react";
+import { AppState, View } from "react-native";
+import { JAction, JListText, journalStyles as s } from "./ui";
+import {
+  cancelNotificationTests,
+  enableJournalNotifications,
+  notificationAccess,
+  scheduleNotificationTest,
+} from "./notificationTools";
+
+// Manual diagnostics never create journal entries, habits, or repeating test notifications.
+export function NotificationSettings() {
+  const [status, setStatus] = useState("Checking notification access…");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const refresh = useCallback(async () => {
+    const access = await notificationAccess();
+    setStatus(
+      !access.supported
+        ? "Device notifications require the native app."
+        : access.enabled
+          ? "Notifications are on."
+          : "Notifications are off. Check app permission and the Gentle reminders channel.",
+    );
+  }, []);
+  useEffect(() => {
+    let live = true;
+    void notificationAccess()
+      .then((access) => {
+        if (live)
+          setStatus(
+            !access.supported
+              ? "Device notifications require the native app."
+              : access.enabled
+                ? "Notifications are on."
+                : "Notifications are off. Check app permission and the Gentle reminders channel.",
+          );
+      })
+      .catch(() => {
+        if (live) setStatus("Could not read notification settings.");
+      });
+    const listener = AppState.addEventListener("change", (state) => {
+      if (state === "active") void refresh().catch(() => {});
+    });
+    return () => {
+      live = false;
+      listener.remove();
+    };
+  }, [refresh]);
+  const run = async (action: () => Promise<void>, success: string) => {
+    setBusy(true);
+    setMessage("");
+    try {
+      await action();
+      setMessage(success);
+      await refresh();
+    } catch (error) {
+      setMessage(
+        error instanceof Error ? error.message : "Notification test failed.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <View style={{ gap: 18 }}>
+      <JListText>{status}</JListText>
+      <JAction
+        label="Enable notifications / settings"
+        disabled={busy}
+        onPress={() => {
+          void run(
+            enableJournalNotifications,
+            "Notification settings opened. Return here to check access.",
+          );
+        }}
+      />
+      <JListText style={s.heading}>Try a gentle reminder.</JListText>
+      <JListText>
+        These are test versions of the two notifications Daywrite sends. Keep
+        the app open for the 5-second test, or press Home after the 15-second
+        test to check background delivery.
+      </JListText>
+      {(["habit", "once"] as const).map((kind) => (
+        <View key={kind} style={{ gap: 10 }}>
+          <JListText>
+            {kind === "habit" ? "Daily habit reminder" : "One-time reminder"}
+          </JListText>
+          <View style={s.pair}>
+            {([5, 15] as const).map((delay) => (
+              <View key={delay} style={s.half}>
+                <JAction
+                  label={`Test ${kind === "habit" ? "habit" : "one-time"} · ${delay}s`}
+                  secondary={delay === 15}
+                  disabled={busy}
+                  onPress={() => {
+                    void run(
+                      () => scheduleNotificationTest(kind, delay),
+                      `Test scheduled in ${delay} seconds. Check your notification shade; sound and banners follow device settings.`,
+                    );
+                  }}
+                />
+              </View>
+            ))}
+          </View>
+        </View>
+      ))}
+      <JAction
+        label="Cancel pending tests"
+        secondary
+        disabled={busy}
+        onPress={() => {
+          void run(
+            cancelNotificationTests,
+            "Pending test notifications cancelled. Your real reminders are unchanged.",
+          );
+        }}
+      />
+      {!!message && (
+        <JListText accessibilityLiveRegion="polite">{message}</JListText>
+      )}
+      <JListText>
+        Focus / Do Not Disturb, battery restrictions, channel sound settings and
+        device scheduling can affect delivery. These tests use local device
+        notifications; they do not test remote push.
+      </JListText>
+    </View>
+  );
+}

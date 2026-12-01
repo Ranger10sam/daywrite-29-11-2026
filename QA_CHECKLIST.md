@@ -2,6 +2,13 @@
 
 Evidence labels: **local** means actually executed in this workspace; **mocked** means a platform/provider boundary was replaced; **device/external** requires the actual named environment. A mock test does not verify the corresponding real integration.
 
+## Notification access and delivery diagnostics — 2026-12-01
+
+- TypeScript and ESLint passed; all 257 tests in 29 files passed. Four new tests mock native permission/channel status, permanent denial/settings routing, non-repeating 5/15-second delivery requests, foreground handler registration and diagnostic-only cancellation.
+- The prompt runs on launch and background-to-active visits, stays dismissible for that visit, and avoids immediately prompting again on return from its own system settings flow. Web does not show a device-permission prompt.
+- Manual device checks remain: cold launch denied, channel-only denial, Not now, enable, return from system settings, background-return prompt, foreground/background delivery and actual sound/banner settings. No APK/AAB was built or device notification delivered in this workspace.
+- To test: open the native app, Settings → Notifications, enable access, then use either 5-second test while foregrounded or 15-second test followed by Home. Check the notification shade. The two examples reflect habit and one-time reminder content; both diagnostic triggers fire only once and do not test remote push. Cancel pending tests leaves genuine activity reminders intact.
+
 ## Make space and revisit — 2026-12-01
 
 - **Local:** TypeScript passed; 253 tests in 28 Vitest files passed. New cases cover metadata compatibility, date-based daily completion, persistent one-time completion, privacy/owner context filtering, unsupported AI IDs/evidence, save retry idempotence, pause ownership, and mocked notification scheduling/cancellation/permission denial. The `interpret-journal` Edge Function passed Deno check with the existing functions config.

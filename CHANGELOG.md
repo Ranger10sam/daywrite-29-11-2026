@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-01 — Notification access and delivery tests
+
+- Added a dismissible launch/background-return prompt when native app permission or Android's reminder channel is disabled; enable routes to the system prompt or app settings as appropriate.
+- Added Settings → Notifications with habit/one-time test notifications after 5 or 15 seconds, status refresh, and cancellation scoped to diagnostic IDs.
+- Enabled system notification presentation while foregrounded. Tests use the real reminder channel and never create activities or repeating diagnostic notifications.
+
 ## 2026-12-01 — Make space and revisit
 
 - Added optional AI activity proposals with Make space / Just log it, daily habit or one-time reminder selection, and opt-in native device notifications.

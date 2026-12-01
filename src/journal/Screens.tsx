@@ -16,6 +16,7 @@ import {
   JournalTransition,
 } from "./ui";
 import { useJournal } from "./store";
+import { NotificationSettings } from "./NotificationSettings";
 import { SpacesPanel } from "./SpacesPanel";
 import { JournalEditor } from "./Editor";
 import { monthDates, shiftMonth, type Entry } from "./model";
@@ -30,6 +31,7 @@ const settingsSections: { label: string; icon: AppIconName }[] = [
   { label: "Account", icon: "account" },
   { label: "Appearance", icon: "appearance" },
   { label: "Privacy", icon: "privacy" },
+  { label: "Notifications", icon: "settings" },
   { label: "About Daywrite", icon: "about" },
 ];
 function useEntries() {
@@ -649,6 +651,8 @@ export function JournalSettings() {
             A journal, not a scorecard. Your feelings don’t need fixing.
           </JListText>
         </>
+      ) : section === "Notifications" ? (
+        <NotificationSettings />
       ) : section === "Account" ? (
         <>
           <JListText style={{ color: c.muted }}>
