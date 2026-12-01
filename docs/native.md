@@ -211,6 +211,13 @@ Reference APIs: [Expo local modules](https://docs.expo.dev/modules/get-started/)
 
 The revamp adds Android `SpeechRecognizer` through the existing local Expo module. It needs `RECORD_AUDIO` permission, a speech-recognition service and an updated native development build. The OS provider may send audio to its own servers. Daywrite does not create raw recording files. Captured text is editable before the normal proposal/review/confirmation flow. Permission failure, interruption, unavailable service, timeout and cancellation keep the existing text draft usable. Web uses text/keyboard dictation and an explicit in-app-voice unavailable message.
 
+The app requests partial results and retains the latest non-empty transcript if
+the recognizer returns no match or a speech timeout. Partial transcripts may be
+incomplete and must be reviewed before submission. If no words were recognized,
+try speaking clearly after tapping the microphone and check the device's speech
+language; some recognition services also require internet access. This behavior
+still depends on the device's recognizer, which may not provide partial results.
+
 Rebuild the native client after pulling this revamp. On a correctly configured Android development machine, regenerate/review native configuration with `npx expo prebuild --platform android --no-install`, then use `npm run dev:android`. Inspect the merged app manifest to ensure an old generated `tools:node="remove"` entry is not still blocking RECORD_AUDIO. Do not delete customized native sources to resolve that. A fresh checkout generates the new configuration directly. Normal daily work remains `npm run dev` after installing the updated client.
 
 Widget snapshots include roadmap outcomes and optional suggested guidance with home deep links. They do not count unaccepted suggestions as completed sessions. Companion reminders share notification/quiet-hour controls and respect paused roadmaps and shared capacity. Verify microphone behavior, recognizer callbacks, process/background cleanup, widget rendering and permissions on real hardware. This workspace has Java but no configured Android SDK; no native build/device verification is claimed for the revamp.

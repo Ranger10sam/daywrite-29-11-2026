@@ -716,8 +716,9 @@ function CompanionContent({ initial }: { initial: Page }) {
               onPress={() => setVoiceConsent(!voiceConsent)}
             />
             <Label muted>
-              Daywrite does not save raw audio. You can edit the resulting
-              transcript before interpretation.
+              Speak after tapping the microphone. Daywrite does not save raw
+              audio. If recognition stops early, you may get a partial
+              transcript; review and edit it before interpretation.
             </Label>
             <Button
               label={recording ? "Finish speaking" : "Speak instead"}

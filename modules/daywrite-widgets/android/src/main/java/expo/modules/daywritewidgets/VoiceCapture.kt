@@ -22,6 +22,7 @@ class VoiceCapture {
     if (!SpeechRecognizer.isRecognitionAvailable(context)) { promise.reject("VOICE_UNAVAILABLE", "No speech recognition service is installed. Type instead.", null); return@post }
     pending = promise
     val currentGeneration = ++generation
+    val transcript = VoiceTranscript()
     try {
       recognizer = SpeechRecognizer.createSpeechRecognizer(context)
       recognizer!!.setRecognitionListener(object : RecognitionListener {
@@ -30,12 +31,22 @@ class VoiceCapture {
         override fun onRmsChanged(rmsdB: Float) {}
         override fun onBufferReceived(buffer: ByteArray?) {}
         override fun onEndOfSpeech() {}
-        override fun onPartialResults(partialResults: Bundle?) {}
+        override fun onPartialResults(partialResults: Bundle?) {
+          if (currentGeneration == generation) transcript.update(partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull())
+        }
         override fun onEvent(eventType: Int, params: Bundle?) {}
-        override fun onError(error: Int) { if (currentGeneration == generation) fail("Speech recognition could not finish (code $error). Your draft is safe; retry or type instead.") }
+        override fun onError(error: Int) {
+          if (currentGeneration != generation) return
+          val partial = transcript.recover(error)
+          if (partial != null) {
+            val callback = pending
+            cleanup()
+            callback?.resolve(partial)
+          } else fail(voiceErrorMessage(error))
+        }
         override fun onResults(results: Bundle?) {
           if (currentGeneration != generation) return
-          val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+          val text = transcript.finish(results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull())
           val callback = pending
           cleanup()
           if (text.isNullOrBlank()) callback?.reject("VOICE_EMPTY", "No speech was recognized. Please try again.", null)
@@ -44,7 +55,7 @@ class VoiceCapture {
       })
       val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
         .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-        .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+        .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
         .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
       recognizer!!.startListening(intent)
       main.postDelayed(timeout, 60000)
