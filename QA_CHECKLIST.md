@@ -2,6 +2,12 @@
 
 Evidence labels: **local** means actually executed in this workspace; **mocked** means a platform/provider boundary was replaced; **device/external** requires the actual named environment. A mock test does not verify the corresponding real integration.
 
+## Immediate tab navigation follow-up — 2026-12-01
+
+- Removed navbar motion entirely after reported device contention persisted. Tab icons use plain SVG, with no focus-triggered animation, replay counter or motion preference subscription.
+- **Local:** TypeScript passed; all 243 Vitest tests in 26 files passed. ESLint passed.
+- Extended the existing browser scenario to assert the bar starts no Web Animations during switching. Browser execution and physical Android frame timing have not been verified for this follow-up. No Android build was run.
+
 ## Floating tab bar stability — 2026-12-01
 
 - Integrated latest develop commit `3c3b4b5` before editing; preserved its updated icons and screens.

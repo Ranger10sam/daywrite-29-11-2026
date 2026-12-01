@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { BottomTabBarProps } from "expo-router/tabs";
-import { AppIcon } from "./AppIcon";
+import { StaticAppIcon } from "./StaticAppIcon";
 import type { AppIconName } from "./iconTypes";
 import { JListText, useJournalColors } from "./ui";
 export const journalTabs: Record<string, { label: string; icon: AppIconName }> =
@@ -110,28 +110,17 @@ const FloatingTab = memo(function FloatingTab({
   onLongPress: () => void;
   testID?: string;
 }) {
-  // Replay state belongs to this button, never to the navigator or scene tree.
-  const [trigger, setTrigger] = useState(0);
   return (
     <Pressable
       accessibilityRole="tab"
       accessibilityLabel={label}
       accessibilityState={{ selected: focused }}
       testID={testID}
-      onPress={() => {
-        onPress();
-        setTrigger((n) => n + 1);
-      }}
+      onPress={onPress}
       onLongPress={onLongPress}
       style={({ pressed }) => [styles.tab, { opacity: pressed ? 0.7 : 1 }]}
     >
-      <AppIcon
-        name={icon}
-        color={color}
-        size={24}
-        active={focused}
-        trigger={trigger}
-      />
+      <StaticAppIcon name={icon} color={color} size={24} />
       <JListText
         style={{
           fontFamily: "Nunito_700Bold",

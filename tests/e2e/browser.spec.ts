@@ -314,6 +314,12 @@ test("floating tabs stay centered and rapid switching does not hide scenes", asy
       ["Today", "A softer place"],
     ]) {
       await page.getByRole("tab", { name: label, exact: true }).click();
+      // Navigation feedback must not start CSS/Web Animations in the bar.
+      expect(
+        await bar.evaluate(
+          (element) => element.getAnimations({ subtree: true }).length,
+        ),
+      ).toBe(0);
       await expect(
         page.getByRole("tab", { name: label, exact: true }),
       ).toHaveAttribute("aria-selected", "true");

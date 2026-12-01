@@ -14,7 +14,7 @@ export default function TabsLayout() {
       tabBar={renderTabBar}
       screenOptions={{
         headerShown: false,
-        // Icon feedback is local to the bar; scenes switch without an opacity transition.
+        // Tabs and their static icons switch immediately, without animation work.
         animation: "none",
         freezeOnBlur: false,
         sceneStyle: { backgroundColor: c.bg },

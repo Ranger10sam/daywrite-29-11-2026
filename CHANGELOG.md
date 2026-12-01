@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-01 — Immediate tab navigation
+
+- Removed navbar icon animation and replay state, preserving the current SVG shapes, pressed feedback and selected colors.
+- Navbar icons now use a plain shared SVG renderer on Android and web, with no animation hooks or motion runtime in that render path. Other icon animations remain unchanged.
+- Kept tab scene transitions disabled for immediate switching. Device frame timing still requires validation.
+
 ## 2026-12-01 — Floating tab bar stability
 
 - Centered the floating bar in a full-width overlay with responsive width and bottom safe-area spacing.
