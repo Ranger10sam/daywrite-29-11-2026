@@ -274,3 +274,79 @@ test("journal private review, calendar logs, reload and focused settings", async
   ).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("floating tabs stay centered and rapid switching does not hide scenes", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/");
+  await page
+    .getByRole("textbox", { name: "Your name (optional)" })
+    .fill("Alex");
+  await page
+    .getByRole("button", { name: "Begin your journal", exact: true })
+    .click();
+  const bar = page.getByTestId("journal-floating-tab-bar");
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 1280, height: 800 },
+    { width: 844, height: 390 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await expect(bar).toBeVisible();
+    await expect
+      .poll(async () => {
+        const box = await bar.boundingBox();
+        return box
+          ? Math.abs(box.x + box.width / 2 - viewport.width / 2)
+          : Infinity;
+      })
+      .toBeLessThan(2);
+    const box = await bar.boundingBox();
+    expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height - 11);
+  }
+  for (let i = 0; i < 3; i++)
+    for (const [label, title] of [
+      ["Logs", "Your days, held gently."],
+      ["Insights", "A little perspective."],
+      ["Settings", "A space that feels like you."],
+      ["Today", "A softer place"],
+    ]) {
+      await page.getByRole("tab", { name: label, exact: true }).click();
+      await expect(
+        page.getByRole("tab", { name: label, exact: true }),
+      ).toHaveAttribute("aria-selected", "true");
+      const heading = page.getByRole("heading", {
+        name: label === "Today" ? /A softer place/ : title,
+        exact: label !== "Today",
+      });
+      await expect(heading).toBeVisible();
+      await expect
+        .poll(() =>
+          heading.evaluate((element) => {
+            for (
+              let node: Element | null = element;
+              node;
+              node = node.parentElement
+            )
+              if (Number(getComputedStyle(node).opacity) < 1) return false;
+            return true;
+          }),
+        )
+        .toBe(true);
+    }
+  await expect(
+    page.getByRole("button", {
+      name: "Share a little, feel a little lighter",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await page.getByRole("tab", { name: "Today", exact: true }).click();
+  await page.getByRole("tab", { name: "Today", exact: true }).click();
+  await page.getByRole("tab", { name: "Settings", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Appearance", exact: true }),
+  ).toBeVisible();
+  expect(errors).toEqual([]);
+});

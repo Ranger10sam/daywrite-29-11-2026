@@ -2,6 +2,14 @@
 
 Evidence labels: **local** means actually executed in this workspace; **mocked** means a platform/provider boundary was replaced; **device/external** requires the actual named environment. A mock test does not verify the corresponding real integration.
 
+## Floating tab bar stability — 2026-12-01
+
+- Integrated latest develop commit `3c3b4b5` before editing; preserved its updated icons and screens.
+- **Local:** TypeScript, ESLint and configuration checks passed. All 243 Vitest tests in 26 files passed.
+- Added browser coverage for centered placement at phone, desktop and landscape sizes, repeated active-tab presses, and rapid switching through all four tabs. This new scenario has not been executed.
+- The first browser inspection exposed a custom tab-bar render callback issue, which was corrected with a JSX component boundary. Fresh browser verification was then blocked by automatic approval timeouts on both permitted attempts; final visual behavior remains unverified.
+- **Device/external:** Android safe-area positioning and rapid tab switching still need device validation. No Android build was run; environment, signing and service configuration files were unchanged.
+
 ## Real-service integration changes — 2026-11-30
 
 - Google-only follow-up, integrated with develop 87fcb28: TypeScript and configuration checks passed; 214 Vitest tests in 21 files passed, including 18 mocked OAuth/auth/browser tests for cancellation, duplicate code exchange, owner switching and deletion identity. These do not prove live Google consent, Android browser return or native compilation; the hosted Google provider is still owner-configured.

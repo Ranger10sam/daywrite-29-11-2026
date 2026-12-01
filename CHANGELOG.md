@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-01 — Floating tab bar stability
+
+- Centered the floating bar in a full-width overlay with responsive width and bottom safe-area spacing.
+- Kept the updated icons, moved replay state into individual tab buttons, and removed page fades during tab switches.
+- Marked native icon animations as non-interactive and reset stopped animations to their resting scale.
+- Added browser regression coverage for centering, rapid switching and repeated active-tab presses; final browser execution remains pending.
+
 ## 2026-12-01 — Mood journal MVP reset
 
 - Rebuilt Today, Logs, Settings, onboarding and sign-in around a focused emotional journal with ivory/lavender/peach styling and expressive vector faces.
