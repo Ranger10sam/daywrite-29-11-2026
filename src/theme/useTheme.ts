@@ -8,9 +8,14 @@ export function useTheme() {
   const entitlement = useDaywriteStore((s) => s.entitlement);
   const mode = useDaywriteStore((s) => s.data.preferences.appearance);
   const system = useColorScheme();
-  const selected = hasPro(entitlement) ? theme : "mint";
-  const dark = mode === "dark" ||
-    (mode !== "light" && (mode == null && selected === "midnight" || system === "dark"));
+  const selected =
+    ["mint", "sage", "midnight"].includes(theme) || hasPro(entitlement)
+      ? theme
+      : "mint";
+  const dark =
+    mode === "dark" ||
+    (mode !== "light" &&
+      ((mode == null && selected === "midnight") || system === "dark"));
   if (!dark) return themes[selected === "midnight" ? "mint" : selected];
   if (selected === "midnight") return themes.midnight;
   return {

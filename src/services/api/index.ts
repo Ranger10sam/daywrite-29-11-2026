@@ -18,6 +18,7 @@ export async function invokeAuthenticated<T>(
   const aiRequest = [
     "interpret-update",
     "interpret-journal",
+    "summarize-journal",
     "plan-journey",
     "refresh-missions",
     "analyze-progress",
@@ -37,6 +38,8 @@ export async function invokeAuthenticated<T>(
       const context = (error as { context?: Response }).context;
       if (context && typeof context.clone === "function") {
         const messages: Record<string, string> = {
+          JOURNAL_OFF_TOPIC:
+            "This space is for your own life reflections. Write about what happened or how you feel; your draft is safe.",
           AI_API_KEY_MISSING: "The server OpenAI API key is missing.",
           AI_AUTH_FAILED: "OpenAI rejected the server API key.",
           AI_BILLING_REQUIRED:

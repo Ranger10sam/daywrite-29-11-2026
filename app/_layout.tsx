@@ -12,6 +12,7 @@ import { Button, ErrorText, Label } from "../src/components/ui";
 import { useTheme } from "../src/theme/useTheme";
 import { useJournalRuntime } from "../src/journal/runtime";
 import { ToastProvider } from "../src/components/Toast";
+import { useJournalColors } from "../src/journal/ui";
 
 export default function RootLayout() {
   useJournalRuntime();
@@ -24,6 +25,7 @@ export default function RootLayout() {
   const error = useDaywriteStore((s) => s.error);
   const ownerId = useDaywriteStore((s) => s.data.ownerId);
   const t = useTheme();
+  const journalColors = useJournalColors();
   const reducedMotion = useDaywriteStore(
     (s) => s.data.preferences.reducedMotion,
   );
@@ -84,7 +86,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <ToastProvider key={ownerId}>
-          <StatusBar style={t.background === "#202233" ? "light" : "dark"} />
+          <StatusBar style={journalColors.dark ? "light" : "dark"} />
           {!ready || (!fonts && !fontError) ? (
             <View
               style={{

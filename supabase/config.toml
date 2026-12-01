@@ -1,5 +1,8 @@
 project_id = "daywrite"
 
+[functions.summarize-journal]
+verify_jwt = false
+
 [functions.send-auth-email]
 verify_jwt = false
 [functions.google-play-rtdn]

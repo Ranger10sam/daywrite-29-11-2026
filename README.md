@@ -1,6 +1,6 @@
 # Daywrite — a mood journal
 
-The current MVP is a private journal for emotions, daily events and learnings: **Today · Logs · Settings**. Write or speak, optionally ask AI to extract a reflection, review it, and save it under its calendar date. Goal, habit, roadmap, subscription and insight screens are no longer part of the active app.
+The current MVP is a private journal for emotions, daily events and learnings: **Today · Logs · Insights · Settings**. Write or speak, optionally ask mood-aware AI to extract a reflection, review it, and save it under its timezone-aware calendar date. Insights revisits full days and offers optional completed-day AI recaps with a gentle next-day suggestion. Signed-in users with remote AI get automatic recaps by default (turn them off in Insights): they run at local midnight while the app is open, or catch up on the last 7 completed days the next time it opens. Failed recaps retry with backoff. Today logging, light/dark appearance and Sage are free; past-date logging and additional palettes require verified Pro. Future-date logging is blocked for everyone. Legacy goal, habit and roadmap screens remain inactive.
 
 See [the journal MVP architecture and deployment notes](docs/journal-mvp.md). Journal pages are device-only in this version; existing account/build/service configuration remains in place. Historical documentation below describes the previous product and is retained for migration context.
 

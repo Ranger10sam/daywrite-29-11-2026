@@ -1,14 +1,78 @@
 import { invokeAuthenticated } from "../services/api";
-import { ReflectionSchema } from "./model";
-export async function reflect(text: string, date: string, owner: string) {
+import {
+  DailyReflectionSchema,
+  JournalAIResponseSchema,
+  type Entry,
+} from "./model";
+import { reflectionBatches } from "./daily";
+export async function reflect(
+  text: string,
+  date: string,
+  owner: string,
+  mood: Entry["mood"],
+  timezone: string,
+) {
   if (process.env.EXPO_PUBLIC_AI_MODE !== "remote")
     throw new Error(
       "AI is off in local mode. You can save your reflection privately, or run dev:e2e for real AI.",
     );
   return invokeAuthenticated(
     "interpret-journal",
-    { text, date },
-    ReflectionSchema,
+    { text, date, mood, timezone },
+    JournalAIResponseSchema,
     owner,
   );
+}
+export async function summarizeDay(
+  entries: Entry[],
+  date: string,
+  owner: string,
+  timezone: string,
+  canContinue: () => boolean = () => true,
+) {
+  if (process.env.EXPO_PUBLIC_AI_MODE !== "remote")
+    throw new Error("Daily AI reflections need remote AI mode and sign-in.");
+  if (!entries.length)
+    throw new Error("There are no pages to summarize for this day.");
+  const batches = reflectionBatches(
+    entries.map((entry) => ({
+      text: entry.text,
+      mood: entry.mood,
+      createdAt: entry.createdAt,
+    })),
+  );
+  let results = [];
+  for (const batch of batches) {
+    if (!canContinue())
+      throw new Error(
+        "Daily reflection stopped because your account or sharing preference changed.",
+      );
+    results.push(
+      await invokeAuthenticated(
+        "summarize-journal",
+        { mode: "entries", entries: batch, date, timezone },
+        DailyReflectionSchema,
+        owner,
+      ),
+    );
+  }
+  while (results.length > 1) {
+    const combined = [];
+    for (const batch of reflectionBatches(results)) {
+      if (!canContinue())
+        throw new Error(
+          "Daily reflection stopped because your account or sharing preference changed.",
+        );
+      combined.push(
+        await invokeAuthenticated(
+          "summarize-journal",
+          { mode: "combine", reflections: batch, date, timezone },
+          DailyReflectionSchema,
+          owner,
+        ),
+      );
+    }
+    results = combined;
+  }
+  return results[0]!;
 }

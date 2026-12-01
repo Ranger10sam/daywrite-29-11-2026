@@ -1,0 +1,89 @@
+import { beforeEach, afterEach, expect, it, vi } from "vitest";
+import { useJournal } from "../src/journal/store";
+import { EntrySchema, privateReflection } from "../src/journal/model";
+const owner = "37f69ed2-66ab-47a7-9a4d-8895d88d9020";
+const mock = vi.hoisted(() => ({
+  write: vi.fn(),
+  app: {
+    data: { ownerId: "", preferences: { timezone: "Asia/Kolkata" } },
+    entitlement: {
+      pro: false,
+      source: "none",
+      verifiedAt: null as string | null,
+      expiresAt: null as string | null,
+    },
+  },
+}));
+vi.mock("../src/store/useDaywriteStore", () => ({
+  useDaywriteStore: { getState: () => mock.app },
+}));
+vi.mock("../src/journal/repository", () => ({
+  writeEntry: mock.write,
+  readEntries: async () => [],
+  readSummaries: async () => [],
+  removeEntry: vi.fn(),
+  writeSummary: vi.fn(),
+}));
+const entry = (date: string) =>
+  EntrySchema.parse({
+    ...privateReflection("My day.", "calm"),
+    id: owner,
+    ownerId: owner,
+    date,
+    createdAt: "2026-12-01T18:29:00Z",
+    text: "My day.",
+    source: "manual",
+  });
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-12-01T18:29:00Z"));
+  mock.app.data.ownerId = owner;
+  Object.assign(mock.app.entitlement, {
+    pro: false,
+    source: "none",
+    verifiedAt: null,
+    expiresAt: null,
+  });
+  mock.write.mockReset().mockResolvedValue(undefined);
+  useJournal.setState({
+    owner,
+    entries: [],
+    summaries: [],
+    error: "",
+    summaryError: "",
+    summarizing: null,
+  });
+});
+afterEach(() => vi.useRealTimers());
+it("revalidates the timezone's current day at the actual save, not when the editor opened", async () => {
+  await useJournal.getState().save(entry("2026-12-01"));
+  expect(mock.write).toHaveBeenCalledWith(
+    expect.objectContaining({ timezone: "Asia/Kolkata" }),
+  );
+  vi.setSystemTime(new Date("2026-12-01T18:30:00Z"));
+  await expect(useJournal.getState().save(entry("2026-12-01"))).rejects.toThrow(
+    "Past-date logging requires Pro",
+  );
+  expect(mock.write).toHaveBeenCalledTimes(1);
+});
+it("accepts past dates only with unexpired server-verified Pro and never accepts future dates", async () => {
+  const past = entry("2026-11-30");
+  await expect(useJournal.getState().save(past)).rejects.toThrow(
+    "requires Pro",
+  );
+  Object.assign(mock.app.entitlement, {
+    pro: true,
+    source: "server",
+    verifiedAt: "2026-11-30T00:00:00Z",
+    expiresAt: "2026-12-31T00:00:00Z",
+  });
+  await useJournal.getState().save(past);
+  await expect(useJournal.getState().save(entry("2026-12-02"))).rejects.toThrow(
+    "Future pages",
+  );
+  mock.app.entitlement.expiresAt = "2026-12-01T00:00:00Z";
+  await expect(useJournal.getState().save(past)).rejects.toThrow(
+    "requires Pro",
+  );
+  expect(mock.write).toHaveBeenCalledTimes(1);
+});

@@ -7,7 +7,7 @@ const fake = vi.hoisted(() => ({
     user: { id: string };
     access_token: string;
   } | null,
-  invoke: vi.fn(async (_endpoint: string, _options: unknown) => ({
+  invoke: vi.fn(async (_endpoint: string, _options: unknown): Promise<{ data: unknown; error: unknown }> => ({
     data: { ok: true },
     error: null,
   })),
@@ -24,6 +24,10 @@ beforeEach(() => {
   fake.invoke.mockResolvedValue({data:{ok:true},error:null});
 });
 describe("authenticated request account boundary", () => {
+  it("explains off-topic journal rejection without exposing the provider response", async () => {
+    fake.invoke.mockResolvedValueOnce({ data: null, error: { context: new Response(JSON.stringify({ error: "JOURNAL_OFF_TOPIC: private provider detail" }), { status: 422 }) } });
+    await expect(invokeAuthenticated("interpret-journal", {}, z.object({ ok: z.boolean() }))).rejects.toThrow("your own life reflections");
+  });
   it("refuses an old account action before transmitting its private body", async () => {
     await expect(
       invokeAuthenticated(

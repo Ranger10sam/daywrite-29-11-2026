@@ -701,7 +701,7 @@ export const useDaywriteStore = create<DaywriteStore>((set, get) => {
       }),
     updatePreferences: (patch) =>
       mutate((data) => {
-        if (patch.theme && patch.theme !== "mint" && !hasPro(get().entitlement))
+        if (patch.theme && !["mint", "sage", "midnight"].includes(patch.theme) && !hasPro(get().entitlement))
           throw new Error("This theme is included with verified Pro access.");
         data.preferences = PreferencesSchema.parse({
           ...data.preferences,

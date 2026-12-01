@@ -1,5 +1,17 @@
 import { z } from "zod";
 export const moods = ["joyful", "calm", "neutral", "tense", "low"] as const;
+const TimezoneSchema = z
+  .string()
+  .min(1)
+  .max(100)
+  .refine((value) => {
+    try {
+      new Intl.DateTimeFormat("en", { timeZone: value });
+      return true;
+    } catch {
+      return false;
+    }
+  }, "Choose a valid timezone.");
 export const ReflectionSchema = z.object({
   title: z.string().trim().min(1).max(120),
   summary: z.string().max(2000),
@@ -15,9 +27,41 @@ export const EntrySchema = ReflectionSchema.extend({
   createdAt: z.iso.datetime(),
   text: z.string().trim().min(1).max(8000),
   source: z.enum(["manual", "ai"]),
+  timezone: TimezoneSchema.optional(),
 });
+export const JournalAIResponseSchema = ReflectionSchema.extend({
+  relevant: z.boolean(),
+  moodCheck: z.string().max(600).nullable(),
+});
+export const DailyReflectionSchema = z.object({
+  summary: z.string().trim().min(1).max(4000),
+  suggestion: z.string().trim().min(1).max(1000),
+});
+export const DaySummarySchema = DailyReflectionSchema.extend({
+  ownerId: z.uuid(),
+  date: z.iso.date(),
+  timezone: TimezoneSchema,
+  createdAt: z.iso.datetime(),
+  revision: z.string(),
+});
+export type DaySummary = z.infer<typeof DaySummarySchema>;
+export const JournalRequestSchema = z
+  .object({
+    text: z.string().trim().min(1).max(8000),
+    date: z.iso.date(),
+    mood: z.enum(moods).nullable(),
+    timezone: TimezoneSchema,
+  })
+  .strict();
 export type Reflection = z.infer<typeof ReflectionSchema>;
 export type Entry = z.infer<typeof EntrySchema>;
+export function journalDateAllowed(date: string, today: string, pro: boolean) {
+  return (
+    z.iso.date().safeParse(date).success &&
+    date <= today &&
+    (date === today || pro)
+  );
+}
 export function privateReflection(
   text: string,
   mood: Entry["mood"],

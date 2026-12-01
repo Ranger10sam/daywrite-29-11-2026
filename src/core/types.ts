@@ -132,6 +132,7 @@ export interface Preferences {
   displayName: string;
   theme: "mint" | "midnight" | "sunrise" | "sage" | "aurora";
   appearance?: "system" | "light" | "dark";
+  journalSummaryConsent?: boolean;
   reducedMotion: boolean;
   analyticsConsent: boolean;
   personalization: boolean;

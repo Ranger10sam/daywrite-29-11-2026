@@ -1,4 +1,4 @@
-import { PropsWithChildren } from "react";
+import { PropsWithChildren, useEffect, useState } from "react";
 import {
   View,
   Text,
@@ -8,18 +8,34 @@ import {
   StyleSheet,
   TextProps,
   useColorScheme,
+  Animated,
+  Platform,
+  Modal,
+  KeyboardAvoidingView,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
+import { useReducedMotion } from "react-native-reanimated";
 import Svg, { Circle, Path } from "react-native-svg";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { router } from "expo-router";
+import { router, useIsFocused } from "expo-router";
 import { useDaywriteStore } from "../store/useDaywriteStore";
 import { moods, type Entry } from "./model";
+import { hasPro } from "../core/engine";
+export function useJournalMotion() {
+  const system = useReducedMotion();
+  const preference = useDaywriteStore((s) => s.data.preferences.reducedMotion);
+  return !(system || preference);
+}
 export function useJournalColors() {
   const mode = useDaywriteStore((s) => s.data.preferences.appearance);
   const system = useColorScheme();
+  const theme = useDaywriteStore((s) => s.data.preferences.theme);
+  const entitlement = useDaywriteStore((s) => s.entitlement);
   const dark = mode === "dark" || (mode !== "light" && system === "dark");
-  return dark
+  const base = dark
     ? {
         bg: "#24242D",
         surface: "#30303B",
@@ -40,6 +56,121 @@ export function useJournalColors() {
         soft: "#E9E7F3",
         orange: "#EB8650",
       };
+  const selected =
+    ["mint", "sage", "midnight"].includes(theme) || hasPro(entitlement)
+      ? theme
+      : "mint";
+  const accents =
+    selected === "sage"
+      ? {
+          lavender: dark ? "#6A9B87" : "#547965",
+          soft: dark ? "#30483F" : "#E1EDE3",
+          orange: "#B7CC98",
+          bg: dark ? "#202B26" : "#F2F6EF",
+        }
+      : selected === "sunrise"
+        ? {
+            lavender: "#B57A75",
+            soft: dark ? "#503C3B" : "#F7E3D8",
+            orange: "#F0AE83",
+            bg: dark ? "#2D2426" : "#FFF4EC",
+          }
+        : selected === "aurora"
+          ? {
+              lavender: "#8F82BE",
+              soft: dark ? "#3F3756" : "#EBE2FA",
+              orange: "#C9B2EC",
+              bg: dark ? "#262334" : "#F6F1FC",
+            }
+          : {};
+  return { ...base, ...accents, dark };
+}
+export function JournalTransition({
+  children,
+  changeKey,
+}: PropsWithChildren<{ changeKey: string }>) {
+  const motion = useJournalMotion();
+  const [progress] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    if (!motion) {
+      progress.setValue(1);
+      return;
+    }
+    progress.setValue(0);
+    const animation = Animated.timing(progress, {
+      toValue: 1,
+      duration: 180,
+      useNativeDriver: Platform.OS !== "web",
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [changeKey, motion, progress]);
+  return (
+    <Animated.View
+      style={{
+        gap: 20,
+        opacity: progress,
+        transform: [
+          {
+            translateY: progress.interpolate({
+              inputRange: [0, 1],
+              outputRange: [5, 0],
+            }),
+          },
+        ],
+      }}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+export function JournalModal({
+  children,
+  visible = true,
+  onClose,
+}: PropsWithChildren<{ visible?: boolean; onClose: () => void }>) {
+  const c = useJournalColors();
+  const motion = useJournalMotion();
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType={motion ? "fade" : "none"}
+      statusBarTranslucent
+      onRequestClose={onClose}
+    >
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: "rgba(12,14,24,0.76)",
+          paddingHorizontal: 20,
+          paddingTop: Math.max(insets.top, 24),
+          paddingBottom: Math.max(insets.bottom, 24),
+          justifyContent: "center",
+          alignItems: "center",
+        }}
+      >
+        <KeyboardAvoidingView
+          testID="journal-modal-panel"
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          style={{
+            width: "100%",
+            maxWidth: 600,
+            maxHeight: "100%",
+            flex: 1,
+            backgroundColor: c.bg,
+            borderRadius: 28,
+            overflow: "hidden",
+            borderWidth: 1,
+            borderColor: c.line,
+          }}
+        >
+          {children}
+        </KeyboardAvoidingView>
+      </View>
+    </Modal>
+  );
 }
 export function JListText({ style, ...props }: TextProps) {
   const c = useJournalColors();
@@ -66,8 +197,11 @@ export function JournalScreen({
   onBack,
 }: PropsWithChildren<{ title?: string; back?: boolean; onBack?: () => void }>) {
   const c = useJournalColors();
+  const focused = useIsFocused();
   return (
     <SafeAreaView
+      aria-hidden={!focused}
+      pointerEvents={focused ? "auto" : "none"}
       edges={["top", "left", "right"]}
       style={{ flex: 1, backgroundColor: c.bg }}
     >
@@ -193,31 +327,50 @@ export function MoodFace({
   size?: number;
 }) {
   const happy = mood === "joyful" || mood === "calm";
+  const motion = useJournalMotion();
+  const [scale] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    if (!motion) {
+      scale.setValue(1);
+      return;
+    }
+    scale.setValue(0.9);
+    const animation = Animated.spring(scale, {
+      toValue: 1,
+      damping: 12,
+      stiffness: 150,
+      useNativeDriver: Platform.OS !== "web",
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [mood, motion, scale]);
   return (
-    <Svg width={size} height={size} viewBox="0 0 64 64">
-      <Circle cx="32" cy="32" r="30" fill={faceColors[mood]} />
-      <Path
-        d="M20 25 L23 25 M41 25 L44 25"
-        stroke="#353544"
-        strokeWidth="3"
-        strokeLinecap="round"
-      />
-      <Path
-        d={
-          happy
-            ? "M23 36 Q32 47 41 36"
-            : mood === "low"
-              ? "M24 43 Q32 34 40 43"
-              : mood === "tense"
-                ? "M24 39 L29 36 L34 40 L40 37"
-                : "M25 39 L39 39"
-        }
-        stroke="#353544"
-        strokeWidth="2.5"
-        fill="none"
-        strokeLinecap="round"
-      />
-    </Svg>
+    <Animated.View style={{ transform: [{ scale }] }}>
+      <Svg width={size} height={size} viewBox="0 0 64 64">
+        <Circle cx="32" cy="32" r="30" fill={faceColors[mood]} />
+        <Path
+          d="M20 25 L23 25 M41 25 L44 25"
+          stroke="#353544"
+          strokeWidth="3"
+          strokeLinecap="round"
+        />
+        <Path
+          d={
+            happy
+              ? "M23 36 Q32 47 41 36"
+              : mood === "low"
+                ? "M24 43 Q32 34 40 43"
+                : mood === "tense"
+                  ? "M24 39 L29 36 L34 40 L40 37"
+                  : "M25 39 L39 39"
+          }
+          stroke="#353544"
+          strokeWidth="2.5"
+          fill="none"
+          strokeLinecap="round"
+        />
+      </Svg>
+    </Animated.View>
   );
 }
 export function MoodPicker({

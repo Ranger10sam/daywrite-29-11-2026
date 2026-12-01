@@ -32,6 +32,7 @@ export default function TabsLayout() {
         tabBarStyle: {
           position: "absolute",
           left: (width - barWidth) / 2,
+          right: (width - barWidth) / 2,
           width: barWidth,
           bottom: Math.max(12, insets.bottom),
           borderRadius: 26,
@@ -42,6 +43,7 @@ export default function TabsLayout() {
           paddingTop: 9,
           height: 68,
           minHeight: 68,
+          paddingBottom: 8,
         },
         tabBarLabelStyle: {
           fontFamily: "Nunito_700Bold",
@@ -75,6 +77,20 @@ export default function TabsLayout() {
               color={typeof color === "string" ? color : c.ink}
               size={size}
               focused={focused}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="insights"
+        options={{
+          title: "Insights",
+          tabBarIcon: ({ color, size, focused }) => (
+            <TabGlyph
+              name="sparkles-outline"
+              focused={focused}
+              color={typeof color === "string" ? color : c.ink}
+              size={size}
             />
           ),
         }}

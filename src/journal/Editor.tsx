@@ -1,15 +1,6 @@
 import { ZodError } from "zod";
 import { useEffect, useRef, useState } from "react";
-import {
-  Modal,
-  AppState,
-  View,
-  ScrollView,
-  TextInput,
-  Pressable,
-  KeyboardAvoidingView,
-  Platform,
-} from "react-native";
+import { AppState, View, ScrollView, TextInput, Pressable } from "react-native";
 import { uuid } from "../core/engine";
 import { startVoice, cancelVoice, stopVoice } from "../services/voice";
 import { usePersistentDraft } from "../hooks/usePersistentDraft";
@@ -28,7 +19,11 @@ import {
   MoodPicker,
   useJournalColors,
   journalStyles as s,
+  JournalModal,
+  JournalTransition,
 } from "./ui";
+import { VoiceButton } from "./VoiceButton";
+import { recapsEnabled } from "./daily";
 export function JournalEditor({
   owner,
   date,
@@ -42,6 +37,7 @@ export function JournalEditor({
 }) {
   const [entryId] = useState(() => uuid());
   const c = useJournalColors();
+  const preferences = useDaywriteStore((state) => state.data.preferences);
   const [draft, setDraft, clearDraft, draftError] = usePersistentDraft(
     `journal-composer:${owner}`,
     { text: "" },
@@ -54,6 +50,8 @@ export function JournalEditor({
   const [busy, setBusy] = useState(false);
   const [listening, setListening] = useState(false);
   const [error, setError] = useState("");
+  const [moodCheck, setMoodCheck] = useState<string | null>(null);
+  const [moodConfirmed, setMoodConfirmed] = useState(false);
   const [grace, setGrace] = useState<number>();
   const alive = useRef(true);
   useEffect(() => {
@@ -117,10 +115,8 @@ export function JournalEditor({
   };
   const inputStyle = [s.input, { color: c.ink }];
   return (
-    <Modal
-      transparent
-      animationType="fade"
-      onRequestClose={() => {
+    <JournalModal
+      onClose={() => {
         if (!busy) {
           if (review) setReview(null);
           else onClose();
@@ -129,264 +125,265 @@ export function JournalEditor({
     >
       <View
         style={{
-          flex: 1,
-          backgroundColor: "rgba(26,27,37,.42)",
-          justifyContent: "center",
+          padding: 18,
+          flexDirection: "row",
           alignItems: "center",
+          justifyContent: "space-between",
+          borderBottomWidth: 1,
+          borderBottomColor: c.line,
         }}
       >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-          style={{
-            height: "90%",
-            width: "92%",
-            backgroundColor: c.bg,
-            borderRadius: 28,
-            overflow: "hidden",
-          }}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+          disabled={busy}
+          onPress={() => (review ? setReview(null) : onClose())}
+          style={{ padding: 8 }}
         >
-          <View
-            style={{
-              padding: 18,
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              borderBottomWidth: 1,
-              borderBottomColor: c.line,
-            }}
-          >
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Back"
-              disabled={busy}
-              onPress={() => (review ? setReview(null) : onClose())}
-              style={{ padding: 8 }}
-            >
-              <JListText>←</JListText>
-            </Pressable>
-            <JListText style={{ fontFamily: "Nunito_700Bold" }}>
-              {review ? "Make it yours" : "A page for today"}
-            </JListText>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Close journal"
-              disabled={busy}
-              onPress={onClose}
-              style={{ padding: 8 }}
-            >
-              <JListText>✕</JListText>
-            </Pressable>
-          </View>
-          <ScrollView
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ padding: 22, gap: 20 }}
-          >
-            <JListText style={{ color: c.muted, fontSize: 12 }}>
-              {date} · PRIVATE ON THIS DEVICE
-            </JListText>
-            {!review ? (
-              <>
-                <JListText style={s.heading}>Let the day unfold.</JListText>
-                <JListText style={{ color: c.muted }}>
-                  What happened? What stayed with you? There’s no right way to
-                  begin.
-                </JListText>
-                <MoodPicker value={feeling} onChange={setFeeling} />
-                <TextInput
-                  accessibilityLabel="Your journal entry"
-                  multiline
-                  placeholder="Today, I noticed…"
-                  placeholderTextColor={c.muted}
-                  value={draft.text}
-                  maxLength={8000}
-                  editable={!busy && !listening}
-                  onChangeText={(text) => setDraft({ text })}
-                  style={[inputStyle, { minHeight: 190 }]}
-                />
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    listening ? "Finish speaking" : "Speak your reflection"
-                  }
-                  disabled={busy}
-                  onPress={() => {
-                    void speak();
-                  }}
-                  style={{
-                    alignSelf: "flex-start",
-                    paddingVertical: 10,
-                    paddingRight: 16,
-                  }}
-                >
-                  <JListText style={{ color: c.lavender }}>
-                    ◉{" "}
-                    {listening
-                      ? grace
-                        ? `Finishing in ${grace}…`
-                        : "Listening · your words appear above"
-                      : "Speak your reflection"}
-                  </JListText>
-                </Pressable>
-                <JListText style={{ fontSize: 12, color: c.muted }}>
-                  AI reflection sends only this entry to your configured AI
-                  service to suggest emotions, events and learnings. You review
-                  everything before saving. Voice uses your device’s speech
-                  service and may process audio remotely.
-                </JListText>
-                <View style={s.pair}>
-                  <View style={s.half}>
-                    <JAction
-                      label={busy ? "Reflecting…" : "Reflect with AI"}
-                      disabled={busy || listening || !draft.text.trim()}
-                      onPress={() => {
-                        void task(async () => {
-                          const result = await reflect(draft.text, date, owner);
-                          if (
-                            alive.current &&
-                            useDaywriteStore.getState().data.ownerId === owner
-                          ) {
-                            setReview({
-                              ...result,
-                              mood: feeling || result.mood,
-                            });
-                            setSource("ai");
-                          }
-                        });
-                      }}
-                    />
-                  </View>
-                  <View style={s.half}>
-                    <JAction
-                      label="Keep it private"
-                      secondary
-                      disabled={busy || listening || !draft.text.trim()}
-                      onPress={() => {
-                        setReview(privateReflection(draft.text, feeling));
-                        setSource("manual");
-                      }}
-                    />
-                  </View>
+          <JListText>←</JListText>
+        </Pressable>
+        <JListText style={{ fontFamily: "Nunito_700Bold" }}>
+          {review ? "Make it yours" : "A page for your day"}
+        </JListText>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Close journal"
+          disabled={busy}
+          onPress={onClose}
+          style={{ padding: 8 }}
+        >
+          <JListText>✕</JListText>
+        </Pressable>
+      </View>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ padding: 22, gap: 20 }}
+      >
+        <JListText style={{ color: c.muted, fontSize: 12 }}>
+          {date} · {preferences.timezone} · SAVED ON THIS DEVICE
+        </JListText>
+        <JournalTransition changeKey={review ? "review" : "writing"}>
+          {!review ? (
+            <>
+              <JListText style={s.heading}>Let the day unfold.</JListText>
+              <JListText style={{ color: c.muted }}>
+                What happened? What stayed with you? There’s no right way to
+                begin.
+              </JListText>
+              <MoodPicker value={feeling} onChange={setFeeling} />
+              <TextInput
+                accessibilityLabel="Your journal entry"
+                multiline
+                placeholder="Today, I noticed…"
+                placeholderTextColor={c.muted}
+                value={draft.text}
+                maxLength={8000}
+                editable={!busy && !listening}
+                onChangeText={(text) => setDraft({ text })}
+                style={[inputStyle, { minHeight: 190 }]}
+              />
+              <VoiceButton
+                listening={listening}
+                grace={grace}
+                disabled={busy}
+                onPress={() => {
+                  void speak();
+                }}
+              />
+              <JListText style={{ fontSize: 12, color: c.muted }}>
+                AI reflection sends this entry, chosen mood and timezone to your
+                configured AI service to suggest emotions, events and learnings.
+                You review everything before saving. Voice uses your device’s
+                speech service and may process audio remotely.
+                {recapsEnabled(preferences.journalSummaryConsent)
+                  ? " Daily AI sharing is on: all saved pages can also be included in completed-day recaps. Manage this in Insights."
+                  : " Daily AI sharing is off."}
+              </JListText>
+              <View style={s.pair}>
+                <View style={s.half}>
+                  <JAction
+                    label={busy ? "Reflecting…" : "Reflect with AI"}
+                    disabled={busy || listening || !draft.text.trim()}
+                    onPress={() => {
+                      void task(async () => {
+                        const result = await reflect(
+                          draft.text,
+                          date,
+                          owner,
+                          feeling,
+                          useDaywriteStore.getState().data.preferences.timezone,
+                        );
+                        if (
+                          alive.current &&
+                          useDaywriteStore.getState().data.ownerId === owner
+                        ) {
+                          setReview({
+                            ...result,
+                            mood: feeling || result.mood,
+                          });
+                          setSource("ai");
+                          setMoodCheck(result.moodCheck);
+                          setMoodConfirmed(false);
+                        }
+                      });
+                    }}
+                  />
                 </View>
-              </>
-            ) : (
-              <>
-                <JListText style={s.heading}>
-                  Your day, in your words.
-                </JListText>
-                <JListText style={{ color: c.muted }}>
-                  These are suggestions, not labels. Change anything that
-                  doesn’t feel right.
-                </JListText>
-                <MoodPicker
-                  value={review.mood}
-                  onChange={(m) => setReview({ ...review, mood: m })}
-                />
-                {(
-                  [
-                    ["title", "A title"],
-                    ["summary", "Reflection"],
-                    ["emotions", "Emotions · one per line"],
-                    ["events", "What happened · one per line"],
-                    ["learnings", "What you learned · one per line"],
-                  ] as const
-                ).map(([key, label]) => (
-                  <View key={key} style={{ gap: 8 }}>
-                    <JListText style={{ fontSize: 12, color: c.muted }}>
-                      {label}
-                    </JListText>
-                    <TextInput
-                      accessibilityLabel={label}
-                      multiline
-                      value={
-                        Array.isArray(review[key])
-                          ? (review[key] as string[]).join("\n")
-                          : (review[key] as string)
-                      }
-                      onChangeText={(text) =>
-                        setReview({
-                          ...review,
-                          [key]: ["emotions", "events", "learnings"].includes(
-                            key,
-                          )
-                            ? text.split("\n")
-                            : text,
-                        })
-                      }
-                      style={[
-                        inputStyle,
-                        {
-                          minHeight: key === "title" ? 40 : 65,
-                          borderBottomWidth: 1,
-                          borderBottomColor: c.line,
-                          paddingBottom: 12,
-                        },
-                      ]}
-                    />
-                  </View>
-                ))}
+                <View style={s.half}>
+                  <JAction
+                    label="Keep it private"
+                    secondary
+                    disabled={busy || listening || !draft.text.trim()}
+                    onPress={() => {
+                      setReview(privateReflection(draft.text, feeling));
+                      setSource("manual");
+                      setMoodCheck(null);
+                    }}
+                  />
+                </View>
+              </View>
+            </>
+          ) : (
+            <>
+              <JListText style={s.heading}>Your day, in your words.</JListText>
+              <JListText style={{ color: c.muted }}>
+                These are suggestions, not labels. Change anything that doesn’t
+                feel right.
+              </JListText>
+              <MoodPicker
+                value={review.mood}
+                onChange={(m) => setReview({ ...review, mood: m })}
+              />
+              {!!moodCheck && (
                 <View
                   style={{
                     padding: 16,
-                    backgroundColor: c.surface,
                     borderRadius: 18,
-                    gap: 7,
+                    backgroundColor: c.soft,
+                    gap: 10,
                   }}
                 >
-                  <JListText style={{ fontSize: 12, color: c.muted }}>
-                    ORIGINAL ENTRY
+                  <JListText>{moodCheck}</JListText>
+                  <JListText style={{ color: c.muted }}>
+                    Only you know how you feel. Keep your choice or adjust it
+                    above.
                   </JListText>
-                  <JListText>{draft.text}</JListText>
+                  <Pressable
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: moodConfirmed }}
+                    onPress={() => setMoodConfirmed(!moodConfirmed)}
+                    style={{ paddingVertical: 10 }}
+                  >
+                    <JListText>
+                      {moodConfirmed ? "✓ " : "○ "}This mood feels right for
+                      this page
+                    </JListText>
+                  </Pressable>
                 </View>
-                <View style={s.pair}>
-                  <View style={s.half}>
-                    <JAction
-                      label={busy ? "Saving…" : "Save to journal"}
-                      disabled={busy}
-                      onPress={() => {
-                        void task(async () => {
-                          const valid = ReflectionSchema.parse({
-                            ...review,
-                            emotions: review.emotions.filter(Boolean),
-                            events: review.events.filter(Boolean),
-                            learnings: review.learnings.filter(Boolean),
-                          });
-                          await useJournal.getState().save({
-                            ...valid,
-                            id: entryId,
-                            ownerId: owner,
-                            date,
-                            createdAt: new Date().toISOString(),
-                            text: draft.text,
-                            source,
-                          });
-                          await clearDraft();
-                          onClose();
-                        });
-                      }}
-                    />
-                  </View>
-                  <View style={s.half}>
-                    <JAction
-                      label="Back to writing"
-                      secondary
-                      disabled={busy}
-                      onPress={() => setReview(null)}
-                    />
-                  </View>
+              )}
+              {(
+                [
+                  ["title", "A title"],
+                  ["summary", "Reflection"],
+                  ["emotions", "Emotions · one per line"],
+                  ["events", "What happened · one per line"],
+                  ["learnings", "What you learned · one per line"],
+                ] as const
+              ).map(([key, label]) => (
+                <View key={key} style={{ gap: 8 }}>
+                  <JListText style={{ fontSize: 12, color: c.muted }}>
+                    {label}
+                  </JListText>
+                  <TextInput
+                    accessibilityLabel={label}
+                    multiline
+                    value={
+                      Array.isArray(review[key])
+                        ? (review[key] as string[]).join("\n")
+                        : (review[key] as string)
+                    }
+                    onChangeText={(text) =>
+                      setReview({
+                        ...review,
+                        [key]: ["emotions", "events", "learnings"].includes(key)
+                          ? text.split("\n")
+                          : text,
+                      })
+                    }
+                    style={[
+                      inputStyle,
+                      {
+                        minHeight: key === "title" ? 40 : 65,
+                        borderBottomWidth: 1,
+                        borderBottomColor: c.line,
+                        paddingBottom: 12,
+                      },
+                    ]}
+                  />
                 </View>
-              </>
-            )}
-            {!!(error || draftError) && (
-              <JListText
-                accessibilityLiveRegion="polite"
-                style={{ color: "#B24950" }}
+              ))}
+              <View
+                style={{
+                  padding: 16,
+                  backgroundColor: c.surface,
+                  borderRadius: 18,
+                  gap: 7,
+                }}
               >
-                {error || draftError}
-              </JListText>
-            )}
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </View>
-    </Modal>
+                <JListText style={{ fontSize: 12, color: c.muted }}>
+                  ORIGINAL ENTRY
+                </JListText>
+                <JListText>{draft.text}</JListText>
+              </View>
+              <View style={s.pair}>
+                <View style={s.half}>
+                  <JAction
+                    label={busy ? "Saving…" : "Save to journal"}
+                    disabled={busy || (!!moodCheck && !moodConfirmed)}
+                    onPress={() => {
+                      void task(async () => {
+                        const valid = ReflectionSchema.parse({
+                          ...review,
+                          emotions: review.emotions.filter(Boolean),
+                          events: review.events.filter(Boolean),
+                          learnings: review.learnings.filter(Boolean),
+                        });
+                        await useJournal.getState().save({
+                          ...valid,
+                          id: entryId,
+                          ownerId: owner,
+                          date,
+                          createdAt: new Date().toISOString(),
+                          text: draft.text,
+                          source,
+                        });
+                        await clearDraft();
+                        onClose();
+                      });
+                    }}
+                  />
+                </View>
+                <View style={s.half}>
+                  <JAction
+                    label="Back to writing"
+                    secondary
+                    disabled={busy}
+                    onPress={() => setReview(null)}
+                  />
+                </View>
+              </View>
+            </>
+          )}
+        </JournalTransition>
+        {!!(error || draftError) && (
+          <JListText
+            accessibilityLiveRegion="polite"
+            style={{ color: "#B24950" }}
+          >
+            {error || draftError}
+          </JListText>
+        )}
+      </ScrollView>
+    </JournalModal>
   );
 }

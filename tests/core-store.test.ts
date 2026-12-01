@@ -361,14 +361,18 @@ describe("domain store integration (mocked platform persistence)", () => {
     await store.getState().deleteNote(note.id);
     expect(store.getState().data.notes).toHaveLength(0);
   });
-  it("enforces the free limit and blocks imported Pro theme selection", async () => {
+  it("enforces the free limit, allows free themes and blocks Pro palettes", async () => {
     for (let i = 0; i < 4; i++) await store.getState().createJourney(input());
     await expect(store.getState().createJourney(input())).rejects.toThrow(
       "four active",
     );
-    await expect(
-      store.getState().updatePreferences({ theme: "midnight" }),
-    ).rejects.toThrow("verified Pro");
+    for (const theme of ["midnight", "sage"] as const) {
+      await store.getState().updatePreferences({ theme });
+      expect(store.getState().data.preferences.theme).toBe(theme);
+    }
+    for (const theme of ["sunrise", "aurora"] as const) {
+      await expect(store.getState().updatePreferences({ theme })).rejects.toThrow("verified Pro");
+    }
   });
   it("isolates guest and authenticated owners and resets entitlements", async () => {
     const j = await store.getState().createJourney(input());
