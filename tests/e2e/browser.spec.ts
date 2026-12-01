@@ -1,6 +1,106 @@
 import { test, expect } from "@playwright/test";
 import { EntrySchema } from "../../src/journal/model";
 import { dayRevision } from "../../src/journal/daily";
+
+test("mood emoji animate on selection and respect reduced motion", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  await page
+    .getByRole("button", { name: "Begin your journal", exact: true })
+    .click();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        ["joyful", "calm", "neutral", "tense", "low"].every((mood) =>
+          performance
+            .getEntriesByType("resource")
+            .some((entry) => entry.name.includes(`${mood}.gif`)),
+        ),
+      ),
+    )
+    .toBe(true);
+  const joyful = page.getByRole("button", { name: "joyful", exact: true });
+  const calm = page.getByRole("button", { name: "calm", exact: true });
+  await expect(joyful.getByTestId("mood-joyful-still")).toBeVisible();
+  await joyful.click();
+  await expect(joyful.getByTestId("mood-joyful-animated")).toBeVisible();
+  await expect(joyful.locator("img")).toHaveAttribute("src", /^blob:/);
+  await expect(calm.getByTestId("mood-calm-still")).toBeVisible();
+  await calm.click();
+  await expect(joyful.getByTestId("mood-joyful-still")).toBeVisible();
+  await expect(calm.getByTestId("mood-calm-animated")).toBeVisible();
+  await expect(calm.locator("img")).toHaveAttribute("src", /^blob:/);
+  await expect(calm.locator("img")).toHaveJSProperty("naturalWidth", 192);
+  await page.context().setOffline(true);
+  await joyful.click();
+  await expect(joyful.locator("img")).toHaveAttribute("src", /^blob:/);
+  await expect(joyful.locator("img")).toHaveJSProperty("naturalWidth", 192);
+  await page.context().setOffline(false);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.reload();
+  await page.getByRole("button", { name: "joyful", exact: true }).click();
+  await expect(
+    page
+      .getByRole("button", { name: "joyful", exact: true })
+      .getByTestId("mood-joyful-still"),
+  ).toBeVisible();
+});
+
+test("settings icons react to a press and keep navigation accessible", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/");
+  await page
+    .getByRole("button", { name: "Begin your journal", exact: true })
+    .click();
+  await page.getByRole("tab", { name: "Settings", exact: true }).click();
+  const account = page.getByRole("button", { name: "Account", exact: true });
+  const icon = account.locator('[aria-hidden="true"] svg').first();
+  await expect(icon).toBeVisible();
+  const before = await icon.evaluate((element) => element.outerHTML);
+  const bounds = await account.boundingBox();
+  expect(bounds).not.toBeNull();
+  await page.mouse.move(
+    bounds!.x + bounds!.width / 2,
+    bounds!.y + bounds!.height / 2,
+  );
+  await page.mouse.down();
+  await expect
+    .poll(() => icon.evaluate((element) => element.outerHTML))
+    .not.toBe(before);
+  await page.mouse.up();
+  await expect(page.getByRole("textbox", { name: "Your name" })).toBeVisible();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.reload();
+  const reducedAccount = page.getByRole("button", {
+    name: "Account",
+    exact: true,
+  });
+  const reducedIcon = reducedAccount
+    .locator('[aria-hidden="true"] svg')
+    .first();
+  await expect(reducedIcon).toBeVisible();
+  const still = await reducedIcon.evaluate((element) => element.outerHTML);
+  const reducedBounds = await reducedAccount.boundingBox();
+  expect(reducedBounds).not.toBeNull();
+  await page.mouse.move(
+    reducedBounds!.x + reducedBounds!.width / 2,
+    reducedBounds!.y + reducedBounds!.height / 2,
+  );
+  await page.mouse.down();
+  await page.waitForTimeout(300);
+  expect(await reducedIcon.evaluate((element) => element.outerHTML)).toBe(
+    still,
+  );
+  await page.mouse.up();
+  expect(errors).toEqual([]);
+});
+
 test("journal private review, calendar logs, reload and focused settings", async ({
   page,
 }) => {
@@ -21,7 +121,7 @@ test("journal private review, calendar logs, reload and focused settings", async
   await page.getByRole("button", { name: "calm", exact: true }).click();
   await page
     .getByRole("button", {
-      name: "Write a little, feel a little lighter",
+      name: "Share a little, feel a little lighter",
       exact: true,
     })
     .click();

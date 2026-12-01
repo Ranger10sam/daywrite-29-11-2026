@@ -1,11 +1,12 @@
 import { useDaywriteStore } from "../../src/store/useDaywriteStore";
-import { useEffect, useState, ComponentProps } from "react";
-import { Animated, useWindowDimensions, Platform } from "react-native";
+import { useState } from "react";
+import { useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useReducedMotion } from "react-native-reanimated";
 import { Tabs } from "expo-router";
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { useJournalColors } from "../../src/journal/ui";
+import { AppIcon } from "../../src/journal/AppIcon";
+import type { AppIconName } from "../../src/journal/iconTypes";
 
 export default function TabsLayout() {
   const c = useJournalColors();
@@ -22,6 +23,14 @@ export default function TabsLayout() {
   const systemReduced = useReducedMotion();
   const preference = useDaywriteStore((s) => s.data.preferences.reducedMotion);
   const reduced = systemReduced || preference;
+  const [presses, setPresses] = useState({
+    today: 0,
+    logs: 0,
+    insights: 0,
+    settings: 0,
+  });
+  const press = (name: keyof typeof presses) =>
+    setPresses((current) => ({ ...current, [name]: current[name] + 1 }));
   return (
     <Tabs
       screenOptions={{
@@ -55,12 +64,14 @@ export default function TabsLayout() {
     >
       <Tabs.Screen
         name="index"
+        listeners={{ tabPress: () => press("today") }}
         options={{
           title: "Today",
           tabBarIcon: ({ color, size, focused }) => (
             <TabGlyph
               focused={focused}
-              name="sunny-outline"
+              name="today"
+              trigger={presses.today}
               color={typeof color === "string" ? color : t.muted}
               size={size}
             />
@@ -69,11 +80,13 @@ export default function TabsLayout() {
       />
       <Tabs.Screen
         name="logs"
+        listeners={{ tabPress: () => press("logs") }}
         options={{
           title: "Logs",
           tabBarIcon: ({ color, size, focused }) => (
             <TabGlyph
-              name="book-outline"
+              name="logs"
+              trigger={presses.logs}
               color={typeof color === "string" ? color : c.ink}
               size={size}
               focused={focused}
@@ -83,11 +96,13 @@ export default function TabsLayout() {
       />
       <Tabs.Screen
         name="insights"
+        listeners={{ tabPress: () => press("insights") }}
         options={{
           title: "Insights",
           tabBarIcon: ({ color, size, focused }) => (
             <TabGlyph
-              name="sparkles-outline"
+              name="insights"
+              trigger={presses.insights}
               focused={focused}
               color={typeof color === "string" ? color : c.ink}
               size={size}
@@ -97,12 +112,14 @@ export default function TabsLayout() {
       />
       <Tabs.Screen
         name="profile"
+        listeners={{ tabPress: () => press("settings") }}
         options={{
           title: "Settings",
           tabBarIcon: ({ color, size, focused }) => (
             <TabGlyph
               focused={focused}
-              name="options-outline"
+              name="settings"
+              trigger={presses.settings}
               color={typeof color === "string" ? color : t.muted}
               size={size}
             />
@@ -115,26 +132,24 @@ export default function TabsLayout() {
 
 function TabGlyph({
   focused,
-  ...props
-}: ComponentProps<typeof Ionicons> & { focused: boolean }) {
-  const [scale] = useState(() => new Animated.Value(1));
-  const systemReduced = useReducedMotion();
-  const preference = useDaywriteStore((s) => s.data.preferences.reducedMotion);
-  const reduced = systemReduced || preference;
-  useEffect(() => {
-    const animation = Animated.spring(scale, {
-      toValue: focused ? 1.12 : 1,
-      useNativeDriver: Platform.OS !== "web",
-      damping: 15,
-      stiffness: 180,
-    });
-    if (reduced) scale.setValue(1);
-    else animation.start();
-    return () => animation.stop();
-  }, [focused, reduced, scale]);
+  name,
+  color,
+  size,
+  trigger,
+}: {
+  focused: boolean;
+  name: AppIconName;
+  color: string;
+  size: number;
+  trigger: number;
+}) {
   return (
-    <Animated.View style={{ transform: [{ scale }] }}>
-      <Ionicons {...props} />
-    </Animated.View>
+    <AppIcon
+      name={name}
+      color={color}
+      size={size}
+      active={focused}
+      trigger={trigger}
+    />
   );
 }

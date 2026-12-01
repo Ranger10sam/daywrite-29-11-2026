@@ -7,6 +7,7 @@ import { AUTO_RECAP_DAYS, dayRevision, recapsEnabled } from "./daily";
 import { generateDailySummary } from "./summaries";
 import type { Entry } from "./model";
 import { EntryDetail } from "./EntryDetail";
+import { AppIcon } from "./AppIcon";
 import {
   JAction,
   JListText,
@@ -190,15 +191,33 @@ export function JournalInsights() {
                   borderBottomColor: c.line,
                 }}
               >
-                <JListText>{item.title} ↗</JListText>
-                <JListText style={{ fontSize: 12, color: c.muted }}>
-                  {item.mood || "No mood chosen"} ·{" "}
-                  {new Intl.DateTimeFormat(undefined, {
-                    timeZone: item.timezone || preferences.timezone,
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  }).format(new Date(item.createdAt))}
-                </JListText>
+                {({ pressed }) => (
+                  <>
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 8,
+                      }}
+                    >
+                      <JListText style={{ flex: 1 }}>{item.title}</JListText>
+                      <AppIcon
+                        name="open"
+                        size={17}
+                        color={c.muted}
+                        active={pressed}
+                      />
+                    </View>
+                    <JListText style={{ fontSize: 12, color: c.muted }}>
+                      {item.mood || "No mood chosen"} ·{" "}
+                      {new Intl.DateTimeFormat(undefined, {
+                        timeZone: item.timezone || preferences.timezone,
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      }).format(new Date(item.createdAt))}
+                    </JListText>
+                  </>
+                )}
               </Pressable>
             ))}
             <JAction

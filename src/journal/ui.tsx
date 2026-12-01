@@ -1,4 +1,9 @@
-import { PropsWithChildren, useEffect, useState } from "react";
+import {
+  PropsWithChildren,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   View,
   Text,
@@ -18,12 +23,16 @@ import {
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
 import { useReducedMotion } from "react-native-reanimated";
-import Svg, { Circle, Path } from "react-native-svg";
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, useIsFocused } from "expo-router";
 import { useDaywriteStore } from "../store/useDaywriteStore";
 import { moods, type Entry } from "./model";
 import { hasPro } from "../core/engine";
+import {
+  cachedMoodAsset,
+  moodImages,
+  subscribeToMoodAssets,
+} from "./moodAssets";
+import { AppIcon } from "./AppIcon";
 export function useJournalMotion() {
   const system = useReducedMotion();
   const preference = useDaywriteStore((s) => s.data.preferences.reducedMotion);
@@ -231,7 +240,9 @@ export function JournalScreen({
               }
               style={{ padding: 10, marginLeft: -10 }}
             >
-              <Ionicons name="chevron-back" size={23} color={c.ink} />
+              {({ pressed }) => (
+                <AppIcon name="back" size={23} color={c.ink} active={pressed} />
+              )}
             </Pressable>
           )}
           <Image
@@ -312,65 +323,33 @@ export function JAction({
     </Pressable>
   );
 }
-const faceColors = {
-  joyful: "#F3CD79",
-  calm: "#E7B9CF",
-  neutral: "#ECE7DC",
-  tense: "#EE9663",
-  low: "#858BAE",
-};
 export function MoodFace({
   mood,
   size = 48,
+  animate = true,
 }: {
   mood: (typeof moods)[number];
   size?: number;
+  animate?: boolean;
 }) {
-  const happy = mood === "joyful" || mood === "calm";
   const motion = useJournalMotion();
-  const [scale] = useState(() => new Animated.Value(1));
-  useEffect(() => {
-    if (!motion) {
-      scale.setValue(1);
-      return;
-    }
-    scale.setValue(0.9);
-    const animation = Animated.spring(scale, {
-      toValue: 1,
-      damping: 12,
-      stiffness: 150,
-      useNativeDriver: Platform.OS !== "web",
-    });
-    animation.start();
-    return () => animation.stop();
-  }, [mood, motion, scale]);
+  const isAnimated = motion && animate;
+  const source = isAnimated
+    ? moodImages[mood].animated
+    : moodImages[mood].still;
+  const cachedUri = useSyncExternalStore(
+    subscribeToMoodAssets,
+    () => cachedMoodAsset(source),
+    () => undefined,
+  );
   return (
-    <Animated.View style={{ transform: [{ scale }] }}>
-      <Svg width={size} height={size} viewBox="0 0 64 64">
-        <Circle cx="32" cy="32" r="30" fill={faceColors[mood]} />
-        <Path
-          d="M20 25 L23 25 M41 25 L44 25"
-          stroke="#353544"
-          strokeWidth="3"
-          strokeLinecap="round"
-        />
-        <Path
-          d={
-            happy
-              ? "M23 36 Q32 47 41 36"
-              : mood === "low"
-                ? "M24 43 Q32 34 40 43"
-                : mood === "tense"
-                  ? "M24 39 L29 36 L34 40 L40 37"
-                  : "M25 39 L39 39"
-          }
-          stroke="#353544"
-          strokeWidth="2.5"
-          fill="none"
-          strokeLinecap="round"
-        />
-      </Svg>
-    </Animated.View>
+    <Image
+      testID={`mood-${mood}-${isAnimated ? "animated" : "still"}`}
+      source={cachedUri ? { uri: cachedUri } : source}
+      style={{ width: size, height: size }}
+      resizeMode="contain"
+      accessible={false}
+    />
   );
 }
 export function MoodPicker({
@@ -401,7 +380,7 @@ export function MoodPicker({
             flex: 1,
           }}
         >
-          <MoodFace mood={m} size={38} />
+          <MoodFace mood={m} size={38} animate={value === m} />
           <JListText style={{ fontSize: 11, textTransform: "capitalize" }}>
             {m}
           </JListText>

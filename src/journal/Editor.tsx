@@ -24,6 +24,7 @@ import {
 } from "./ui";
 import { VoiceButton } from "./VoiceButton";
 import { recapsEnabled } from "./daily";
+import { AppIcon } from "./AppIcon";
 export function JournalEditor({
   owner,
   date,
@@ -140,7 +141,9 @@ export function JournalEditor({
           onPress={() => (review ? setReview(null) : onClose())}
           style={{ padding: 8 }}
         >
-          <JListText>←</JListText>
+          {({ pressed }) => (
+            <AppIcon name="back" color={c.ink} active={pressed} />
+          )}
         </Pressable>
         <JListText style={{ fontFamily: "Nunito_700Bold" }}>
           {review ? "Make it yours" : "A page for your day"}
@@ -152,7 +155,9 @@ export function JournalEditor({
           onPress={onClose}
           style={{ padding: 8 }}
         >
-          <JListText>✕</JListText>
+          {({ pressed }) => (
+            <AppIcon name="close" color={c.ink} active={pressed} />
+          )}
         </Pressable>
       </View>
       <ScrollView

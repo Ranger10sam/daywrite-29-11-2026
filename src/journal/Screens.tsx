@@ -21,6 +21,15 @@ import { useJournalToday } from "./dates";
 import { journalDateAllowed } from "./model";
 import { hasPro } from "../core/engine";
 import { EntryDetail } from "./EntryDetail";
+import { AppIcon } from "./AppIcon";
+import type { AppIconName } from "./iconTypes";
+
+const settingsSections: { label: string; icon: AppIconName }[] = [
+  { label: "Account", icon: "account" },
+  { label: "Appearance", icon: "appearance" },
+  { label: "Privacy", icon: "privacy" },
+  { label: "About Daywrite", icon: "about" },
+];
 function useEntries() {
   const owner = useDaywriteStore((s) => s.data.ownerId);
   const timezone = useDaywriteStore((s) => s.data.preferences.timezone);
@@ -52,36 +61,43 @@ function EntryRow({ entry, onPress }: { entry: Entry; onPress: () => void }) {
         borderBottomColor: c.line,
       }}
     >
-      {entry.mood ? (
-        <MoodFace mood={entry.mood} size={42} />
-      ) : (
-        <View
-          style={{
-            width: 42,
-            height: 42,
-            borderRadius: 21,
-            backgroundColor: c.soft,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <JListText>✧</JListText>
-        </View>
+      {({ pressed }) => (
+        <>
+          {entry.mood ? (
+            <MoodFace mood={entry.mood} size={42} />
+          ) : (
+            <View
+              style={{
+                width: 42,
+                height: 42,
+                borderRadius: 21,
+                backgroundColor: c.soft,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <AppIcon name="insights" size={21} color={c.ink} />
+            </View>
+          )}
+          <View style={{ flex: 1, gap: 3 }}>
+            <JListText style={{ fontFamily: "Nunito_700Bold" }}>
+              {entry.title}
+            </JListText>
+            <JListText
+              numberOfLines={1}
+              style={{ fontSize: 12, color: c.muted }}
+            >
+              {entry.mood || "Just reflecting"} ·{" "}
+              {new Date(entry.createdAt).toLocaleTimeString([], {
+                hour: "2-digit",
+                minute: "2-digit",
+                timeZone: entry.timezone || timezone,
+              })}
+            </JListText>
+          </View>
+          <AppIcon name="open" size={18} color={c.muted} active={pressed} />
+        </>
       )}
-      <View style={{ flex: 1, gap: 3 }}>
-        <JListText style={{ fontFamily: "Nunito_700Bold" }}>
-          {entry.title}
-        </JListText>
-        <JListText numberOfLines={1} style={{ fontSize: 12, color: c.muted }}>
-          {entry.mood || "Just reflecting"} ·{" "}
-          {new Date(entry.createdAt).toLocaleTimeString([], {
-            hour: "2-digit",
-            minute: "2-digit",
-            timeZone: entry.timezone || timezone,
-          })}
-        </JListText>
-      </View>
-      <JListText style={{ color: c.muted }}>↗</JListText>
     </Pressable>
   );
 }
@@ -174,7 +190,7 @@ export function JournalHome() {
           <MoodPicker value={mood} onChange={setMood} />
         </View>
         <JAction
-          label="Write a little, feel a little lighter"
+          label="Share a little, feel a little lighter"
           onPress={() => setWriting(true)}
         />
       </View>
@@ -193,13 +209,22 @@ export function JournalHome() {
               gap: 10,
             }}
           >
-            <JListText style={{ fontSize: 25 }}>✧</JListText>
-            <JListText style={{ fontFamily: "Nunito_700Bold" }}>
-              What stayed{`\n`}with you?
-            </JListText>
-            <JListText style={{ fontSize: 12, color: c.muted }}>
-              An event, big or small
-            </JListText>
+            {({ pressed }) => (
+              <>
+                <AppIcon
+                  name="insights"
+                  size={25}
+                  color={c.ink}
+                  active={pressed}
+                />
+                <JListText style={{ fontFamily: "Nunito_700Bold" }}>
+                  What stayed{`\n`}with you?
+                </JListText>
+                <JListText style={{ fontSize: 12, color: c.muted }}>
+                  An event, big or small
+                </JListText>
+              </>
+            )}
           </Pressable>
           <Pressable
             accessibilityRole="button"
@@ -213,13 +238,22 @@ export function JournalHome() {
               gap: 10,
             }}
           >
-            <JListText style={{ fontSize: 25, color: c.orange }}>☀</JListText>
-            <JListText style={{ fontFamily: "Nunito_700Bold" }}>
-              Something{`\n`}you learned
-            </JListText>
-            <JListText style={{ fontSize: 12, color: c.muted }}>
-              A thought worth keeping
-            </JListText>
+            {({ pressed }) => (
+              <>
+                <AppIcon
+                  name="learning"
+                  size={25}
+                  color={c.orange}
+                  active={pressed}
+                />
+                <JListText style={{ fontFamily: "Nunito_700Bold" }}>
+                  Something{`\n`}you learned
+                </JListText>
+                <JListText style={{ fontSize: 12, color: c.muted }}>
+                  A thought worth keeping
+                </JListText>
+              </>
+            )}
           </Pressable>
         </View>
       </View>
@@ -236,9 +270,24 @@ export function JournalHome() {
             accessibilityRole="button"
             accessibilityLabel="See all journal logs"
             onPress={() => router.navigate("/(tabs)/logs")}
-            style={{ padding: 10 }}
+            style={{
+              padding: 10,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 4,
+            }}
           >
-            <JListText style={{ color: c.lavender }}>See all ↗</JListText>
+            {({ pressed }) => (
+              <>
+                <JListText style={{ color: c.lavender }}>See all</JListText>
+                <AppIcon
+                  name="open"
+                  size={16}
+                  color={c.lavender}
+                  active={pressed}
+                />
+              </>
+            )}
           </Pressable>
         </View>
         {todayEntries.length ? (
@@ -308,7 +357,9 @@ export function JournalLogs() {
           }}
           style={{ padding: 12 }}
         >
-          <JListText>←</JListText>
+          {({ pressed }) => (
+            <AppIcon name="back" color={c.ink} active={pressed} />
+          )}
         </Pressable>
         <JListText style={{ fontFamily: "Nunito_700Bold", fontSize: 18 }}>
           {new Date(month + "-01T12:00:00Z").toLocaleDateString(undefined, {
@@ -329,7 +380,9 @@ export function JournalLogs() {
           }}
           style={{ padding: 12, opacity: month >= today.slice(0, 7) ? 0.3 : 1 }}
         >
-          <JListText>→</JListText>
+          {({ pressed }) => (
+            <AppIcon name="next" color={c.ink} active={pressed} />
+          )}
         </Pressable>
       </View>
       <JournalTransition changeKey={month}>
@@ -548,40 +601,50 @@ export function JournalSettings() {
           <JListText style={[s.eyebrow, { color: c.muted }]}>
             PREFERENCES
           </JListText>
-          {[
-            ["Account", "◎"],
-            ["Appearance", "◐"],
-            ["Privacy", "✧"],
-            ["About Daywrite", "☀"],
-          ].map(([label, icon]) => (
+          {settingsSections.map(({ label, icon }) => (
             <Pressable
               key={label}
               accessibilityRole="button"
               accessibilityLabel={label}
-              onPress={() => setSection(label!)}
-              style={{
+              onPress={() => setSection(label)}
+              style={({ pressed }) => ({
                 flexDirection: "row",
                 alignItems: "center",
                 gap: 14,
                 paddingVertical: 17,
                 borderBottomWidth: 1,
                 borderBottomColor: c.line,
-              }}
+                opacity: pressed ? 0.7 : 1,
+              })}
             >
-              <View
-                style={{
-                  width: 36,
-                  height: 36,
-                  backgroundColor: c.soft,
-                  borderRadius: 12,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <JListText>{icon}</JListText>
-              </View>
-              <JListText style={{ flex: 1 }}>{label}</JListText>
-              <JListText style={{ color: c.muted }}>›</JListText>
+              {({ pressed }) => (
+                <>
+                  <View
+                    style={{
+                      width: 44,
+                      height: 44,
+                      backgroundColor: c.soft,
+                      borderRadius: 15,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <AppIcon
+                      name={icon}
+                      size={22}
+                      color={c.lavender}
+                      active={pressed}
+                    />
+                  </View>
+                  <JListText style={{ flex: 1 }}>{label}</JListText>
+                  <AppIcon
+                    name="next"
+                    size={18}
+                    color={c.muted}
+                    active={pressed}
+                  />
+                </>
+              )}
             </Pressable>
           ))}
           <JListText style={{ fontSize: 12, color: c.muted, marginTop: 18 }}>
@@ -785,6 +848,52 @@ export function JournalSettings() {
           </JListText>
           <JListText style={{ color: c.muted }}>
             Made for ordinary days, too.
+          </JListText>
+          <JListText style={{ fontFamily: "Nunito_700Bold" }}>
+            Fluent Emoji Animated, AnimateIcons and Feather
+          </JListText>
+          <JListText style={{ color: c.muted, fontSize: 12 }}>
+            MIT License{"\n\n"}
+            Copyright (c) Microsoft Corporation.{"\n"}
+            Copyright (c) 2025 Avijit Dey.{"\n"}
+            Copyright (c) 2013-present Cole Bemis.{"\n\n"}
+            Permission is hereby granted, free of charge, to any person
+            obtaining a copy of this software and associated documentation files
+            (the "Software"), to deal in the Software without restriction,
+            including without limitation the rights to use, copy, modify, merge,
+            publish, distribute, sublicense, and/or sell copies of the Software,
+            and to permit persons to whom the Software is furnished to do so,
+            subject to the following conditions:{"\n\n"}
+            The above copyright notice and this permission notice shall be
+            included in all copies or substantial portions of the Software.
+            {"\n\n"}
+            THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+            EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+            MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+            NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS
+            BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
+            ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+            CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+            SOFTWARE.
+          </JListText>
+          <JListText style={{ fontFamily: "Nunito_700Bold" }}>
+            Lucide Icons
+          </JListText>
+          <JListText style={{ color: c.muted, fontSize: 12 }}>
+            ISC License{"\n\n"}
+            Copyright (c) 2026 Lucide Icons and Contributors{"\n\n"}
+            Permission to use, copy, modify, and/or distribute this software for
+            any purpose with or without fee is hereby granted, provided that the
+            above copyright notice and this permission notice appear in all
+            copies.{"\n\n"}
+            THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL
+            WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED
+            WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE
+            AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL
+            DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA
+            OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
+            TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+            PERFORMANCE OF THIS SOFTWARE.
           </JListText>
         </>
       )}

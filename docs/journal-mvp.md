@@ -16,6 +16,8 @@ Device-only data cannot be processed by a server while the app is closed. Automa
 
 Appearance supports light, dark and system modes for everyone, plus the free Sage palette. Peach sunrise and Lavender dusk require verified Pro. No local preference grants Pro. Calendar changes, tabs, review states, modal presentation, mood faces and the listening indicator animate with device/app reduced-motion preferences respected.
 
+Fluent mood images are bundled with the app for offline use. After startup, web preloads them into an in-memory cache; native development prefetches assets served over the network, while release builds use the bundled resources. Navigation, journal controls and settings use AnimateIcons on web and the same Lucide shapes with native press animations on Android and iOS, since AnimateIcons targets the web DOM. Icon and emoji motion respects both system and in-app reduced-motion settings.
+
 The root does not start legacy goal syncing/reminders/widgets. The journal runtime only refreshes verified entitlement on startup/foreground, loads journal data, processes opted-in completed days, and clears old scheduled reminders/widget snapshots. There are no journaling analytics events. Environment files/templates, package dependencies, Android package/signing/version configuration and existing provider credentials are unchanged. Both journal functions verify the exact user token with Supabase Auth themselves.
 
 Deploy both endpoints to the intended project:

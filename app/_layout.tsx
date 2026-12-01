@@ -12,7 +12,8 @@ import { Button, ErrorText, Label } from "../src/components/ui";
 import { useTheme } from "../src/theme/useTheme";
 import { useJournalRuntime } from "../src/journal/runtime";
 import { ToastProvider } from "../src/components/Toast";
-import { useJournalColors } from "../src/journal/ui";
+import { useJournalColors, useJournalMotion } from "../src/journal/ui";
+import { prefetchMoodImages } from "../src/journal/moodAssets";
 
 export default function RootLayout() {
   useJournalRuntime();
@@ -26,12 +27,22 @@ export default function RootLayout() {
   const ownerId = useDaywriteStore((s) => s.data.ownerId);
   const t = useTheme();
   const journalColors = useJournalColors();
+  const motion = useJournalMotion();
   const reducedMotion = useDaywriteStore(
     (s) => s.data.preferences.reducedMotion,
   );
   const [startupError, setStartupError] = useState("");
   const identity = useRef<string | null | undefined>(undefined);
   const identityRevision = useRef(0);
+  useEffect(() => {
+    if (!ready || (!fonts && !fontError)) return;
+    const timer = setTimeout(() => {
+      void prefetchMoodImages(motion).catch((error: unknown) => {
+        console.warn("Could not preload mood images:", error);
+      });
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [ready, fonts, fontError, motion]);
   useEffect(() => {
     let active = true;
     const store = useDaywriteStore.getState();
