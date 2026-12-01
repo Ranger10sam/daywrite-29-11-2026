@@ -1,8 +1,17 @@
+import { useTheme } from "../theme/useTheme";
 import { CompanionPatterns } from "./CompanionPatterns";
 import { ConversationCanvas, ThinkingGlow } from "./ConversationCanvas";
 import { useEffect, useState, useMemo, useCallback } from "react";
 import { ZodError } from "zod";
-import { View, AppState } from "react-native";
+import {
+  View,
+  AppState,
+  Modal,
+  ScrollView,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+} from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import {
   Button,
@@ -79,6 +88,22 @@ function CompanionContent({ initial }: { initial: Page }) {
     retainTranscript: "Keep submitted transcripts",
   };
   const [page, setPage] = useState<Page>(initial);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatStep, setChatStep] = useState<"chat" | "review">("chat");
+  const t = useTheme();
+  const openConversation = () => {
+    setChatStep("chat");
+    setChatOpen(true);
+  };
+  useFocusEffect(
+    useCallback(() => {
+      setPage(initial);
+      return () => {
+        setChatOpen(false);
+        void cancelVoice();
+      };
+    }, [initial]),
+  );
   const [draft, setDraft, clearDraft, draftError] = usePersistentDraft(
     `companion-capture:${data.ownerId}`,
     { text: "" },
@@ -201,7 +226,8 @@ function CompanionContent({ initial }: { initial: Page }) {
     const p = makeProposal(c, data.ownerId, operations, summary);
     setProposal(p);
     setManual(null);
-    setPage("Tell Daywrite");
+    setChatStep("review");
+    setChatOpen(true);
     setError("");
   };
   const editReviewed = (index: number, op: Operation) =>
@@ -281,7 +307,8 @@ function CompanionContent({ initial }: { initial: Page }) {
     setManual(type);
     setProposal(null);
     setError("");
-    setPage("Tell Daywrite");
+    setChatStep("review");
+    setChatOpen(true);
     setCorrection("");
     setAmount("");
     setMinutes("");
@@ -415,6 +442,37 @@ function CompanionContent({ initial }: { initial: Page }) {
       setProposal(p);
       setManual(null);
     });
+  const sendMessage = () => {
+    setChatOpen(true);
+    setChatStep("chat");
+    return run(async () => {
+      const turns = [...conversation, { role: "user", text: draft.text }];
+      const text = turns.map((t) => `${t.role}: ${t.text}`).join("\n");
+      if (text.length > 8000)
+        throw new Error(
+          "This conversation is getting long. Start a new conversation to keep the next step focused.",
+        );
+      setConversation(turns);
+      const next = await interpretUpdate(
+        text,
+        c,
+        data.ownerId,
+        today,
+        selected || undefined,
+        true,
+      );
+      setProposal(next);
+      setConversation([
+        ...turns,
+        ...next.questions.map((text) => ({
+          role: "assistant",
+          text,
+        })),
+      ]);
+      setDraft({ text: "" });
+      setChatStep(next.questions.length ? "chat" : "review");
+    });
+  };
   return (
     <>
       <Screen
@@ -436,67 +494,14 @@ function CompanionContent({ initial }: { initial: Page }) {
         {notice ? (
           <Label accessibilityLiveRegion="polite">{notice}</Label>
         ) : null}
-        {(page === "Today" || page === "Tell Daywrite") && (
-          <>
-            {conversation.map((turn, i) => (
-              <Card key={i}>
-                <Label muted>{turn.role === "user" ? "YOU" : "DAYWRITE"}</Label>
-                <Label>{turn.text}</Label>
-              </Card>
-            ))}
-            <ConversationCanvas
-              text={draft.text}
-              onChange={(text) => setDraft({ text })}
-              busy={busy}
-              question={proposal?.questions[0]}
-              onError={(e) => setError(message(e))}
-              onSend={() =>
-                run(async () => {
-                  const turns = [
-                    ...conversation,
-                    { role: "user", text: draft.text },
-                  ];
-                  const text = turns
-                    .map((t) => `${t.role}: ${t.text}`)
-                    .join("\n");
-                  if (text.length > 8000)
-                    throw new Error(
-                      "This conversation is getting long. Start a new conversation to keep the next step focused.",
-                    );
-                  const next = await interpretUpdate(
-                    text,
-                    c,
-                    data.ownerId,
-                    today,
-                    selected || undefined,
-                    true,
-                  );
-                  setProposal(next);
-                  setConversation([
-                    ...turns,
-                    ...next.questions.map((text) => ({
-                      role: "assistant",
-                      text,
-                    })),
-                  ]);
-                  setDraft({ text: "" });
-                  setPage("Tell Daywrite");
-                })
-              }
-            />
-            {conversation.length > 0 && (
-              <Button
-                label="Start a new conversation"
-                variant="ghost"
-                disabled={busy}
-                onPress={() => {
-                  setConversation([]);
-                  setProposal(null);
-                  setDraft({ text: "" });
-                }}
-              />
-            )}
-          </>
+        {page === "Today" && !chatOpen && (
+          <ConversationCanvas
+            text={draft.text}
+            onChange={(text) => setDraft({ text })}
+            busy={busy}
+            onError={(e) => setError(message(e))}
+            onSend={sendMessage}
+          />
         )}
         {page === "Today" && (
           <>
@@ -526,7 +531,7 @@ function CompanionContent({ initial }: { initial: Page }) {
                 </Label>
                 <Button
                   label="Create a roadmap"
-                  onPress={() => setPage("Tell Daywrite")}
+                  onPress={() => openConversation()}
                 />
               </Card>
             )}
@@ -593,7 +598,8 @@ function CompanionContent({ initial }: { initial: Page }) {
                   label={`Record ${s.node.title}`}
                   onPress={() => {
                     setSelected(s.node.id);
-                    setPage("Tell Daywrite");
+                    setChatStep("chat");
+                    setChatOpen(true);
                   }}
                 />
                 <Button
@@ -643,7 +649,8 @@ function CompanionContent({ initial }: { initial: Page }) {
                     label="Tell me how it went"
                     variant="secondary"
                     onPress={() => {
-                      setPage("Tell Daywrite");
+                      setChatStep("chat");
+                      setChatOpen(true);
                       setDraft({ text: `Today I practiced ${h.title}. ` });
                     }}
                   />
@@ -652,7 +659,7 @@ function CompanionContent({ initial }: { initial: Page }) {
             <Button
               label="Review this week"
               variant="secondary"
-              onPress={() => setPage("Insights")}
+              onPress={() => router.navigate("/(tabs)/insights")}
             />
           </>
         )}
@@ -660,7 +667,7 @@ function CompanionContent({ initial }: { initial: Page }) {
           <>
             <Button
               label="Describe a new ambition"
-              onPress={() => setPage("Tell Daywrite")}
+              onPress={() => openConversation()}
             />
 
             {!c.nodes.length && (
@@ -700,7 +707,8 @@ function CompanionContent({ initial }: { initial: Page }) {
                     label="Record a small win"
                     variant="secondary"
                     onPress={() => {
-                      setPage("Tell Daywrite");
+                      setChatStep("chat");
+                      setChatOpen(true);
                       setDraft({ text: `I practiced ${h.title} today. ` });
                     }}
                   />
@@ -776,7 +784,8 @@ function CompanionContent({ initial }: { initial: Page }) {
                       variant="secondary"
                       onPress={() => {
                         setSelected(n.id);
-                        setPage("Tell Daywrite");
+                        setChatStep("chat");
+                        setChatOpen(true);
                       }}
                     />
                     <Button
@@ -787,7 +796,8 @@ function CompanionContent({ initial }: { initial: Page }) {
                         setDraft({
                           text: `Help me plan a small supporting goal for ${n.title}.`,
                         });
-                        setPage("Tell Daywrite");
+                        setChatStep("chat");
+                        setChatOpen(true);
                       }}
                     />
                   </View>
@@ -838,979 +848,6 @@ function CompanionContent({ initial }: { initial: Page }) {
               variant="secondary"
               onPress={() => beginManual("break")}
             />
-          </>
-        )}
-        {page === "Tell Daywrite" && (
-          <>
-            <Button
-              label={
-                showTools
-                  ? "Close manual tools"
-                  : "Prefer to enter something manually?"
-              }
-              variant="ghost"
-              onPress={() => setShowTools(!showTools)}
-            />
-            {showTools && (
-              <View style={row}>
-                {(
-                  ["goal", "activity", "habit", "checkin", "break"] as const
-                ).map((type) => (
-                  <Button
-                    key={type}
-                    label={`Manual ${type}`}
-                    variant="secondary"
-                    onPress={() => beginManual(type)}
-                  />
-                ))}
-              </View>
-            )}
-            {manual && (
-              <Card>
-                <Title small>
-                  {manual === "goal" ? "Define a result" : `Add ${manual}`}
-                </Title>
-                {(manual === "goal" || manual === "habit") && (
-                  <Field label="Name" value={title} onChangeText={setTitle} />
-                )}
-                {manual === "goal" && (
-                  <>
-                    {choices(
-                      "Type",
-                      ["journey", "goal", "checkpoint", "action"],
-                      kind,
-                      (v) => setKind(v as typeof kind),
-                    )}
-                    {choices(
-                      "Measure",
-                      [
-                        "position",
-                        "cumulative",
-                        "observation",
-                        "deliverable",
-                        "children",
-                      ],
-                      metric,
-                      (v) => {
-                        setMetric(v as typeof metric);
-                        setUnit(
-                          v === "position"
-                            ? "pages"
-                            : v === "children"
-                              ? "books"
-                              : "items",
-                        );
-                      },
-                    )}
-                    <Label>Parent (optional)</Label>
-                    {pickNode(parent, setParent, true)}
-                    <Field
-                      label={metric === "position" ? "Total pages" : "Target"}
-                      value={target}
-                      onChangeText={setTarget}
-                      keyboardType="decimal-pad"
-                    />
-                    <Field
-                      label={
-                        metric === "position"
-                          ? "Starting page (not new activity)"
-                          : "Baseline"
-                      }
-                      value={baseline}
-                      onChangeText={setBaseline}
-                      keyboardType="decimal-pad"
-                    />
-                    <Field label="Unit" value={unit} onChangeText={setUnit} />
-                    {metric === "observation" && (
-                      <Chip
-                        label="Lower is better"
-                        selected={decrease}
-                        onPress={() => setDecrease(!decrease)}
-                      />
-                    )}
-                    <Field
-                      label="Target date (optional, YYYY-MM-DD)"
-                      value={deadline}
-                      onChangeText={setDeadline}
-                    />
-                    <Chip
-                      label="Fixed external deadline"
-                      selected={fixed}
-                      onPress={() => setFixed(!fixed)}
-                    />
-                    <Label>Available days</Label>
-                    {pickDays}
-                  </>
-                )}
-                {(manual === "activity" ||
-                  manual === "habit" ||
-                  manual === "break") && (
-                  <>
-                    <Label>Related goal (optional for standalone habits)</Label>
-                    {pickNode(selected, setSelected, true)}
-                  </>
-                )}
-                {manual !== "goal" && (
-                  <Field
-                    label="Date (YYYY-MM-DD)"
-                    value={date}
-                    onChangeText={setDate}
-                  />
-                )}
-                {manual === "activity" && (
-                  <>
-                    {choices(
-                      "Contribution",
-                      [
-                        "delta",
-                        "absolute",
-                        "reread",
-                        "observation",
-                        "complete",
-                      ],
-                      mode,
-                      (v) => setMode(v as typeof mode),
-                    )}
-                    <Label muted>
-                      Delta adds work; absolute sets position; reread records
-                      effort without moving position; complete explicitly
-                      finishes a book/deliverable.
-                    </Label>
-                    {mode !== "complete" && (
-                      <Field
-                        label={`Amount ${node?.unit ?? ""}`}
-                        value={amount}
-                        onChangeText={setAmount}
-                        keyboardType="decimal-pad"
-                      />
-                    )}
-                    <Field
-                      label="Time spent in minutes (optional)"
-                      value={minutes}
-                      onChangeText={setMinutes}
-                      keyboardType="decimal-pad"
-                    />
-                    <Label>Credit these habits explicitly</Label>
-                    <View style={row}>
-                      {c.habits.map((h) => (
-                        <Chip
-                          key={h.id}
-                          label={h.title}
-                          selected={habitIds.includes(h.id)}
-                          onPress={() =>
-                            setHabitIds(
-                              habitIds.includes(h.id)
-                                ? habitIds.filter((x) => x !== h.id)
-                                : [...habitIds, h.id],
-                            )
-                          }
-                        />
-                      ))}
-                    </View>
-                    <Field
-                      label="Reflection (optional)"
-                      value={note}
-                      onChangeText={setNote}
-                    />
-                  </>
-                )}
-                {manual === "habit" && (
-                  <>
-                    {choices(
-                      "Frequency",
-                      ["daily", "weekdays", "weekly"],
-                      habitFrequency,
-                      (v) => setHabitFrequency(v as typeof habitFrequency),
-                    )}
-                    {habitFrequency === "weekly" && (
-                      <Field
-                        label="Times per week"
-                        value={times}
-                        onChangeText={setTimes}
-                        keyboardType="number-pad"
-                      />
-                    )}
-                    {habitFrequency !== "daily" && pickDays}
-                    {choices(
-                      "Qualifying unit",
-                      ["occurrences", "minutes"],
-                      unit,
-                      (v) => setUnit(v),
-                    )}
-                    <Field
-                      label="Minimum to qualify"
-                      value={minimum}
-                      onChangeText={setMinimum}
-                      keyboardType="decimal-pad"
-                    />
-                  </>
-                )}
-                {manual === "checkin" && (
-                  <>
-                    <Label>
-                      Optional. Skip any field. Check-ins remain on this device
-                      and in your exported backup.
-                    </Label>
-                    {choices("Mood", ["low", "okay", "good"], mood, (v) =>
-                      setMood(v as typeof mood),
-                    )}
-                    {choices("Energy", ["low", "medium", "high"], energy, (v) =>
-                      setEnergy(v as typeof energy),
-                    )}
-                    <Field
-                      label="Available minutes today (optional)"
-                      value={available}
-                      onChangeText={setAvailable}
-                      keyboardType="number-pad"
-                    />
-                    <Field
-                      label="Private reflection (optional)"
-                      value={note}
-                      onChangeText={setNote}
-                    />
-                  </>
-                )}
-                {manual === "break" && (
-                  <>
-                    <Field
-                      label="End date (YYYY-MM-DD)"
-                      value={end}
-                      onChangeText={setEnd}
-                    />
-                    <Chip
-                      label="Ongoing pause"
-                      selected={ongoing}
-                      onPress={() => setOngoing(!ongoing)}
-                    />
-                  </>
-                )}
-                <Button
-                  label="Review manual update"
-                  loading={busy}
-                  onPress={saveManual}
-                />
-                <Button
-                  label="Cancel manual entry"
-                  variant="ghost"
-                  onPress={() => setManual(null)}
-                />
-              </Card>
-            )}
-            {proposal && !proposal.questions.length && (
-              <Card>
-                <Title small>Review before saving</Title>
-                <Label>{proposal.summary}</Label>
-                <Label muted>
-                  Source: {proposal.source}. Nothing has changed yet.
-                </Label>
-                {proposal.questions.map((q, i) => (
-                  <Label key={i}>{q}</Label>
-                ))}
-                {proposal.questions.length > 0 && (
-                  <Label>
-                    Add the missing details to your message or choose context,
-                    then prepare it again. Manual entry is always available.
-                  </Label>
-                )}
-                {proposal.operations
-                  .filter((op) => op.type === "activity" && op.value.experience)
-                  .map(
-                    (op, i) =>
-                      op.type === "activity" && (
-                        <Card key={`experience-${i}`}>
-                          <Title small>{op.value.experience?.title}</Title>
-                          <Label>{op.value.experience?.place}</Label>
-                          <Label muted>
-                            This moment is separate from your goal progress.
-                          </Label>
-                        </Card>
-                      ),
-                  )}
-                <Button
-                  label={
-                    editDetails ? "Hide draft details" : "Edit draft details"
-                  }
-                  variant="ghost"
-                  onPress={() => setEditDetails(!editDetails)}
-                />
-                {!editDetails &&
-                  proposal.operations.map((op, i) => (
-                    <Card key={`summary-${i}`}>
-                      <Label muted>{op.type.toUpperCase()}</Label>
-                      <Label>
-                        {op.type === "node"
-                          ? `${op.value.title} · ${op.value.target} ${op.value.unit}`
-                          : op.type === "habit"
-                            ? `${op.value.title} · start with ${op.value.minimum} ${op.value.unit}`
-                            : op.type === "checkin"
-                              ? `Your check-in: ${op.value.mood || "mood not specified"} · ${op.value.energy || "energy not specified"}`
-                              : op.type === "activity"
-                                ? op.value.experience?.title ||
-                                  op.value.contributions
-                                    .map(
-                                      (x) => `${x.mode}: ${x.value} ${x.unit}`,
-                                    )
-                                    .join(" · ") ||
-                                  "Habit practice"
-                                : op.type === "break"
-                                  ? `A planned pause from ${op.value.start}`
-                                  : "Your preferences"}
-                      </Label>
-                    </Card>
-                  ))}
-                {editDetails &&
-                  proposal.operations.map((op, i) => (
-                    <Card key={`${proposal.id}:${i}`}>
-                      <Label>
-                        {
-                          {
-                            node: "Goal or roadmap",
-                            activity: "Activity",
-                            habit: "Habit",
-                            checkin: "Optional check-in",
-                            break: "Planned break",
-                            settings: "Preferences",
-                            "delete-checkins": "Delete check-ins",
-                          }[op.type]
-                        }
-                      </Label>
-                      {op.type === "node" && (
-                        <>
-                          <Label>
-                            {op.value.metric === "position"
-                              ? "Track reading position against total pages"
-                              : op.value.metric === "children"
-                                ? op.value.aggregation === "completed_books"
-                                  ? "Count confirmed finished books throughout this roadmap"
-                                  : "Count explicitly completed child goals"
-                                : op.value.metric === "observation"
-                                  ? "Track dated measurements separately from effort"
-                                  : op.value.metric === "deliverable"
-                                    ? "Complete an explicit deliverable"
-                                    : "Accumulate completed work"}
-                          </Label>
-                          <Field
-                            label="Goal starts (optional, YYYY-MM-DD)"
-                            value={op.value.startDate ?? ""}
-                            onChangeText={(startDate) =>
-                              editReviewed(i, {
-                                ...op,
-                                value: {
-                                  ...op.value,
-                                  startDate: startDate || undefined,
-                                },
-                              })
-                            }
-                          />
-                          <Field
-                            label="Goal unit"
-                            value={op.value.unit}
-                            onChangeText={(unit) =>
-                              setProposal({
-                                ...proposal,
-                                operations: proposal.operations.map((x, j) =>
-                                  j === i
-                                    ? { ...op, value: { ...op.value, unit } }
-                                    : x,
-                                ),
-                              })
-                            }
-                          />
-                          <Field
-                            label="Suggested action minutes"
-                            value={String(op.value.minutes)}
-                            keyboardType="number-pad"
-                            onChangeText={(v) =>
-                              setProposal({
-                                ...proposal,
-                                operations: proposal.operations.map((x, j) =>
-                                  j === i
-                                    ? {
-                                        ...op,
-                                        value: {
-                                          ...op.value,
-                                          minutes: Number(v),
-                                        },
-                                      }
-                                    : x,
-                                ),
-                              })
-                            }
-                          />
-                          <Field
-                            label="Priority (1 highest, 5 lowest)"
-                            value={String(op.value.priority)}
-                            keyboardType="number-pad"
-                            onChangeText={(v) =>
-                              setProposal({
-                                ...proposal,
-                                operations: proposal.operations.map((x, j) =>
-                                  j === i
-                                    ? {
-                                        ...op,
-                                        value: {
-                                          ...op.value,
-                                          priority: Number(v),
-                                        },
-                                      }
-                                    : x,
-                                ),
-                              })
-                            }
-                          />
-                          <Label>
-                            Dependencies: finish these before suggesting this
-                            goal
-                          </Label>
-                          <View style={row}>
-                            {c.nodes
-                              .filter((n) => n.id !== op.value.id)
-                              .map((n) => (
-                                <Chip
-                                  key={n.id}
-                                  label={n.title}
-                                  selected={op.value.dependencies.includes(
-                                    n.id,
-                                  )}
-                                  onPress={() =>
-                                    setProposal({
-                                      ...proposal,
-                                      operations: proposal.operations.map(
-                                        (x, j) =>
-                                          j === i
-                                            ? {
-                                                ...op,
-                                                value: {
-                                                  ...op.value,
-                                                  dependencies:
-                                                    op.value.dependencies.includes(
-                                                      n.id,
-                                                    )
-                                                      ? op.value.dependencies.filter(
-                                                          (id) => id !== n.id,
-                                                        )
-                                                      : [
-                                                          ...op.value
-                                                            .dependencies,
-                                                          n.id,
-                                                        ],
-                                                },
-                                              }
-                                            : x,
-                                      ),
-                                    })
-                                  }
-                                />
-                              ))}
-                          </View>
-                          <Label>Parent roadmap</Label>
-                          {pickNode(
-                            op.value.parentId ?? "",
-                            (id) =>
-                              editReviewed(i, {
-                                ...op,
-                                value: {
-                                  ...op.value,
-                                  parentId: id || undefined,
-                                },
-                              }),
-                            true,
-                          )}
-                          <Label>Available days</Label>
-                          <View style={row}>
-                            {[
-                              "Sun",
-                              "Mon",
-                              "Tue",
-                              "Wed",
-                              "Thu",
-                              "Fri",
-                              "Sat",
-                            ].map((day, d) => (
-                              <Chip
-                                key={day}
-                                label={day}
-                                selected={op.value.weekdays.includes(d)}
-                                onPress={() =>
-                                  editReviewed(i, {
-                                    ...op,
-                                    value: {
-                                      ...op.value,
-                                      weekdays: op.value.weekdays.includes(d)
-                                        ? op.value.weekdays.filter(
-                                            (x) => x !== d,
-                                          )
-                                        : [...op.value.weekdays, d],
-                                    },
-                                  })
-                                }
-                              />
-                            ))}
-                          </View>
-                          <Field
-                            label="Goal name"
-                            value={op.value.title}
-                            onChangeText={(title) =>
-                              setProposal({
-                                ...proposal,
-                                operations: proposal.operations.map((x, j) =>
-                                  j === i
-                                    ? { ...op, value: { ...op.value, title } }
-                                    : x,
-                                ),
-                              })
-                            }
-                          />
-                          <Field
-                            label="Goal target"
-                            value={String(op.value.target)}
-                            keyboardType="decimal-pad"
-                            onChangeText={(v) =>
-                              setProposal({
-                                ...proposal,
-                                operations: proposal.operations.map((x, j) =>
-                                  j === i
-                                    ? {
-                                        ...op,
-                                        value: {
-                                          ...op.value,
-                                          target: Number(v),
-                                        },
-                                      }
-                                    : x,
-                                ),
-                              })
-                            }
-                          />
-                          <Field
-                            label="Goal deadline (optional)"
-                            value={op.value.deadline ?? ""}
-                            onChangeText={(v) =>
-                              setProposal({
-                                ...proposal,
-                                operations: proposal.operations.map((x, j) =>
-                                  j === i
-                                    ? {
-                                        ...op,
-                                        value: {
-                                          ...op.value,
-                                          deadline: v || undefined,
-                                        },
-                                      }
-                                    : x,
-                                ),
-                              })
-                            }
-                          />
-                          <Field
-                            label="Goal total/baseline position"
-                            value={String(op.value.baseline)}
-                            onChangeText={(v) =>
-                              setProposal({
-                                ...proposal,
-                                operations: proposal.operations.map((x, j) =>
-                                  j === i
-                                    ? {
-                                        ...op,
-                                        value: {
-                                          ...op.value,
-                                          baseline: Number(v),
-                                        },
-                                      }
-                                    : x,
-                                ),
-                              })
-                            }
-                          />
-                        </>
-                      )}
-                      {op.type === "activity" && (
-                        <>
-                          <Field
-                            label="Activity date"
-                            value={op.value.date}
-                            onChangeText={(date) =>
-                              setProposal({
-                                ...proposal,
-                                operations: proposal.operations.map((x, j) =>
-                                  j === i
-                                    ? { ...op, value: { ...op.value, date } }
-                                    : x,
-                                ),
-                              })
-                            }
-                          />
-                          <Field
-                            label="Recorded minutes (blank if unknown)"
-                            value={
-                              op.value.minutes === undefined
-                                ? ""
-                                : String(op.value.minutes)
-                            }
-                            onChangeText={(v) =>
-                              setProposal({
-                                ...proposal,
-                                operations: proposal.operations.map((x, j) =>
-                                  j === i
-                                    ? {
-                                        ...op,
-                                        value: {
-                                          ...op.value,
-                                          minutes: v ? Number(v) : undefined,
-                                        },
-                                      }
-                                    : x,
-                                ),
-                              })
-                            }
-                          />
-                          {op.value.contributions.map((x, k) => (
-                            <View key={x.nodeId}>
-                              <Label>
-                                {c.nodes.find((n) => n.id === x.nodeId)
-                                  ?.title ?? "New goal"}{" "}
-                                · {x.mode} · {x.unit}
-                              </Label>
-                              <ReviewedAmount
-                                label="Recorded amount"
-                                value={x.value}
-                                onChangeAmount={(v) =>
-                                  setProposal({
-                                    ...proposal,
-                                    operations: proposal.operations.map(
-                                      (o, j) =>
-                                        j === i
-                                          ? {
-                                              ...op,
-                                              value: {
-                                                ...op.value,
-                                                contributions:
-                                                  op.value.contributions.map(
-                                                    (item, index) =>
-                                                      index === k
-                                                        ? {
-                                                            ...item,
-                                                            value: v,
-                                                          }
-                                                        : item,
-                                                  ),
-                                              },
-                                            }
-                                          : o,
-                                    ),
-                                  })
-                                }
-                              />
-                            </View>
-                          ))}
-                          <View style={row}>
-                            {c.habits.map((h) => (
-                              <Chip
-                                key={h.id}
-                                label={h.title}
-                                selected={op.value.habitIds.includes(h.id)}
-                                onPress={() =>
-                                  setProposal({
-                                    ...proposal,
-                                    operations: proposal.operations.map(
-                                      (o, j) =>
-                                        j === i
-                                          ? {
-                                              ...op,
-                                              value: {
-                                                ...op.value,
-                                                habitIds:
-                                                  op.value.habitIds.includes(
-                                                    h.id,
-                                                  )
-                                                    ? op.value.habitIds.filter(
-                                                        (id) => id !== h.id,
-                                                      )
-                                                    : [
-                                                        ...op.value.habitIds,
-                                                        h.id,
-                                                      ],
-                                              },
-                                            }
-                                          : o,
-                                    ),
-                                  })
-                                }
-                              />
-                            ))}
-                          </View>
-                        </>
-                      )}
-                      {op.type === "checkin" && (
-                        <>
-                          <Label>
-                            {op.value.date} · Mood:{" "}
-                            {op.value.mood ?? "not provided"} · Energy:{" "}
-                            {op.value.energy ?? "not provided"}
-                          </Label>
-                          <Label>
-                            Available time:{" "}
-                            {op.value.availableMinutes ?? "not provided"}
-                            {op.value.availableMinutes !== undefined
-                              ? " minutes"
-                              : ""}
-                          </Label>
-                          <Field
-                            label="Check-in reflection"
-                            value={op.value.note}
-                            onChangeText={(note) =>
-                              setProposal({
-                                ...proposal,
-                                operations: proposal.operations.map((x, j) =>
-                                  j === i
-                                    ? { ...op, value: { ...op.value, note } }
-                                    : x,
-                                ),
-                              })
-                            }
-                          />
-                        </>
-                      )}
-                      {op.type === "checkin" && (
-                        <>
-                          {choices(
-                            "Update mood",
-                            ["not provided", "low", "okay", "good"],
-                            op.value.mood ?? "not provided",
-                            (v) =>
-                              editReviewed(i, {
-                                ...op,
-                                value: {
-                                  ...op.value,
-                                  mood:
-                                    v === "not provided"
-                                      ? undefined
-                                      : (v as "low" | "okay" | "good"),
-                                },
-                              }),
-                          )}
-                          {choices(
-                            "Update energy",
-                            ["not provided", "low", "medium", "high"],
-                            op.value.energy ?? "not provided",
-                            (v) =>
-                              editReviewed(i, {
-                                ...op,
-                                value: {
-                                  ...op.value,
-                                  energy:
-                                    v === "not provided"
-                                      ? undefined
-                                      : (v as "low" | "medium" | "high"),
-                                },
-                              }),
-                          )}
-                        </>
-                      )}
-                      {op.type === "habit" && (
-                        <>
-                          {choices(
-                            "Habit frequency",
-                            ["daily", "weekdays", "weekly"],
-                            op.value.frequency,
-                            (v) =>
-                              editReviewed(i, {
-                                ...op,
-                                value: {
-                                  ...op.value,
-                                  frequency: v as
-                                    "daily" | "weekdays" | "weekly",
-                                },
-                              }),
-                          )}
-                          <Field
-                            label="Qualifying days per week"
-                            value={String(op.value.times)}
-                            keyboardType="number-pad"
-                            onChangeText={(v) =>
-                              editReviewed(i, {
-                                ...op,
-                                value: { ...op.value, times: Number(v) },
-                              })
-                            }
-                          />
-                          <Field
-                            label="Habit minimum"
-                            value={String(op.value.minimum)}
-                            keyboardType="decimal-pad"
-                            onChangeText={(v) =>
-                              editReviewed(i, {
-                                ...op,
-                                value: { ...op.value, minimum: Number(v) },
-                              })
-                            }
-                          />
-                          <Label>Support these goals</Label>
-                          <View style={row}>
-                            {c.nodes.map((n) => (
-                              <Chip
-                                key={n.id}
-                                label={n.title}
-                                selected={op.value.nodeIds.includes(n.id)}
-                                onPress={() =>
-                                  editReviewed(i, {
-                                    ...op,
-                                    value: {
-                                      ...op.value,
-                                      nodeIds: op.value.nodeIds.includes(n.id)
-                                        ? op.value.nodeIds.filter(
-                                            (id) => id !== n.id,
-                                          )
-                                        : [...op.value.nodeIds, n.id],
-                                    },
-                                  })
-                                }
-                              />
-                            ))}
-                          </View>
-                          <Label>
-                            Weekly schedule edits apply from next Monday;
-                            historical targets stay unchanged.
-                          </Label>
-                        </>
-                      )}
-                      {op.type === "habit" && (
-                        <>
-                          <Field
-                            label="Habit name"
-                            value={op.value.title}
-                            onChangeText={(title) =>
-                              setProposal({
-                                ...proposal,
-                                operations: proposal.operations.map((x, j) =>
-                                  j === i
-                                    ? { ...op, value: { ...op.value, title } }
-                                    : x,
-                                ),
-                              })
-                            }
-                          />
-                          <Label>
-                            {op.value.frequency}: {op.value.times} qualifying
-                            days per week; minimum {op.value.minimum}{" "}
-                            {op.value.unit}.
-                          </Label>
-                          <Label>
-                            Starts {op.value.start}. Connected goals:{" "}
-                            {op.value.nodeIds
-                              .map(
-                                (id) =>
-                                  c.nodes.find((n) => n.id === id)?.title ??
-                                  "new goal",
-                              )
-                              .join(", ") || "standalone"}
-                            .
-                          </Label>
-                        </>
-                      )}
-                      {op.type === "break" && (
-                        <>
-                          <Label>
-                            {c.nodes.find((n) => n.id === op.value.nodeId)
-                              ?.title ?? "Journey"}
-                          </Label>
-                          <Field
-                            label="Break starts"
-                            value={op.value.start}
-                            onChangeText={(start) =>
-                              setProposal({
-                                ...proposal,
-                                operations: proposal.operations.map((x, j) =>
-                                  j === i
-                                    ? { ...op, value: { ...op.value, start } }
-                                    : x,
-                                ),
-                              })
-                            }
-                          />
-                          <Field
-                            label="Break ends (blank for ongoing)"
-                            value={op.value.end ?? ""}
-                            onChangeText={(end) =>
-                              setProposal({
-                                ...proposal,
-                                operations: proposal.operations.map((x, j) =>
-                                  j === i
-                                    ? {
-                                        ...op,
-                                        value: {
-                                          ...op.value,
-                                          end: end || undefined,
-                                        },
-                                      }
-                                    : x,
-                                ),
-                              })
-                            }
-                          />
-                        </>
-                      )}
-                      {op.type === "settings" && (
-                        <Label>
-                          Daily time: {op.value.dailyMinutes} minutes. Coaching:{" "}
-                          {op.value.coaching}. Personalized suggestions:{" "}
-                          {op.value.personalize ? "on" : "off"}. Use check-in
-                          availability: {op.value.useCheckIns ? "on" : "off"}.
-                          Share check-in history with AI:{" "}
-                          {op.value.shareCheckInsWithAI ? "on" : "off"}. Retain
-                          submitted transcripts:{" "}
-                          {op.value.retainTranscript ? "on" : "off"}.
-                        </Label>
-                      )}
-                      {op.type === "delete-checkins" && (
-                        <Label>
-                          Delete all check-ins and remove their contents from
-                          undo history. Exported copies outside this app are
-                          unaffected.
-                        </Label>
-                      )}
-                      <Button
-                        label="Remove this change"
-                        variant="ghost"
-                        onPress={() =>
-                          setProposal({
-                            ...proposal,
-                            operations: proposal.operations.filter(
-                              (_, j) => j !== i,
-                            ),
-                          })
-                        }
-                      />
-                    </Card>
-                  ))}
-                <Button
-                  label="Confirm and save"
-                  loading={busy}
-                  disabled={
-                    !!proposal.questions.length || !proposal.operations.length
-                  }
-                  onPress={() =>
-                    run(async () => {
-                      await confirmProposal(proposal);
-                      setConversation([]);
-                      setPage("Today");
-                      setEditDetails(false);
-                      setProposal(null);
-                      if (!c.settings.retainTranscript) {
-                        setDraft({ text: "" });
-                        await clearDraft();
-                      }
-                      setNotice("Saved on this device.");
-                    })
-                  }
-                />
-                <Button
-                  label="Discard proposed changes"
-                  variant="ghost"
-                  onPress={() => setProposal(null)}
-                />
-              </Card>
-            )}
           </>
         )}
         {page === "Habits" && (
@@ -1877,7 +914,8 @@ function CompanionContent({ initial }: { initial: Page }) {
               label="Ask AI to review my roadmap"
               variant="secondary"
               onPress={() => {
-                setPage("Tell Daywrite");
+                setChatStep("chat");
+                setChatOpen(true);
                 setDraft({
                   text: "Review my recorded progress and remaining roadmap. Explain what the evidence shows and propose a realistic adjustment if needed. Do not log new activity or change commitments without review.",
                 });
@@ -2218,7 +1256,1218 @@ function CompanionContent({ initial }: { initial: Page }) {
           </>
         )}
       </Screen>
-      <ThinkingGlow active={busy} />
+
+      <Modal
+        visible={chatOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (chatStep === "review") setChatStep("chat");
+          else {
+            setChatOpen(false);
+            void cancelVoice();
+          }
+        }}
+      >
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: "rgba(15,25,30,0.45)",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <KeyboardAvoidingView
+            behavior={Platform.OS === "ios" ? "padding" : "height"}
+            style={{
+              width: "90%",
+              height: "90%",
+
+              backgroundColor: t.background,
+              borderRadius: 24,
+              overflow: "hidden",
+            }}
+          >
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                padding: 14,
+                borderBottomWidth: 1,
+                borderBottomColor: t.border,
+              }}
+            >
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Back in conversation"
+                onPress={() =>
+                  chatStep === "review"
+                    ? setChatStep("chat")
+                    : setChatOpen(false)
+                }
+                style={{ padding: 10 }}
+              >
+                <Label>←</Label>
+              </Pressable>
+              <Label style={{ fontFamily: "Nunito_700Bold" }}>
+                {chatStep === "chat"
+                  ? "Daywrite · conversation"
+                  : "Review your next step"}
+              </Label>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close conversation"
+                disabled={busy}
+                onPress={() => {
+                  setChatOpen(false);
+                  void cancelVoice();
+                }}
+                style={{ padding: 10 }}
+              >
+                <Label>✕</Label>
+              </Pressable>
+            </View>
+            <ErrorText message={error} />
+            {chatStep === "chat" ? (
+              <>
+                <ScrollView
+                  style={{ flex: 1 }}
+                  contentContainerStyle={{ padding: 16, gap: 12 }}
+                  keyboardShouldPersistTaps="handled"
+                >
+                  {conversation.map((turn, i) => (
+                    <View
+                      key={i}
+                      style={{
+                        maxWidth: "88%",
+                        alignSelf:
+                          turn.role === "user" ? "flex-end" : "flex-start",
+                        backgroundColor:
+                          turn.role === "user" ? t.secondary : t.surface,
+                        padding: 13,
+                        borderRadius: 18,
+                        borderBottomRightRadius: turn.role === "user" ? 4 : 18,
+                        borderBottomLeftRadius: turn.role === "user" ? 18 : 4,
+                      }}
+                    >
+                      <Label>{turn.text}</Label>
+                    </View>
+                  ))}
+                  {busy && (
+                    <Label accessibilityLiveRegion="polite">
+                      Daywrite is connecting the dots…
+                    </Label>
+                  )}
+                </ScrollView>
+                {proposal && !proposal.questions.length && (
+                  <Button
+                    label="Review draft"
+                    variant="secondary"
+                    onPress={() => setChatStep("review")}
+                  />
+                )}
+                <ConversationCanvas
+                  compact
+                  text={draft.text}
+                  onChange={(text) => setDraft({ text })}
+                  busy={busy}
+                  onError={(e) => setError(message(e))}
+                  onSend={sendMessage}
+                />
+              </>
+            ) : (
+              <ScrollView
+                contentContainerStyle={{ padding: 16, gap: 12 }}
+                keyboardShouldPersistTaps="handled"
+              >
+                {" "}
+                {chatStep === "review" && (
+                  <>
+                    <Button
+                      label={
+                        showTools
+                          ? "Close manual tools"
+                          : "Prefer to enter something manually?"
+                      }
+                      variant="ghost"
+                      onPress={() => setShowTools(!showTools)}
+                    />
+                    {showTools && (
+                      <View style={row}>
+                        {(
+                          [
+                            "goal",
+                            "activity",
+                            "habit",
+                            "checkin",
+                            "break",
+                          ] as const
+                        ).map((type) => (
+                          <Button
+                            key={type}
+                            label={`Manual ${type}`}
+                            variant="secondary"
+                            onPress={() => beginManual(type)}
+                          />
+                        ))}
+                      </View>
+                    )}
+                    {manual && (
+                      <Card>
+                        <Title small>
+                          {manual === "goal"
+                            ? "Define a result"
+                            : `Add ${manual}`}
+                        </Title>
+                        {(manual === "goal" || manual === "habit") && (
+                          <Field
+                            label="Name"
+                            value={title}
+                            onChangeText={setTitle}
+                          />
+                        )}
+                        {manual === "goal" && (
+                          <>
+                            {choices(
+                              "Type",
+                              ["journey", "goal", "checkpoint", "action"],
+                              kind,
+                              (v) => setKind(v as typeof kind),
+                            )}
+                            {choices(
+                              "Measure",
+                              [
+                                "position",
+                                "cumulative",
+                                "observation",
+                                "deliverable",
+                                "children",
+                              ],
+                              metric,
+                              (v) => {
+                                setMetric(v as typeof metric);
+                                setUnit(
+                                  v === "position"
+                                    ? "pages"
+                                    : v === "children"
+                                      ? "books"
+                                      : "items",
+                                );
+                              },
+                            )}
+                            <Label>Parent (optional)</Label>
+                            {pickNode(parent, setParent, true)}
+                            <Field
+                              label={
+                                metric === "position" ? "Total pages" : "Target"
+                              }
+                              value={target}
+                              onChangeText={setTarget}
+                              keyboardType="decimal-pad"
+                            />
+                            <Field
+                              label={
+                                metric === "position"
+                                  ? "Starting page (not new activity)"
+                                  : "Baseline"
+                              }
+                              value={baseline}
+                              onChangeText={setBaseline}
+                              keyboardType="decimal-pad"
+                            />
+                            <Field
+                              label="Unit"
+                              value={unit}
+                              onChangeText={setUnit}
+                            />
+                            {metric === "observation" && (
+                              <Chip
+                                label="Lower is better"
+                                selected={decrease}
+                                onPress={() => setDecrease(!decrease)}
+                              />
+                            )}
+                            <Field
+                              label="Target date (optional, YYYY-MM-DD)"
+                              value={deadline}
+                              onChangeText={setDeadline}
+                            />
+                            <Chip
+                              label="Fixed external deadline"
+                              selected={fixed}
+                              onPress={() => setFixed(!fixed)}
+                            />
+                            <Label>Available days</Label>
+                            {pickDays}
+                          </>
+                        )}
+                        {(manual === "activity" ||
+                          manual === "habit" ||
+                          manual === "break") && (
+                          <>
+                            <Label>
+                              Related goal (optional for standalone habits)
+                            </Label>
+                            {pickNode(selected, setSelected, true)}
+                          </>
+                        )}
+                        {manual !== "goal" && (
+                          <Field
+                            label="Date (YYYY-MM-DD)"
+                            value={date}
+                            onChangeText={setDate}
+                          />
+                        )}
+                        {manual === "activity" && (
+                          <>
+                            {choices(
+                              "Contribution",
+                              [
+                                "delta",
+                                "absolute",
+                                "reread",
+                                "observation",
+                                "complete",
+                              ],
+                              mode,
+                              (v) => setMode(v as typeof mode),
+                            )}
+                            <Label muted>
+                              Delta adds work; absolute sets position; reread
+                              records effort without moving position; complete
+                              explicitly finishes a book/deliverable.
+                            </Label>
+                            {mode !== "complete" && (
+                              <Field
+                                label={`Amount ${node?.unit ?? ""}`}
+                                value={amount}
+                                onChangeText={setAmount}
+                                keyboardType="decimal-pad"
+                              />
+                            )}
+                            <Field
+                              label="Time spent in minutes (optional)"
+                              value={minutes}
+                              onChangeText={setMinutes}
+                              keyboardType="decimal-pad"
+                            />
+                            <Label>Credit these habits explicitly</Label>
+                            <View style={row}>
+                              {c.habits.map((h) => (
+                                <Chip
+                                  key={h.id}
+                                  label={h.title}
+                                  selected={habitIds.includes(h.id)}
+                                  onPress={() =>
+                                    setHabitIds(
+                                      habitIds.includes(h.id)
+                                        ? habitIds.filter((x) => x !== h.id)
+                                        : [...habitIds, h.id],
+                                    )
+                                  }
+                                />
+                              ))}
+                            </View>
+                            <Field
+                              label="Reflection (optional)"
+                              value={note}
+                              onChangeText={setNote}
+                            />
+                          </>
+                        )}
+                        {manual === "habit" && (
+                          <>
+                            {choices(
+                              "Frequency",
+                              ["daily", "weekdays", "weekly"],
+                              habitFrequency,
+                              (v) =>
+                                setHabitFrequency(v as typeof habitFrequency),
+                            )}
+                            {habitFrequency === "weekly" && (
+                              <Field
+                                label="Times per week"
+                                value={times}
+                                onChangeText={setTimes}
+                                keyboardType="number-pad"
+                              />
+                            )}
+                            {habitFrequency !== "daily" && pickDays}
+                            {choices(
+                              "Qualifying unit",
+                              ["occurrences", "minutes"],
+                              unit,
+                              (v) => setUnit(v),
+                            )}
+                            <Field
+                              label="Minimum to qualify"
+                              value={minimum}
+                              onChangeText={setMinimum}
+                              keyboardType="decimal-pad"
+                            />
+                          </>
+                        )}
+                        {manual === "checkin" && (
+                          <>
+                            <Label>
+                              Optional. Skip any field. Check-ins remain on this
+                              device and in your exported backup.
+                            </Label>
+                            {choices(
+                              "Mood",
+                              ["low", "okay", "good"],
+                              mood,
+                              (v) => setMood(v as typeof mood),
+                            )}
+                            {choices(
+                              "Energy",
+                              ["low", "medium", "high"],
+                              energy,
+                              (v) => setEnergy(v as typeof energy),
+                            )}
+                            <Field
+                              label="Available minutes today (optional)"
+                              value={available}
+                              onChangeText={setAvailable}
+                              keyboardType="number-pad"
+                            />
+                            <Field
+                              label="Private reflection (optional)"
+                              value={note}
+                              onChangeText={setNote}
+                            />
+                          </>
+                        )}
+                        {manual === "break" && (
+                          <>
+                            <Field
+                              label="End date (YYYY-MM-DD)"
+                              value={end}
+                              onChangeText={setEnd}
+                            />
+                            <Chip
+                              label="Ongoing pause"
+                              selected={ongoing}
+                              onPress={() => setOngoing(!ongoing)}
+                            />
+                          </>
+                        )}
+                        <Button
+                          label="Review manual update"
+                          loading={busy}
+                          onPress={saveManual}
+                        />
+                        <Button
+                          label="Cancel manual entry"
+                          variant="ghost"
+                          onPress={() => setManual(null)}
+                        />
+                      </Card>
+                    )}
+                    {proposal && !proposal.questions.length && (
+                      <Card>
+                        <Title small>Review before saving</Title>
+                        <Label>{proposal.summary}</Label>
+                        <Label muted>
+                          Source: {proposal.source}. Nothing has changed yet.
+                        </Label>
+                        {proposal.questions.map((q, i) => (
+                          <Label key={i}>{q}</Label>
+                        ))}
+                        {proposal.questions.length > 0 && (
+                          <Label>
+                            Add the missing details to your message or choose
+                            context, then prepare it again. Manual entry is
+                            always available.
+                          </Label>
+                        )}
+                        {proposal.operations
+                          .filter(
+                            (op) =>
+                              op.type === "activity" && op.value.experience,
+                          )
+                          .map(
+                            (op, i) =>
+                              op.type === "activity" && (
+                                <Card key={`experience-${i}`}>
+                                  <Title small>
+                                    {op.value.experience?.title}
+                                  </Title>
+                                  <Label>{op.value.experience?.place}</Label>
+                                  <Label muted>
+                                    This moment is separate from your goal
+                                    progress.
+                                  </Label>
+                                </Card>
+                              ),
+                          )}
+                        <Button
+                          label={
+                            editDetails
+                              ? "Hide draft details"
+                              : "Edit draft details"
+                          }
+                          variant="ghost"
+                          onPress={() => setEditDetails(!editDetails)}
+                        />
+                        {!editDetails &&
+                          proposal.operations.map((op, i) => (
+                            <Card key={`summary-${i}`}>
+                              <Label muted>{op.type.toUpperCase()}</Label>
+                              <Label>
+                                {op.type === "node"
+                                  ? `${op.value.title} · ${op.value.target} ${op.value.unit}`
+                                  : op.type === "habit"
+                                    ? `${op.value.title} · start with ${op.value.minimum} ${op.value.unit}`
+                                    : op.type === "checkin"
+                                      ? `Your check-in: ${op.value.mood || "mood not specified"} · ${op.value.energy || "energy not specified"}`
+                                      : op.type === "activity"
+                                        ? op.value.experience?.title ||
+                                          op.value.contributions
+                                            .map(
+                                              (x) =>
+                                                `${x.mode}: ${x.value} ${x.unit}`,
+                                            )
+                                            .join(" · ") ||
+                                          "Habit practice"
+                                        : op.type === "break"
+                                          ? `A planned pause from ${op.value.start}`
+                                          : "Your preferences"}
+                              </Label>
+                            </Card>
+                          ))}
+                        {editDetails &&
+                          proposal.operations.map((op, i) => (
+                            <Card key={`${proposal.id}:${i}`}>
+                              <Label>
+                                {
+                                  {
+                                    node: "Goal or roadmap",
+                                    activity: "Activity",
+                                    habit: "Habit",
+                                    checkin: "Optional check-in",
+                                    break: "Planned break",
+                                    settings: "Preferences",
+                                    "delete-checkins": "Delete check-ins",
+                                  }[op.type]
+                                }
+                              </Label>
+                              {op.type === "node" && (
+                                <>
+                                  <Label>
+                                    {op.value.metric === "position"
+                                      ? "Track reading position against total pages"
+                                      : op.value.metric === "children"
+                                        ? op.value.aggregation ===
+                                          "completed_books"
+                                          ? "Count confirmed finished books throughout this roadmap"
+                                          : "Count explicitly completed child goals"
+                                        : op.value.metric === "observation"
+                                          ? "Track dated measurements separately from effort"
+                                          : op.value.metric === "deliverable"
+                                            ? "Complete an explicit deliverable"
+                                            : "Accumulate completed work"}
+                                  </Label>
+                                  <Field
+                                    label="Goal starts (optional, YYYY-MM-DD)"
+                                    value={op.value.startDate ?? ""}
+                                    onChangeText={(startDate) =>
+                                      editReviewed(i, {
+                                        ...op,
+                                        value: {
+                                          ...op.value,
+                                          startDate: startDate || undefined,
+                                        },
+                                      })
+                                    }
+                                  />
+                                  <Field
+                                    label="Goal unit"
+                                    value={op.value.unit}
+                                    onChangeText={(unit) =>
+                                      setProposal({
+                                        ...proposal,
+                                        operations: proposal.operations.map(
+                                          (x, j) =>
+                                            j === i
+                                              ? {
+                                                  ...op,
+                                                  value: { ...op.value, unit },
+                                                }
+                                              : x,
+                                        ),
+                                      })
+                                    }
+                                  />
+                                  <Field
+                                    label="Suggested action minutes"
+                                    value={String(op.value.minutes)}
+                                    keyboardType="number-pad"
+                                    onChangeText={(v) =>
+                                      setProposal({
+                                        ...proposal,
+                                        operations: proposal.operations.map(
+                                          (x, j) =>
+                                            j === i
+                                              ? {
+                                                  ...op,
+                                                  value: {
+                                                    ...op.value,
+                                                    minutes: Number(v),
+                                                  },
+                                                }
+                                              : x,
+                                        ),
+                                      })
+                                    }
+                                  />
+                                  <Field
+                                    label="Priority (1 highest, 5 lowest)"
+                                    value={String(op.value.priority)}
+                                    keyboardType="number-pad"
+                                    onChangeText={(v) =>
+                                      setProposal({
+                                        ...proposal,
+                                        operations: proposal.operations.map(
+                                          (x, j) =>
+                                            j === i
+                                              ? {
+                                                  ...op,
+                                                  value: {
+                                                    ...op.value,
+                                                    priority: Number(v),
+                                                  },
+                                                }
+                                              : x,
+                                        ),
+                                      })
+                                    }
+                                  />
+                                  <Label>
+                                    Dependencies: finish these before suggesting
+                                    this goal
+                                  </Label>
+                                  <View style={row}>
+                                    {c.nodes
+                                      .filter((n) => n.id !== op.value.id)
+                                      .map((n) => (
+                                        <Chip
+                                          key={n.id}
+                                          label={n.title}
+                                          selected={op.value.dependencies.includes(
+                                            n.id,
+                                          )}
+                                          onPress={() =>
+                                            setProposal({
+                                              ...proposal,
+                                              operations:
+                                                proposal.operations.map(
+                                                  (x, j) =>
+                                                    j === i
+                                                      ? {
+                                                          ...op,
+                                                          value: {
+                                                            ...op.value,
+                                                            dependencies:
+                                                              op.value.dependencies.includes(
+                                                                n.id,
+                                                              )
+                                                                ? op.value.dependencies.filter(
+                                                                    (id) =>
+                                                                      id !==
+                                                                      n.id,
+                                                                  )
+                                                                : [
+                                                                    ...op.value
+                                                                      .dependencies,
+                                                                    n.id,
+                                                                  ],
+                                                          },
+                                                        }
+                                                      : x,
+                                                ),
+                                            })
+                                          }
+                                        />
+                                      ))}
+                                  </View>
+                                  <Label>Parent roadmap</Label>
+                                  {pickNode(
+                                    op.value.parentId ?? "",
+                                    (id) =>
+                                      editReviewed(i, {
+                                        ...op,
+                                        value: {
+                                          ...op.value,
+                                          parentId: id || undefined,
+                                        },
+                                      }),
+                                    true,
+                                  )}
+                                  <Label>Available days</Label>
+                                  <View style={row}>
+                                    {[
+                                      "Sun",
+                                      "Mon",
+                                      "Tue",
+                                      "Wed",
+                                      "Thu",
+                                      "Fri",
+                                      "Sat",
+                                    ].map((day, d) => (
+                                      <Chip
+                                        key={day}
+                                        label={day}
+                                        selected={op.value.weekdays.includes(d)}
+                                        onPress={() =>
+                                          editReviewed(i, {
+                                            ...op,
+                                            value: {
+                                              ...op.value,
+                                              weekdays:
+                                                op.value.weekdays.includes(d)
+                                                  ? op.value.weekdays.filter(
+                                                      (x) => x !== d,
+                                                    )
+                                                  : [...op.value.weekdays, d],
+                                            },
+                                          })
+                                        }
+                                      />
+                                    ))}
+                                  </View>
+                                  <Field
+                                    label="Goal name"
+                                    value={op.value.title}
+                                    onChangeText={(title) =>
+                                      setProposal({
+                                        ...proposal,
+                                        operations: proposal.operations.map(
+                                          (x, j) =>
+                                            j === i
+                                              ? {
+                                                  ...op,
+                                                  value: { ...op.value, title },
+                                                }
+                                              : x,
+                                        ),
+                                      })
+                                    }
+                                  />
+                                  <Field
+                                    label="Goal target"
+                                    value={String(op.value.target)}
+                                    keyboardType="decimal-pad"
+                                    onChangeText={(v) =>
+                                      setProposal({
+                                        ...proposal,
+                                        operations: proposal.operations.map(
+                                          (x, j) =>
+                                            j === i
+                                              ? {
+                                                  ...op,
+                                                  value: {
+                                                    ...op.value,
+                                                    target: Number(v),
+                                                  },
+                                                }
+                                              : x,
+                                        ),
+                                      })
+                                    }
+                                  />
+                                  <Field
+                                    label="Goal deadline (optional)"
+                                    value={op.value.deadline ?? ""}
+                                    onChangeText={(v) =>
+                                      setProposal({
+                                        ...proposal,
+                                        operations: proposal.operations.map(
+                                          (x, j) =>
+                                            j === i
+                                              ? {
+                                                  ...op,
+                                                  value: {
+                                                    ...op.value,
+                                                    deadline: v || undefined,
+                                                  },
+                                                }
+                                              : x,
+                                        ),
+                                      })
+                                    }
+                                  />
+                                  <Field
+                                    label="Goal total/baseline position"
+                                    value={String(op.value.baseline)}
+                                    onChangeText={(v) =>
+                                      setProposal({
+                                        ...proposal,
+                                        operations: proposal.operations.map(
+                                          (x, j) =>
+                                            j === i
+                                              ? {
+                                                  ...op,
+                                                  value: {
+                                                    ...op.value,
+                                                    baseline: Number(v),
+                                                  },
+                                                }
+                                              : x,
+                                        ),
+                                      })
+                                    }
+                                  />
+                                </>
+                              )}
+                              {op.type === "activity" && (
+                                <>
+                                  <Field
+                                    label="Activity date"
+                                    value={op.value.date}
+                                    onChangeText={(date) =>
+                                      setProposal({
+                                        ...proposal,
+                                        operations: proposal.operations.map(
+                                          (x, j) =>
+                                            j === i
+                                              ? {
+                                                  ...op,
+                                                  value: { ...op.value, date },
+                                                }
+                                              : x,
+                                        ),
+                                      })
+                                    }
+                                  />
+                                  <Field
+                                    label="Recorded minutes (blank if unknown)"
+                                    value={
+                                      op.value.minutes === undefined
+                                        ? ""
+                                        : String(op.value.minutes)
+                                    }
+                                    onChangeText={(v) =>
+                                      setProposal({
+                                        ...proposal,
+                                        operations: proposal.operations.map(
+                                          (x, j) =>
+                                            j === i
+                                              ? {
+                                                  ...op,
+                                                  value: {
+                                                    ...op.value,
+                                                    minutes: v
+                                                      ? Number(v)
+                                                      : undefined,
+                                                  },
+                                                }
+                                              : x,
+                                        ),
+                                      })
+                                    }
+                                  />
+                                  {op.value.contributions.map((x, k) => (
+                                    <View key={x.nodeId}>
+                                      <Label>
+                                        {c.nodes.find((n) => n.id === x.nodeId)
+                                          ?.title ?? "New goal"}{" "}
+                                        · {x.mode} · {x.unit}
+                                      </Label>
+                                      <ReviewedAmount
+                                        label="Recorded amount"
+                                        value={x.value}
+                                        onChangeAmount={(v) =>
+                                          setProposal({
+                                            ...proposal,
+                                            operations: proposal.operations.map(
+                                              (o, j) =>
+                                                j === i
+                                                  ? {
+                                                      ...op,
+                                                      value: {
+                                                        ...op.value,
+                                                        contributions:
+                                                          op.value.contributions.map(
+                                                            (item, index) =>
+                                                              index === k
+                                                                ? {
+                                                                    ...item,
+                                                                    value: v,
+                                                                  }
+                                                                : item,
+                                                          ),
+                                                      },
+                                                    }
+                                                  : o,
+                                            ),
+                                          })
+                                        }
+                                      />
+                                    </View>
+                                  ))}
+                                  <View style={row}>
+                                    {c.habits.map((h) => (
+                                      <Chip
+                                        key={h.id}
+                                        label={h.title}
+                                        selected={op.value.habitIds.includes(
+                                          h.id,
+                                        )}
+                                        onPress={() =>
+                                          setProposal({
+                                            ...proposal,
+                                            operations: proposal.operations.map(
+                                              (o, j) =>
+                                                j === i
+                                                  ? {
+                                                      ...op,
+                                                      value: {
+                                                        ...op.value,
+                                                        habitIds:
+                                                          op.value.habitIds.includes(
+                                                            h.id,
+                                                          )
+                                                            ? op.value.habitIds.filter(
+                                                                (id) =>
+                                                                  id !== h.id,
+                                                              )
+                                                            : [
+                                                                ...op.value
+                                                                  .habitIds,
+                                                                h.id,
+                                                              ],
+                                                      },
+                                                    }
+                                                  : o,
+                                            ),
+                                          })
+                                        }
+                                      />
+                                    ))}
+                                  </View>
+                                </>
+                              )}
+                              {op.type === "checkin" && (
+                                <>
+                                  <Label>
+                                    {op.value.date} · Mood:{" "}
+                                    {op.value.mood ?? "not provided"} · Energy:{" "}
+                                    {op.value.energy ?? "not provided"}
+                                  </Label>
+                                  <Label>
+                                    Available time:{" "}
+                                    {op.value.availableMinutes ??
+                                      "not provided"}
+                                    {op.value.availableMinutes !== undefined
+                                      ? " minutes"
+                                      : ""}
+                                  </Label>
+                                  <Field
+                                    label="Check-in reflection"
+                                    value={op.value.note}
+                                    onChangeText={(note) =>
+                                      setProposal({
+                                        ...proposal,
+                                        operations: proposal.operations.map(
+                                          (x, j) =>
+                                            j === i
+                                              ? {
+                                                  ...op,
+                                                  value: { ...op.value, note },
+                                                }
+                                              : x,
+                                        ),
+                                      })
+                                    }
+                                  />
+                                </>
+                              )}
+                              {op.type === "checkin" && (
+                                <>
+                                  {choices(
+                                    "Update mood",
+                                    ["not provided", "low", "okay", "good"],
+                                    op.value.mood ?? "not provided",
+                                    (v) =>
+                                      editReviewed(i, {
+                                        ...op,
+                                        value: {
+                                          ...op.value,
+                                          mood:
+                                            v === "not provided"
+                                              ? undefined
+                                              : (v as "low" | "okay" | "good"),
+                                        },
+                                      }),
+                                  )}
+                                  {choices(
+                                    "Update energy",
+                                    ["not provided", "low", "medium", "high"],
+                                    op.value.energy ?? "not provided",
+                                    (v) =>
+                                      editReviewed(i, {
+                                        ...op,
+                                        value: {
+                                          ...op.value,
+                                          energy:
+                                            v === "not provided"
+                                              ? undefined
+                                              : (v as
+                                                  "low" | "medium" | "high"),
+                                        },
+                                      }),
+                                  )}
+                                </>
+                              )}
+                              {op.type === "habit" && (
+                                <>
+                                  {choices(
+                                    "Habit frequency",
+                                    ["daily", "weekdays", "weekly"],
+                                    op.value.frequency,
+                                    (v) =>
+                                      editReviewed(i, {
+                                        ...op,
+                                        value: {
+                                          ...op.value,
+                                          frequency: v as
+                                            "daily" | "weekdays" | "weekly",
+                                        },
+                                      }),
+                                  )}
+                                  <Field
+                                    label="Qualifying days per week"
+                                    value={String(op.value.times)}
+                                    keyboardType="number-pad"
+                                    onChangeText={(v) =>
+                                      editReviewed(i, {
+                                        ...op,
+                                        value: {
+                                          ...op.value,
+                                          times: Number(v),
+                                        },
+                                      })
+                                    }
+                                  />
+                                  <Field
+                                    label="Habit minimum"
+                                    value={String(op.value.minimum)}
+                                    keyboardType="decimal-pad"
+                                    onChangeText={(v) =>
+                                      editReviewed(i, {
+                                        ...op,
+                                        value: {
+                                          ...op.value,
+                                          minimum: Number(v),
+                                        },
+                                      })
+                                    }
+                                  />
+                                  <Label>Support these goals</Label>
+                                  <View style={row}>
+                                    {c.nodes.map((n) => (
+                                      <Chip
+                                        key={n.id}
+                                        label={n.title}
+                                        selected={op.value.nodeIds.includes(
+                                          n.id,
+                                        )}
+                                        onPress={() =>
+                                          editReviewed(i, {
+                                            ...op,
+                                            value: {
+                                              ...op.value,
+                                              nodeIds:
+                                                op.value.nodeIds.includes(n.id)
+                                                  ? op.value.nodeIds.filter(
+                                                      (id) => id !== n.id,
+                                                    )
+                                                  : [...op.value.nodeIds, n.id],
+                                            },
+                                          })
+                                        }
+                                      />
+                                    ))}
+                                  </View>
+                                  <Label>
+                                    Weekly schedule edits apply from next
+                                    Monday; historical targets stay unchanged.
+                                  </Label>
+                                </>
+                              )}
+                              {op.type === "habit" && (
+                                <>
+                                  <Field
+                                    label="Habit name"
+                                    value={op.value.title}
+                                    onChangeText={(title) =>
+                                      setProposal({
+                                        ...proposal,
+                                        operations: proposal.operations.map(
+                                          (x, j) =>
+                                            j === i
+                                              ? {
+                                                  ...op,
+                                                  value: { ...op.value, title },
+                                                }
+                                              : x,
+                                        ),
+                                      })
+                                    }
+                                  />
+                                  <Label>
+                                    {op.value.frequency}: {op.value.times}{" "}
+                                    qualifying days per week; minimum{" "}
+                                    {op.value.minimum} {op.value.unit}.
+                                  </Label>
+                                  <Label>
+                                    Starts {op.value.start}. Connected goals:{" "}
+                                    {op.value.nodeIds
+                                      .map(
+                                        (id) =>
+                                          c.nodes.find((n) => n.id === id)
+                                            ?.title ?? "new goal",
+                                      )
+                                      .join(", ") || "standalone"}
+                                    .
+                                  </Label>
+                                </>
+                              )}
+                              {op.type === "break" && (
+                                <>
+                                  <Label>
+                                    {c.nodes.find(
+                                      (n) => n.id === op.value.nodeId,
+                                    )?.title ?? "Journey"}
+                                  </Label>
+                                  <Field
+                                    label="Break starts"
+                                    value={op.value.start}
+                                    onChangeText={(start) =>
+                                      setProposal({
+                                        ...proposal,
+                                        operations: proposal.operations.map(
+                                          (x, j) =>
+                                            j === i
+                                              ? {
+                                                  ...op,
+                                                  value: { ...op.value, start },
+                                                }
+                                              : x,
+                                        ),
+                                      })
+                                    }
+                                  />
+                                  <Field
+                                    label="Break ends (blank for ongoing)"
+                                    value={op.value.end ?? ""}
+                                    onChangeText={(end) =>
+                                      setProposal({
+                                        ...proposal,
+                                        operations: proposal.operations.map(
+                                          (x, j) =>
+                                            j === i
+                                              ? {
+                                                  ...op,
+                                                  value: {
+                                                    ...op.value,
+                                                    end: end || undefined,
+                                                  },
+                                                }
+                                              : x,
+                                        ),
+                                      })
+                                    }
+                                  />
+                                </>
+                              )}
+                              {op.type === "settings" && (
+                                <Label>
+                                  Daily time: {op.value.dailyMinutes} minutes.
+                                  Coaching: {op.value.coaching}. Personalized
+                                  suggestions:{" "}
+                                  {op.value.personalize ? "on" : "off"}. Use
+                                  check-in availability:{" "}
+                                  {op.value.useCheckIns ? "on" : "off"}. Share
+                                  check-in history with AI:{" "}
+                                  {op.value.shareCheckInsWithAI ? "on" : "off"}.
+                                  Retain submitted transcripts:{" "}
+                                  {op.value.retainTranscript ? "on" : "off"}.
+                                </Label>
+                              )}
+                              {op.type === "delete-checkins" && (
+                                <Label>
+                                  Delete all check-ins and remove their contents
+                                  from undo history. Exported copies outside
+                                  this app are unaffected.
+                                </Label>
+                              )}
+                              <Button
+                                label="Remove this change"
+                                variant="ghost"
+                                onPress={() =>
+                                  setProposal({
+                                    ...proposal,
+                                    operations: proposal.operations.filter(
+                                      (_, j) => j !== i,
+                                    ),
+                                  })
+                                }
+                              />
+                            </Card>
+                          ))}
+                        <Button
+                          label={
+                            proposal.operations.some(
+                              (op) => op.type === "node" || op.type === "habit",
+                            )
+                              ? "Create"
+                              : "Save update"
+                          }
+                          loading={busy}
+                          disabled={
+                            !!proposal.questions.length ||
+                            !proposal.operations.length
+                          }
+                          onPress={() =>
+                            run(async () => {
+                              await confirmProposal(proposal);
+                              setConversation([]);
+                              setChatOpen(false);
+                              setChatStep("chat");
+                              setPage(initial);
+                              setEditDetails(false);
+                              setProposal(null);
+                              if (!c.settings.retainTranscript) {
+                                setDraft({ text: "" });
+                                await clearDraft();
+                              }
+                              setNotice("Saved on this device.");
+                            })
+                          }
+                        />
+                        <Button
+                          label="Cancel"
+                          variant="ghost"
+                          onPress={() => {
+                            setProposal(null);
+                            setChatOpen(false);
+                            setChatStep("chat");
+                          }}
+                        />
+                      </Card>
+                    )}
+                  </>
+                )}
+              </ScrollView>
+            )}
+            <ThinkingGlow active={busy} />
+          </KeyboardAvoidingView>
+        </View>
+      </Modal>
+      <ThinkingGlow active={busy && !chatOpen} />
     </>
   );
 }

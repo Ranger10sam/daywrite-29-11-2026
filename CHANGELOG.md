@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-01 — Chat modal and navigation corrections
+
+- Moved conversations into a 90% width/height modal with bubbles, a voice/text composer and an internal draft-review step.
+- Preserved the originating tab when opening, closing or confirming; focus restores each tab’s own view.
+- Added compact paired actions, selected/outline button states, aligned branded headers and default back controls.
+- Added a floating bottom bar, animated icons and reduced-motion-aware tab transitions.
+- Android no-match/speech-timeout results preserve partial text or end quietly instead of surfacing code 7. Native execution requires a rebuild; no Android build was run.
+
+
 ## 2026-12-01 — Conversation-first experience
 
 - Replaced dashboard navigation clutter with a conversation canvas, account-scoped chat drafts, follow-up questions, compact editable reviews and daily next steps.

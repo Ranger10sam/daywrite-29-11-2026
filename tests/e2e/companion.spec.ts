@@ -20,9 +20,7 @@ test("conversation creates a reviewed roadmap, survives restart and exposes focu
   await expect(
     page.getByRole("heading", { name: "Review before saving", exact: true }),
   ).toBeVisible();
-  await page
-    .getByRole("button", { name: "Confirm and save", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await page.goto("/journeys");
   await expect(page.getByText("0 / 12 books", { exact: true })).toBeVisible();
   await page.reload();

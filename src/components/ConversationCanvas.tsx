@@ -65,7 +65,9 @@ export function ConversationCanvas({
   busy,
   question,
   onError,
+  compact = false,
 }: {
+  compact?: boolean;
   text: string;
   onChange: (text: string) => void;
   onSend: () => void;
@@ -111,34 +113,128 @@ export function ConversationCanvas({
       }
     }
   };
-  return (
-    <View style={{ paddingVertical: 24, gap: 20 }}>
-      <Label muted style={{ letterSpacing: 3, fontSize: 11 }}>
-        DAYWRITE / A LITTLE CLOSER
-      </Label>
-      <Label
-        accessibilityRole="header"
+  if (compact)
+    return (
+      <View
         style={{
-          fontSize: 38,
-          lineHeight: 45,
-          fontFamily: "Nunito_700Bold",
-          letterSpacing: -1.5,
+          padding: 12,
+          gap: 6,
+          borderTopWidth: 1,
+          borderTopColor: t.border,
         }}
       >
-        {question || "What’s on your mind?"}
-      </Label>
-      <Label muted>
-        {question
-          ? "We’ll shape the next step together."
-          : "A thought. An ambition. Somewhere you’ve been. Start anywhere."}
-      </Label>
+        <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
+          <TextInput
+            accessibilityLabel="Message Daywrite"
+            placeholder="Message…"
+            placeholderTextColor={t.muted}
+            value={text}
+            onChangeText={onChange}
+            multiline
+            editable={!busy && !listening}
+            style={{
+              flex: 1,
+              minHeight: 44,
+              maxHeight: 110,
+              borderRadius: 20,
+              paddingHorizontal: 14,
+              paddingVertical: 10,
+              color: t.text,
+              backgroundColor: t.surface,
+              fontFamily: "Nunito_500Medium",
+              fontSize: 16,
+              textAlignVertical: "top",
+            }}
+          />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={listening ? "Finish speaking" : "Speak instead"}
+            disabled={busy}
+            onPress={() => {
+              void speak();
+            }}
+            style={{
+              padding: 12,
+              borderRadius: 24,
+              backgroundColor: listening ? t.primary : t.secondary,
+            }}
+          >
+            <Icon name={listening ? "stop" : "mic-outline"} />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Send message"
+            accessibilityState={{ disabled: busy || listening || !text.trim() }}
+            disabled={busy || listening || !text.trim()}
+            onPress={onSend}
+            style={{
+              padding: 12,
+              borderRadius: 24,
+              backgroundColor: t.primary,
+              opacity: busy || listening || !text.trim() ? 0.5 : 1,
+            }}
+          >
+            <Icon name={busy ? "ellipsis-horizontal" : "send"} />
+          </Pressable>
+        </View>
+        {listening && (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+            {[0.4, 0.7, 1, 0.6].map((n, i) => (
+              <View
+                key={i}
+                style={{
+                  width: 3,
+                  height: 4 + Math.max(0, level) * n * 15,
+                  borderRadius: 3,
+                  backgroundColor: t.strong,
+                }}
+              />
+            ))}
+            <Label muted style={{ fontSize: 12 }}>
+              {grace ? `Finishing in ${grace}…` : "Listening…"}
+            </Label>
+          </View>
+        )}
+      </View>
+    );
+  return (
+    <View
+      style={{
+        paddingVertical: compact ? 8 : 18,
+        paddingHorizontal: compact ? 12 : 0,
+        gap: compact ? 8 : 16,
+      }}
+    >
+      {!compact && (
+        <>
+          <Label muted style={{ letterSpacing: 3, fontSize: 11 }}>
+            DAYWRITE / A LITTLE CLOSER
+          </Label>
+          <Label
+            accessibilityRole="header"
+            style={{
+              fontSize: 38,
+              lineHeight: 45,
+              fontFamily: "Nunito_700Bold",
+              letterSpacing: -1.5,
+            }}
+          >
+            {question || "What’s on your mind?"}
+          </Label>
+          <Label muted>
+            {question
+              ? "We’ll shape the next step together."
+              : "A thought. An ambition. Somewhere you’ve been. Start anywhere."}
+          </Label>
+        </>
+      )}
       <View
         style={{
           borderWidth: 1,
           borderColor: t.border,
-          borderRadius: 28,
+          borderRadius: compact ? 22 : 24,
           backgroundColor: t.surface,
-          padding: 20,
+          padding: compact ? 12 : 18,
         }}
       >
         <TextInput
@@ -152,9 +248,10 @@ export function ConversationCanvas({
           style={{
             color: t.text,
             fontFamily: "Nunito_500Medium",
-            fontSize: 20,
-            lineHeight: 29,
-            minHeight: 130,
+            fontSize: compact ? 16 : 19,
+            lineHeight: compact ? 23 : 28,
+            minHeight: compact ? 44 : 100,
+            maxHeight: compact ? 110 : 220,
             textAlignVertical: "top",
           }}
         />
@@ -163,7 +260,7 @@ export function ConversationCanvas({
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "space-between",
-            marginTop: 16,
+            marginTop: compact ? 6 : 12,
           }}
         >
           <Pressable
@@ -176,7 +273,7 @@ export function ConversationCanvas({
             style={{
               backgroundColor: t.secondary,
               borderRadius: 30,
-              padding: 16,
+              padding: 12,
             }}
           >
             <Icon name={listening ? "stop" : "mic-outline"} />
@@ -198,7 +295,9 @@ export function ConversationCanvas({
               ))}
             </View>
           ) : (
-            <Label muted>Make room for a small beginning.</Label>
+            <Label muted>
+              {compact ? "Voice or text" : "Make room for a small beginning."}
+            </Label>
           )}
         </View>
       </View>
@@ -210,16 +309,19 @@ export function ConversationCanvas({
         </Label>
       )}
       <Button
-        label={busy ? "Connecting the dots…" : "Continue"}
+        label={busy ? "Thinking…" : compact ? "Send" : "Continue"}
         onPress={onSend}
         disabled={!text.trim() || listening || busy}
         loading={busy}
       />
-      <Label muted style={{ fontSize: 12, lineHeight: 18 }}>
-        Continue sends this message, including any feelings you choose to share,
-        to AI for a review draft. Nothing is logged until you confirm. Voice
-        uses your device’s speech service; audio may be processed remotely.
-      </Label>
+      {!compact && (
+        <Label muted style={{ fontSize: 12, lineHeight: 18 }}>
+          Continue sends this message, including any feelings you choose to
+          share, to AI for a review draft. Nothing is logged until you confirm.
+          Voice uses your device’s speech service; audio may be processed
+          remotely.
+        </Label>
+      )}
     </View>
   );
 }

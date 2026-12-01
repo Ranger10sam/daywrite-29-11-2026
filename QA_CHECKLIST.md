@@ -106,3 +106,9 @@ Browser screenshots include output/playwright/calendar-mobile.png and output/pla
 - TypeScript, lint, build-configuration checks and interpreter Deno type-check executed; final outcomes reported in the change summary.
 - Browser webview attachment timed out. The updated browser journey is committed but not claimed as executed.
 - No APK/AAB, Gradle build or physical speech test performed at the owner’s request. Platform speech timing can vary.
+
+## Modal/navigation corrections — 2026-12-01
+
+- All 219 regression tests passed. TypeScript and lint checks executed for the revised modal, controls and navigation.
+- Browser scenario updated for the Create action; browser interaction and native code-7 behavior remain unverified on hardware.
+- No Android build performed.

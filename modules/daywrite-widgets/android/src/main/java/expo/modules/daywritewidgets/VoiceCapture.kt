@@ -45,6 +45,8 @@ class VoiceCapture(private val emit: (Map<String, Any>) -> Unit = {}) {
             val callback = pending
             cleanup()
             callback?.resolve(partial)
+          } else if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
+            val callback=pending;cleanup();callback?.resolve("")
           } else fail(voiceErrorMessage(error))
         }
         override fun onResults(results: Bundle?) {

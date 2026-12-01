@@ -1,7 +1,15 @@
-import { ComponentProps, PropsWithChildren, useEffect, useState } from "react";
+import {
+  Children,
+  isValidElement,
+  ComponentProps,
+  PropsWithChildren,
+  useEffect,
+  useState,
+} from "react";
 import { useToast } from "./Toast";
 import {
   ActivityIndicator,
+  Image,
   Alert,
   Platform,
   Pressable,
@@ -72,7 +80,7 @@ export function Title({
   return (
     <Text
       accessibilityRole="header"
-      style={[styles.title, { color: t.text, fontSize: small ? 25 : 34 }]}
+      style={[styles.title, { color: t.text, fontSize: small ? 21 : 29 }]}
     >
       {children}
     </Text>
@@ -82,7 +90,7 @@ export function Screen({
   children,
   title,
   subtitle,
-  back = false,
+  back = true,
   action,
   scroll = true,
 }: PropsWithChildren<{
@@ -95,6 +103,24 @@ export function Screen({
   const t = useTheme();
   const body = (
     <View style={styles.content}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 8,
+          marginBottom: 14,
+        }}
+      >
+        <Image
+          source={require("../../assets/brand/icon.png")}
+          style={{ width: 26, height: 26, borderRadius: 7 }}
+        />
+        <Label
+          style={{ fontFamily: "Nunito_800ExtraBold", letterSpacing: -0.5 }}
+        >
+          Daywrite
+        </Label>
+      </View>
       {(title || back) && (
         <View style={styles.header}>
           {back && (
@@ -131,7 +157,7 @@ export function Screen({
       {scroll ? (
         <ScrollView
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ flexGrow: 1, paddingBottom: 40 }}
+          contentContainerStyle={{ flexGrow: 1, paddingBottom: 112 }}
         >
           {body}
         </ScrollView>
@@ -165,7 +191,7 @@ export function Card({
         style,
       ]}
     >
-      {children}
+      {compactActions(children)}
     </AnimatedPressable>
   ) : (
     <Animated.View
@@ -176,7 +202,7 @@ export function Card({
         style,
       ]}
     >
-      {children}
+      {compactActions(children)}
     </Animated.View>
   );
 }
@@ -188,18 +214,21 @@ export function Button({
   disabled = false,
   loading = false,
   style,
+  selected = false,
 }: {
   label: string;
   onPress: () => unknown | Promise<unknown>;
   icon?: IconName;
-  variant?: "primary" | "secondary" | "ghost" | "danger";
+  variant?: "primary" | "secondary" | "ghost" | "danger" | "outline";
+  selected?: boolean;
   disabled?: boolean;
   loading?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const t = useTheme();
-  const foreground =
-    variant === "danger"
+  const foreground = selected
+    ? t.surface
+    : variant === "danger"
       ? "#B33D48"
       : variant === "primary"
         ? t.onPrimary
@@ -208,7 +237,11 @@ export function Button({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled: disabled || loading, busy: loading }}
+      accessibilityState={{
+        disabled: disabled || loading,
+        busy: loading,
+        selected,
+      }}
       disabled={disabled || loading}
       onPress={() => {
         if (Platform.OS !== "web")
@@ -218,15 +251,19 @@ export function Button({
       style={({ pressed }) => [
         styles.button,
         {
-          backgroundColor:
-            variant === "primary"
+          backgroundColor: selected
+            ? t.strong
+            : variant === "primary"
               ? t.primary
               : variant === "secondary"
                 ? t.secondary
                 : variant === "danger"
                   ? "#FBE8E8"
                   : "transparent",
-          borderColor: variant === "secondary" ? t.border : "transparent",
+          borderColor:
+            variant === "secondary" || variant === "outline"
+              ? t.border
+              : "transparent",
           borderWidth: 1,
           opacity: disabled || loading ? 0.5 : pressed ? 0.75 : 1,
         },
@@ -242,7 +279,9 @@ export function Button({
         style={{
           fontFamily: "Nunito_700Bold",
           color: foreground,
-          textAlign: "center",
+          textAlign: "left",
+          fontSize: 14,
+          flexShrink: 1,
         }}
       >
         {label}
@@ -430,7 +469,10 @@ export function useTask() {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const run = async (fn: () => unknown | Promise<unknown>, successMessage?: string) => {
+  const run = async (
+    fn: () => unknown | Promise<unknown>,
+    successMessage?: string,
+  ) => {
     setBusy(true);
     setError("");
     try {
@@ -498,7 +540,13 @@ export const styles = StyleSheet.create({
     letterSpacing: -1.1,
     lineHeight: 42,
   },
-  card: { borderWidth: 1, borderRadius: 24, padding: 20, gap: 10 },
+  card: {
+    borderWidth: 0,
+    borderBottomWidth: 1,
+    borderRadius: 10,
+    padding: 14,
+    gap: 9,
+  },
   chip: {
     minHeight: 44,
     borderRadius: 14,
@@ -511,21 +559,21 @@ export const styles = StyleSheet.create({
     gap: 6,
   },
   button: {
-    minHeight: 50,
+    minHeight: 44,
     borderRadius: 16,
-    paddingHorizontal: 18,
-    paddingVertical: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: 9,
+    justifyContent: "flex-start",
+    gap: 8,
   },
   input: {
     minHeight: 52,
     borderWidth: 1,
     borderRadius: 14,
     paddingHorizontal: 15,
-    paddingVertical: 12,
+    paddingVertical: 10,
     fontFamily: "Nunito_500Medium",
     fontSize: 16,
   },
@@ -552,3 +600,36 @@ export const styles = StyleSheet.create({
   },
   divider: { height: 1, marginVertical: 12 },
 });
+
+function compactActions(children: React.ReactNode) {
+  const items = Children.toArray(children);
+  const output: React.ReactNode[] = [];
+  for (let i = 0; i < items.length; i++) {
+    const child = items[i];
+    if (isValidElement(child) && child.type === Button) {
+      const group: React.ReactNode[] = [child];
+      while (i + 1 < items.length) {
+        const next = items[i + 1];
+        if (!isValidElement(next) || next.type !== Button) break;
+        group.push(next);
+        i++;
+      }
+      output.push(
+        <View
+          key={`actions-${i}`}
+          style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}
+        >
+          {group.map((button, index) => (
+            <View
+              key={index}
+              style={{ width: group.length > 1 ? "48%" : "100%" }}
+            >
+              {button}
+            </View>
+          ))}
+        </View>,
+      );
+    } else output.push(child);
+  }
+  return output;
+}

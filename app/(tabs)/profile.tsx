@@ -63,25 +63,27 @@ export default function Profile() {
   if (!section)
     return (
       <Screen title="Settings" subtitle="Make Daywrite feel like you.">
-        {[
-          ["account", "Account & membership"],
-          ["daily", "Your daily rhythm"],
-          ["appearance", "Appearance"],
-          ["privacy", "Privacy & your data"],
-        ].map(([id, label]) => (
-          <Card key={id}>
-            <Button
-              label={label!}
-              variant="ghost"
-              onPress={() =>
-                router.push({
-                  pathname: "/(tabs)/profile",
-                  params: { section: id },
-                })
-              }
-            />
-          </Card>
-        ))}
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          {[
+            ["account", "Account & membership"],
+            ["daily", "Your daily rhythm"],
+            ["appearance", "Appearance"],
+            ["privacy", "Privacy & your data"],
+          ].map(([id, label]) => (
+            <Card key={id} style={{ width: "48%" }}>
+              <Button
+                label={label!}
+                variant="ghost"
+                onPress={() =>
+                  router.push({
+                    pathname: "/(tabs)/profile",
+                    params: { section: id },
+                  })
+                }
+              />
+            </Card>
+          ))}
+        </View>
         <Button
           label="Companion preferences"
           variant="secondary"
