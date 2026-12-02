@@ -1,6 +1,11 @@
 import type { ExpoConfig } from "expo/config";
+import { copyFile, mkdir } from "node:fs/promises";
+import path from "node:path";
 import {
+  AndroidConfig,
   type ConfigPlugin,
+  withAndroidManifest,
+  withDangerousMod,
   withAppBuildGradle,
   withProjectBuildGradle,
   withSettingsGradle,
@@ -96,7 +101,7 @@ const config: ExpoConfig = {
     "expo-secure-store",
     [
       "expo-notifications",
-      { icon: "./assets/brand/notification-icon.png", color: "#345849" },
+      { icon: "./assets/brand/ic_notification.png", color: "#345849" },
     ],
     "expo-font",
     [
@@ -180,6 +185,52 @@ const withNamespaceAwareAutolinking: ConfigPlugin = (expoConfig) =>
     return settings;
   });
 
+const withNotificationIcon: ConfigPlugin = (expoConfig) => {
+  const result = withAndroidManifest(expoConfig, (mod) => {
+    const application = AndroidConfig.Manifest.getMainApplicationOrThrow(
+      mod.modResults,
+    );
+    for (const name of [
+      "com.google.firebase.messaging.default_notification_icon",
+      "expo.modules.notifications.default_notification_icon",
+    ]) {
+      AndroidConfig.Manifest.addMetaDataItemToMainApplication(
+        application,
+        name,
+        "@drawable/ic_notification",
+        "resource",
+      );
+    }
+    return mod;
+  });
+  return withDangerousMod(result, [
+    "android",
+    async (mod) => {
+      const directory = path.join(
+        mod.modRequest.platformProjectRoot,
+        "app",
+        "src",
+        "main",
+        "res",
+        "drawable",
+      );
+      await mkdir(directory, { recursive: true });
+      await copyFile(
+        path.join(
+          mod.modRequest.projectRoot,
+          "assets",
+          "brand",
+          "ic_notification.png",
+        ),
+        path.join(directory, "ic_notification.png"),
+      );
+      return mod;
+    },
+  ]);
+};
+
 export default withNamespaceAwareAutolinking(
-  withUploadKeySigning(withWindowsNativeObjectPaths(config)),
+  withUploadKeySigning(
+    withWindowsNativeObjectPaths(withNotificationIcon(config)),
+  ),
 );

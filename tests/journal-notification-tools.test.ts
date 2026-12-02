@@ -13,6 +13,8 @@ const mock = vi.hoisted(() => ({
   schedule: vi.fn(),
   cancel: vi.fn(),
   handler: vi.fn(),
+  setChannel: vi.fn(),
+  requestPermissions: vi.fn(),
 }));
 vi.mock("react-native", () => ({
   Platform: { OS: "android" },
@@ -24,7 +26,9 @@ vi.mock("../src/services/notifications", () => ({
 vi.mock("expo-notifications", () => ({
   getPermissionsAsync: mock.permissions,
   getNotificationChannelAsync: mock.channel,
-  AndroidImportance: { NONE: 0 },
+  AndroidImportance: { NONE: 0, DEFAULT: 3 },
+  setNotificationChannelAsync: mock.setChannel,
+  requestPermissionsAsync: mock.requestPermissions,
   scheduleNotificationAsync: mock.schedule,
   cancelScheduledNotificationAsync: mock.cancel,
   setNotificationHandler: mock.handler,
@@ -36,6 +40,20 @@ beforeEach(() => {
   mock.permissions.mockResolvedValue({ granted: true, canAskAgain: true });
   mock.channel.mockResolvedValue({ importance: 3 });
   mock.request.mockResolvedValue(true);
+  mock.requestPermissions.mockResolvedValue({ granted: true });
+});
+it("uses the system channel sound without treating default as a custom filename", async () => {
+  const { notificationService } =
+    await vi.importActual<typeof import("../src/services/notifications")>(
+      "../src/services/notifications",
+    );
+  expect(await notificationService.requestPermission()).toBe(true);
+  expect(mock.setChannel).toHaveBeenCalledWith(
+    "daywrite-gentle",
+    expect.objectContaining({ name: "Gentle reminders", importance: 3 }),
+  );
+  expect(mock.setChannel.mock.calls[0]?.[1]).not.toHaveProperty("sound");
+  expect(mock.requestPermissions).toHaveBeenCalledOnce();
 });
 it("detects a blocked reminder channel even with app permission", async () => {
   mock.channel.mockResolvedValue({ importance: 0 });

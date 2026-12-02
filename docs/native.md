@@ -221,3 +221,10 @@ still depends on the device's recognizer, which may not provide partial results.
 Rebuild the native client after pulling this revamp. On a correctly configured Android development machine, regenerate/review native configuration with `npx expo prebuild --platform android --no-install`, then use `npm run dev:android`. Inspect the merged app manifest to ensure an old generated `tools:node="remove"` entry is not still blocking RECORD_AUDIO. Do not delete customized native sources to resolve that. A fresh checkout generates the new configuration directly. Normal daily work remains `npm run dev` after installing the updated client.
 
 Widget snapshots include roadmap outcomes and optional suggested guidance with home deep links. They do not count unaccepted suggestions as completed sessions. Companion reminders share notification/quiet-hour controls and respect paused roadmaps and shared capacity. Verify microphone behavior, recognizer callbacks, process/background cleanup, widget rendering and permissions on real hardware. This workspace has Java but no configured Android SDK; no native build/device verification is claimed for the revamp.
+# Notification small icon
+
+Local and Firebase notifications use `ic_notification`, a white silhouette on a
+transparent background. Its source is `assets/brand/ic_notification.png`;
+the Expo config preserves the resource and both Android manifest defaults during
+prebuild. Changes to this native icon require rebuilding and reinstalling the app.
+

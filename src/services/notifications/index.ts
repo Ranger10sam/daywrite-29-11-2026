@@ -23,7 +23,6 @@ export const notificationService = {
         name: "Gentle reminders",
         importance: Notifications.AndroidImportance.DEFAULT,
         vibrationPattern: [0, 100],
-        sound: "default",
       });
     return (await Notifications.requestPermissionsAsync()).granted;
   },
