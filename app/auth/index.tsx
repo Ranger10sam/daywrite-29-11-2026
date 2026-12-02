@@ -15,6 +15,10 @@ export default function Auth() {
   return (
     <JournalScreen back title="A space for your words.">
       <JListText style={s.heading}>Come as you are.</JListText>
+      <JListText>
+        Sign in with Google to use free AI reflections. Your journal is saved in
+        your account’s space on this device.
+      </JListText>
       <JListText style={{ color: c.muted }}>
         Continue with Google to create your account or return to it. Each
         account has its own private journal on this device.

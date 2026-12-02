@@ -22,7 +22,8 @@ export const ReflectionSchema = z.object({
   summary: z.string().max(2000),
   mood: z.enum(moods).nullable(),
   emotions: z.array(z.string().max(60)).max(8),
-  events: z.array(z.string().max(500)).max(10),
+  // Private saves keep the complete entry in What happened without truncation.
+  events: z.array(z.string().max(8000)).max(10),
   learnings: z.array(z.string().max(500)).max(8),
 });
 export const EntrySchema = ReflectionSchema.extend({
@@ -79,15 +80,11 @@ export function privateReflection(
   mood: Entry["mood"],
 ): Reflection {
   return {
-    title:
-      text
-        .trim()
-        .split(/[.!?\n]/)[0]!
-        .slice(0, 100) || "A moment from today",
+    title: "A moment from today",
     summary: "",
     mood,
-    emotions: [],
-    events: [],
+    emotions: mood ? [mood] : [],
+    events: text.trim() ? [text.trim()] : [],
     learnings: [],
   };
 }

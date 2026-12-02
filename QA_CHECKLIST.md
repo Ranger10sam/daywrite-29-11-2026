@@ -2,6 +2,13 @@
 
 Evidence labels: **local** means actually executed in this workspace; **mocked** means a platform/provider boundary was replaced; **device/external** requires the actual named environment. A mock test does not verify the corresponding real integration.
 
+## Private entry mapping and sign-in discovery — 2026-12-02
+
+- TypeScript, ESLint and the affected Edge Function Deno check passed. Full Vitest execution passed 257 tests and exposed one obsolete SQLite title expectation; after updating that expectation and checking persisted events, all 15 tests in the two affected journal suites passed (258 tests now covered in total).
+- Added a regression case for all 8,000 input characters landing in What happened with the selected mood also filling emotions; unchanged old entries are not migrated or rewritten. Browser regression assertions were updated for private review fields and settings breadcrumbs but not executed.
+- Sign-in banners react to session restoration and auth changes, use static press feedback, and lead to the existing Google-only sign-in flow. The copy does not promise journal cloud sync or unlimited AI usage; those capabilities were not added.
+- Actual browser rendering, native visual checks and Google sign-in remain unverified for this change. No Android build, deployment, environment or signing-file changes.
+
 ## Notification access and delivery diagnostics — 2026-12-01
 
 - TypeScript and ESLint passed; all 257 tests in 29 files passed. Four new tests mock native permission/channel status, permanent denial/settings routing, non-repeating 5/15-second delivery requests, foreground handler registration and diagnostic-only cancellation.

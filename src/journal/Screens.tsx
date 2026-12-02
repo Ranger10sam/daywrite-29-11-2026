@@ -16,6 +16,7 @@ import {
   JournalTransition,
 } from "./ui";
 import { useJournal } from "./store";
+import { SignInBanner } from "./SignInBanner";
 import { NotificationSettings } from "./NotificationSettings";
 import { SpacesPanel } from "./SpacesPanel";
 import { JournalEditor } from "./Editor";
@@ -159,6 +160,7 @@ const JournalHomeContent = memo(function JournalHomeContent({
   const todayEntries = entries.filter((e) => e.date === today);
   return (
     <JournalScreen>
+      <SignInBanner />
       <View style={{ gap: 8 }}>
         <JListText style={{ color: c.muted }}>
           {greeting}, {p.displayName || googleName || "friend"}
@@ -571,10 +573,12 @@ export function JournalSettings() {
   };
   return (
     <JournalScreen
-      title={section || "A space that feels like you."}
+      title={section ? undefined : "A space that feels like you."}
+      breadcrumb={section ? `Settings / ${section}` : undefined}
       back={!!section}
       onBack={() => setSection("")}
     >
+      <SignInBanner />
       {!section ? (
         <>
           <View

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-02 — Private entry mapping and sign-in discovery
+
+- Private reviews use a neutral editable title, put the complete input in What happened, and copy the selected mood into mood/emotions without AI inference.
+- Added compact pastel Google sign-in invitations to Home and Settings, hidden for authenticated sessions. Copy explains free AI reflections and accurately describes device-local account journals.
+- Nested settings use smaller, tappable Settings / Section breadcrumbs with back navigation preserved.
+
 ## 2026-12-01 — Notification access and delivery tests
 
 - Added a dismissible launch/background-return prompt when native app permission or Android's reminder channel is disabled; enable routes to the system prompt or app settings as appropriate.

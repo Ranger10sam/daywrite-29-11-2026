@@ -140,7 +140,13 @@ test("journal private review, calendar logs, reload and focused settings", async
     .click();
   await expect(
     page.getByRole("textbox", { name: "A title", exact: true }),
-  ).toHaveValue("I walked in the park");
+  ).toHaveValue("A moment from today");
+  await expect(
+    page.getByRole("textbox", {
+      name: "What happened · one per line",
+      exact: true,
+    }),
+  ).toHaveValue("I walked in the park. I learned to slow down.");
   await page
     .getByRole("button", { name: "Save to journal", exact: true })
     .click();
@@ -372,7 +378,7 @@ test("floating tabs stay centered and rapid switching does not hide scenes", asy
   for (const name of ["Appearance", "Privacy", "Account", "About Daywrite"]) {
     await page.getByRole("button", { name, exact: true }).click();
     await expect(
-      page.getByRole("heading", { name, exact: true }),
+      page.getByRole("heading", { name: `Settings / ${name}`, exact: true }),
     ).toBeVisible();
     await page.getByRole("button", { name: "Go back", exact: true }).click();
     await expect(

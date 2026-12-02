@@ -54,7 +54,8 @@ it("persists journals with parameter binding and owner-scoped identities in actu
   await writeEntry({ ...entry(a), title: "Updated" });
   expect(await readEntries(a)).toHaveLength(1);
   expect((await readEntries(a))[0]?.title).toBe("Updated");
-  expect((await readEntries(b))[0]?.title).toBe("A quiet day");
+  expect((await readEntries(b))[0]?.title).toBe("A moment from today");
+  expect((await readEntries(b))[0]?.events).toEqual(["A quiet day."]);
   await removeEntry(a, a);
   expect(await readEntries(a)).toEqual([]);
   expect(await readEntries(b)).toHaveLength(1);

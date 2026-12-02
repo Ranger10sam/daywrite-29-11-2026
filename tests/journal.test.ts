@@ -124,13 +124,13 @@ describe("journal MVP", () => {
     await clearEntries(other);
     expect(await readSummaries(other)).toEqual([]);
   });
-  it("does not invent emotions, events or lessons in a private entry", () => {
+  it("places private writing in events without inventing emotions or lessons", () => {
     expect(privateReflection("I took a walk.", null)).toEqual({
-      title: "I took a walk",
+      title: "A moment from today",
       summary: "",
       mood: null,
       emotions: [],
-      events: [],
+      events: ["I took a walk."],
       learnings: [],
     });
   });
@@ -138,6 +138,15 @@ describe("journal MVP", () => {
     const e = entry();
     await writeEntry(e);
     expect((await readEntries(owner))[0]).toEqual(e);
+  });
+  it("fills private emotions from the chosen mood and preserves long writing in What happened", () => {
+    const text = "A".repeat(8000);
+    const reflection = privateReflection(text, "joyful");
+    expect(reflection.title).toBe("A moment from today");
+    expect(reflection.mood).toBe("joyful");
+    expect(reflection.emotions).toEqual(["joyful"]);
+    expect(reflection.events).toEqual([text]);
+    expect(ReflectionSchema.safeParse(reflection).success).toBe(true);
   });
   it("updates a stable entry id instead of duplicating repeated saves", async () => {
     const e = entry();

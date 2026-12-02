@@ -212,7 +212,13 @@ export function JournalScreen({
   title,
   back,
   onBack,
-}: PropsWithChildren<{ title?: string; back?: boolean; onBack?: () => void }>) {
+  breadcrumb,
+}: PropsWithChildren<{
+  title?: string;
+  back?: boolean;
+  onBack?: () => void;
+  breadcrumb?: string;
+}>) {
   const c = useJournalColors();
   const focused = useIsFocused();
   return (
@@ -271,7 +277,28 @@ export function JournalScreen({
             A LITTLE SPACE FOR YOU
           </JListText>
         </View>
-        {!!title && (
+        {!!breadcrumb && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Back to Settings"
+            onPress={onBack}
+            android_ripple={{ color: "#858BB025" }}
+            style={{ alignSelf: "flex-start", paddingVertical: 4 }}
+          >
+            <JListText
+              accessibilityRole="header"
+              style={{
+                fontSize: 14,
+                lineHeight: 21,
+                color: c.muted,
+                fontFamily: "Nunito_700Bold",
+              }}
+            >
+              {breadcrumb}
+            </JListText>
+          </Pressable>
+        )}
+        {!!title && !breadcrumb && (
           <JListText
             accessibilityRole="header"
             style={{
