@@ -64,3 +64,6 @@ verify_jwt = false
 # Journal endpoint independently validates the caller with Auth.getUser().
 [functions.interpret-journal]
 verify_jwt = false
+
+[functions.journal-delivery]
+verify_jwt = false

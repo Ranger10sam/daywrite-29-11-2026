@@ -92,6 +92,15 @@ open class DaywriteWidget(private val kind: String) : AppWidgetProvider() {
         progress = if (todayMissions.isNotEmpty()) completed * 100 / todayMissions.size else 0
       }
     }
+    val journal = snapshot.optJSONObject("journal")
+    if (journal != null || snapshot.length() == 0) {
+      val pages = if (journal?.optString("date") == today) (journal?.optInt("pages") ?: 0) else 0
+      views.setTextViewText(R.id.eyebrow, "TODAY'S JOURNAL")
+      views.setTextViewText(R.id.title, if (pages == 0) "A page for your day" else if (pages == 1) "1 page today" else "$pages pages today")
+      views.setTextViewText(R.id.detail, "Open Daywrite to write or revisit your day.")
+      progress = if (pages > 0) 100 else 0
+      link = "daywrite://"
+    }
     views.setProgressBar(R.id.progress, 100, progress, false)
     val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link)).apply { setPackage(context.packageName); flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP }
     val pending = PendingIntent.getActivity(context, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)

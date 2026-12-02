@@ -14,6 +14,7 @@ let snapshotQueue: Promise<unknown> = Promise.resolve();
 let snapshotRevision = 0;
 
 export interface WidgetSnapshot {
+  journal?: { date: string; pages: number };
   guidance?: { title: string; minutes: number; url: string };
   companionSummary?: string;
   version: 1;
@@ -41,6 +42,26 @@ export interface WidgetSnapshot {
     minutes: number;
     status: string;
   }[];
+}
+export function buildJournalWidget(
+  date: string,
+  timezone: string,
+  entries: { date: string }[],
+): WidgetSnapshot {
+  return {
+    version: 1,
+    timezone,
+    updatedAt: new Date().toISOString(),
+    selectedJourneyId: null,
+    pro: false,
+    proExpiresAt: null,
+    journeys: [],
+    missions: [],
+    journal: {
+      date,
+      pages: entries.filter((entry) => entry.date === date).length,
+    },
+  };
 }
 export function buildWidgetSnapshot(
   journeys: Journey[],

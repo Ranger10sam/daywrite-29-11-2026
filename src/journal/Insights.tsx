@@ -103,7 +103,8 @@ export function JournalInsights() {
           your AI provider for a recap and one hopeful thought for tomorrow. If
           the app is closed then, recaps for the last {AUTO_RECAP_DAYS} days are
           created the next time you open it. Requires sign-in; no audio is sent.
-          Turn this off to keep pages on this device only.
+          Turn this off to stop automatic recaps in the app. Cloud backup and
+          email delivery are managed in Settings.
         </JListText>
       </View>
       {!!journal.summarizing && (

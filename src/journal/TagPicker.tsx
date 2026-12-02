@@ -1,19 +1,22 @@
 import { useState } from "react";
-import { Pressable, TextInput, View } from "react-native";
+import { Platform, Pressable, ScrollView, TextInput, View } from "react-native";
 import { normalizeTags } from "./tags";
-import { JListText, useJournalColors } from "./ui";
+import { JournalModal, JAction, JListText, useJournalColors } from "./ui";
 export function TagPicker({
   value,
   existing,
   onChange,
   disabled = false,
+  focused = false,
 }: {
   value: string[];
   existing: string[];
   onChange: (tags: string[]) => void;
   disabled?: boolean;
+  focused?: boolean;
 }) {
   const c = useJournalColors();
+  const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const candidate = normalizeTags([query])[0];
   const suggestions = [...new Set(existing)]
@@ -25,6 +28,40 @@ export function TagPicker({
     onChange(normalizeTags([...value, tag]));
     setQuery("");
   };
+  if (Platform.OS === "android" && !focused)
+    return (
+      <View style={{ gap: 8 }}>
+        <JListText style={{ fontFamily: "Nunito_700Bold" }}>Tags</JListText>
+        {!!value.length && <JListText>{value.join(" · ")}</JListText>}
+        <JAction
+          label="Add or edit tags"
+          secondary
+          disabled={disabled}
+          onPress={() => setOpen(true)}
+        />
+        {open && (
+          <JournalModal
+            title="Add or edit tags"
+            keyboardFocus
+            onClose={() => setOpen(false)}
+          >
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ padding: 16, gap: 16 }}
+            >
+              <TagPicker
+                value={value}
+                existing={existing}
+                onChange={onChange}
+                disabled={disabled}
+                focused
+              />
+              <JAction label="Done" onPress={() => setOpen(false)} />
+            </ScrollView>
+          </JournalModal>
+        )}
+      </View>
+    );
   return (
     <View style={{ gap: 10 }}>
       <JListText style={{ fontFamily: "Nunito_700Bold" }}>Tags</JListText>
@@ -49,6 +86,7 @@ export function TagPicker({
       </View>
       <TextInput
         accessibilityLabel="Add tags"
+        autoFocus={focused}
         placeholder="Find a tag or create your own"
         placeholderTextColor={c.muted}
         editable={!disabled && value.length < 12}

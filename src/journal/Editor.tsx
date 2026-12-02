@@ -1,3 +1,4 @@
+import { FocusedTextField } from "./FocusedTextField";
 import { FeedbackToast } from "./FeedbackToast";
 import { ZodError } from "zod";
 import { useEffect, useRef, useState } from "react";
@@ -187,7 +188,7 @@ export function JournalEditor({
         contentContainerStyle={{ padding: 22, gap: 20 }}
       >
         <JListText style={{ color: c.muted, fontSize: 12 }}>
-          {date} · {preferences.timezone} · SAVED ON THIS DEVICE
+          {date} · {preferences.timezone} · YOUR JOURNAL
         </JListText>
         <JournalTransition changeKey={review ? "review" : "writing"}>
           {!review ? (
@@ -203,7 +204,7 @@ export function JournalEditor({
                   "What happened? What stayed with you? There’s no right way to begin."}
               </JListText>
               <MoodPicker value={feeling} onChange={setFeeling} />
-              <TextInput
+              <FocusedTextField
                 accessibilityLabel="Your journal entry"
                 multiline
                 placeholder={starter || "Today, I noticed…"}

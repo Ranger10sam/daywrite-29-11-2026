@@ -150,6 +150,7 @@ export function JournalModal({
   onBack,
   busy = false,
   compact = false,
+  keyboardFocus = false,
 }: PropsWithChildren<{
   visible?: boolean;
   onClose: () => void;
@@ -157,6 +158,7 @@ export function JournalModal({
   onBack?: () => void;
   busy?: boolean;
   compact?: boolean;
+  keyboardFocus?: boolean;
 }>) {
   const c = useJournalColors();
   const motion = useJournalMotion();
@@ -166,7 +168,7 @@ export function JournalModal({
       visible={visible}
       transparent
       animationType={motion ? "fade" : "none"}
-      statusBarTranslucent
+      statusBarTranslucent={!keyboardFocus}
       onRequestClose={() => {
         if (!busy) (onBack || onClose)();
       }}
@@ -176,15 +178,15 @@ export function JournalModal({
           flex: 1,
           backgroundColor: "rgba(12,14,24,0.76)",
           paddingHorizontal: 20,
-          paddingTop: Math.max(insets.top, 24),
-          paddingBottom: Math.max(insets.bottom, 24),
+          paddingTop: keyboardFocus ? 10 : Math.max(insets.top, 24),
+          paddingBottom: keyboardFocus ? 10 : Math.max(insets.bottom, 24),
           justifyContent: "center",
           alignItems: "center",
         }}
       >
         <KeyboardAvoidingView
           testID="journal-modal-panel"
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
           style={{
             width: "100%",
             maxWidth: 600,
@@ -259,11 +261,13 @@ export function JournalScreen({
   back,
   onBack,
   breadcrumb,
+  hideBrand = false,
 }: PropsWithChildren<{
   title?: string;
   back?: boolean;
   onBack?: () => void;
   breadcrumb?: string;
+  hideBrand?: boolean;
 }>) {
   const c = useJournalColors();
   const focused = useIsFocused();
@@ -286,43 +290,45 @@ export function JournalScreen({
           alignSelf: "center",
         }}
       >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 9 }}>
-          {back && (
-            <Pressable
-              android_ripple={{ color: "#858BB025" }}
-              accessibilityRole="button"
-              accessibilityLabel="Go back"
-              onPress={
-                onBack ||
-                (() =>
-                  router.canGoBack()
-                    ? router.back()
-                    : router.replace("/(tabs)"))
-              }
-              style={{ padding: 10, marginLeft: -10 }}
+        {!hideBrand && (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 9 }}>
+            {back && (
+              <Pressable
+                android_ripple={{ color: "#858BB025" }}
+                accessibilityRole="button"
+                accessibilityLabel="Go back"
+                onPress={
+                  onBack ||
+                  (() =>
+                    router.canGoBack()
+                      ? router.back()
+                      : router.replace("/(tabs)"))
+                }
+                style={{ padding: 10, marginLeft: -10 }}
+              >
+                <AppIcon name="back" size={23} color={c.ink} />
+              </Pressable>
+            )}
+            <Image
+              source={require("../../assets/brand/icon.png")}
+              style={{ width: 29, height: 29, borderRadius: 10 }}
+            />
+            <JListText
+              style={{
+                fontFamily: "Nunito_800ExtraBold",
+                fontSize: 18,
+                letterSpacing: -0.5,
+              }}
             >
-              <AppIcon name="back" size={23} color={c.ink} />
-            </Pressable>
-          )}
-          <Image
-            source={require("../../assets/brand/icon.png")}
-            style={{ width: 29, height: 29, borderRadius: 10 }}
-          />
-          <JListText
-            style={{
-              fontFamily: "Nunito_800ExtraBold",
-              fontSize: 18,
-              letterSpacing: -0.5,
-            }}
-          >
-            Daywrite
-          </JListText>
-          <JListText
-            style={{ marginLeft: "auto", fontSize: 11, color: c.muted }}
-          >
-            A LITTLE SPACE FOR YOU
-          </JListText>
-        </View>
+              Daywrite
+            </JListText>
+            <JListText
+              style={{ marginLeft: "auto", fontSize: 11, color: c.muted }}
+            >
+              A LITTLE SPACE FOR YOU
+            </JListText>
+          </View>
+        )}
         {!!breadcrumb && (
           <Pressable
             accessibilityRole="button"

@@ -1,3 +1,4 @@
+import { saveJournalProfile } from "../src/journal/cloud";
 import { FeedbackToast } from "../src/journal/FeedbackToast";
 import { useState } from "react";
 import { TextInput, View } from "react-native";
@@ -61,8 +62,18 @@ export default function Welcome() {
           void useDaywriteStore
             .getState()
             .updatePreferences({ displayName: name.trim(), onboarded: true })
-            .then(() => router.replace("/(tabs)"))
-            .catch(() => setError("Could not save your name. Try again."))
+            .then(async () => {
+              const { ownerId, preferences } = useDaywriteStore.getState().data;
+              await saveJournalProfile(ownerId, {
+                display_name: preferences.displayName,
+                timezone: preferences.timezone,
+                onboarded: true,
+              });
+              router.replace("/(tabs)");
+            })
+            .catch(() =>
+              setError("Could not finish setting up your journal. Try again."),
+            )
             .finally(() => setBusy(false));
         }}
       />

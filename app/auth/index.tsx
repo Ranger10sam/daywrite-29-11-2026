@@ -17,7 +17,7 @@ export default function Auth() {
     toast = useToast();
   const [busy, setBusy] = useState(false);
   return (
-    <JournalScreen>
+    <JournalScreen hideBrand>
       <View style={{ gap: 22, paddingVertical: 40 }}>
         <Image
           source={require("../../assets/brand/icon.png")}
@@ -35,8 +35,8 @@ export default function Auth() {
         <JListText style={s.heading}>Your story deserves space.</JListText>
         <JListText style={{ color: c.muted }}>
           Small joys, tangled thoughts, ordinary days. Bring them all. Start
-          your private journal and discover gentle insights with free AI
-          reflections.
+          your journal, back up pages to your account, and discover gentle
+          insights with free AI reflections.
         </JListText>
         <Pressable
           accessibilityRole="button"
@@ -84,10 +84,6 @@ export default function Auth() {
             {busy ? "Opening Google…" : "Continue with Google"}
           </JListText>
         </Pressable>
-        <JListText style={{ fontSize: 12, color: c.muted }}>
-          Your account has its own journal on this device. Pages are not
-          uploaded or moved from a guest journal when you sign in.
-        </JListText>
         {isLocalOnlyDevelopment() && (
           <JAction
             label="Continue in local development"

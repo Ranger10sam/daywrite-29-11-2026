@@ -1,3 +1,6 @@
+import { IntegrationSettings } from "./IntegrationSettings";
+import { CalendarSwipe } from "./CalendarSwipe";
+import { shiftDay } from "./metrics";
 import { FeedbackToast } from "./FeedbackToast";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -47,6 +50,7 @@ const settingsSections: { label: string; icon: AppIconName }[] = [
   { label: "Appearance", icon: "appearance" },
   { label: "Privacy", icon: "privacy" },
   { label: "Notifications", icon: "settings" },
+  { label: "Cloud & subscriptions", icon: "account" },
   { label: "About Daywrite", icon: "about" },
 ];
 function useEntries() {
@@ -351,11 +355,23 @@ export function JournalLogs() {
   const { entries, owner, today, error } = useEntries();
   const motion = useJournalMotion();
   const [showCalendar, setShowCalendar] = useState(false);
-  const [selectedMonth, setMonth] = useState(today.slice(0, 7));
   const [selectedDate, setDate] = useState(today);
-  const month =
-    selectedMonth > today.slice(0, 7) ? today.slice(0, 7) : selectedMonth;
   const date = selectedDate > today ? today : selectedDate;
+  const month = date.slice(0, 7);
+  const pageCalendar = (direction: number) => {
+    const next = showCalendar
+      ? shiftMonth(month, direction) + "-01"
+      : shiftDay(date, direction * 7);
+    if (next > today) {
+      if (date < today) setDate(today);
+      return;
+    }
+    setDate(next);
+  };
+  const monday = (new Date(date + "T12:00:00Z").getUTCDay() + 6) % 7;
+  const nextDisabled = showCalendar
+    ? month === today.slice(0, 7)
+    : shiftDay(date, 7 - monday) > today;
   const [open, setOpen] = useState<Entry | null>(null);
   const [writing, setWriting] = useState(false);
   const [failure, setFailure] = useState("");
@@ -435,16 +451,19 @@ export function JournalLogs() {
                     >
                       {Number(day.slice(-2))}
                     </JListText>
-                    <View
-                      style={{
-                        height: 4,
-                        width: 4,
-                        borderRadius: 2,
-                        backgroundColor: datesWithEntries.has(day)
-                          ? c.orange
-                          : "transparent",
-                      }}
-                    />
+                    <View style={{ height: 4 }}>
+                      {datesWithEntries.has(day) && (
+                        <View
+                          testID={`logged-dot-${day}`}
+                          style={{
+                            height: 4,
+                            width: 4,
+                            borderRadius: 2,
+                            backgroundColor: c.orange,
+                          }}
+                        />
+                      )}
+                    </View>
                   </Pressable>
                 )}
               </View>
@@ -467,12 +486,8 @@ export function JournalLogs() {
         <Pressable
           android_ripple={{ color: "#858BB025" }}
           accessibilityRole="button"
-          accessibilityLabel="Previous month"
-          onPress={() => {
-            const next = shiftMonth(month, -1);
-            setMonth(next);
-            setDate(`${next}-01`);
-          }}
+          accessibilityLabel={showCalendar ? "Previous month" : "Previous week"}
+          onPress={() => pageCalendar(-1)}
           style={{ padding: 12 }}
         >
           <AppIcon name="back" color={c.ink} />
@@ -487,44 +502,63 @@ export function JournalLogs() {
         <Pressable
           android_ripple={{ color: "#858BB025" }}
           accessibilityRole="button"
-          accessibilityLabel="Next month"
-          disabled={month >= today.slice(0, 7)}
-          accessibilityState={{ disabled: month >= today.slice(0, 7) }}
-          onPress={() => {
-            const next = shiftMonth(month, 1);
-            setMonth(next);
-            setDate(`${next}-01`);
-          }}
-          style={{ padding: 12, opacity: month >= today.slice(0, 7) ? 0.3 : 1 }}
+          accessibilityLabel={showCalendar ? "Next month" : "Next week"}
+          disabled={nextDisabled}
+          accessibilityState={{ disabled: nextDisabled }}
+          onPress={() => pageCalendar(1)}
+          style={{ padding: 12, opacity: nextDisabled ? 0.3 : 1 }}
         >
           <AppIcon name="next" color={c.ink} />
         </Pressable>
       </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: showCalendar }}
-        onPress={() => {
-          if (motion)
-            LayoutAnimation.configureNext(
-              LayoutAnimation.Presets.easeInEaseOut,
-            );
-          setShowCalendar(!showCalendar);
+      <View
+        style={{
+          flexDirection: "row",
+          justifyContent: "space-between",
+          alignItems: "center",
         }}
       >
-        <JListText style={{ color: c.lavender, fontSize: 13 }}>
-          {showCalendar ? "Use date strip" : "Show month calendar"}
-        </JListText>
-      </Pressable>
-      {showCalendar ? (
-        calendar
-      ) : (
-        <DateStrip
-          date={date}
-          today={today}
-          onSelect={setDate}
-          marked={datesWithEntries}
-        />
-      )}
+        <Pressable
+          accessibilityRole="link"
+          accessibilityState={{ expanded: showCalendar }}
+          onPress={() => {
+            if (motion)
+              LayoutAnimation.configureNext(
+                LayoutAnimation.Presets.easeInEaseOut,
+              );
+            setShowCalendar(!showCalendar);
+          }}
+        >
+          <JListText style={{ color: c.lavender, fontSize: 13 }}>
+            {showCalendar ? "Use date strip" : "Show month calendar"}
+          </JListText>
+        </Pressable>
+        <Pressable
+          accessibilityRole="link"
+          onPress={() => setDate(today)}
+          style={{ paddingVertical: 6 }}
+        >
+          <JListText style={{ color: c.lavender, fontSize: 13 }}>
+            Back to today
+          </JListText>
+        </Pressable>
+      </View>
+      <CalendarSwipe
+        onPage={(direction) => {
+          if (direction < 0 || !nextDisabled) pageCalendar(direction);
+        }}
+      >
+        {showCalendar ? (
+          calendar
+        ) : (
+          <DateStrip
+            date={date}
+            today={today}
+            onSelect={setDate}
+            marked={datesWithEntries}
+          />
+        )}
+      </CalendarSwipe>
       <View style={{ gap: 8 }}>
         <JListText style={[s.eyebrow, { color: c.muted }]}>
           {date === today ? "TODAY" : date} · {daily.length}{" "}
@@ -549,16 +583,6 @@ export function JournalLogs() {
               label={canWrite ? "Add a page" : "Past pages · Pro"}
               disabled={!canWrite}
               onPress={() => setWriting(true)}
-            />
-          </View>
-          <View style={s.half}>
-            <JAction
-              label="Back to today"
-              secondary
-              onPress={() => {
-                setDate(today);
-                setMonth(today.slice(0, 7));
-              }}
             />
           </View>
         </View>
@@ -705,6 +729,8 @@ export function JournalSettings() {
             A journal, not a scorecard. Your feelings don’t need fixing.
           </JListText>
         </>
+      ) : section === "Cloud & subscriptions" ? (
+        <IntegrationSettings />
       ) : section === "Notifications" ? (
         <NotificationSettings />
       ) : section === "Account" ? (
@@ -754,7 +780,7 @@ export function JournalSettings() {
           </JListText>
           <JListText>
             {email ||
-              "Google sign-in keeps your identity separate from your device-only journal."}
+              "Sign in with Google to back up pages in your account journal."}
           </JListText>
           <JAction
             label={email ? "Sign out" : "Continue with Google"}
@@ -763,6 +789,7 @@ export function JournalSettings() {
               if (email)
                 void authService
                   .signOut(store.data.ownerId)
+                  .then(() => router.replace("/auth"))
                   .catch(() => setError("Sign-out could not finish."));
               else router.push("/auth");
             }}
@@ -873,16 +900,16 @@ export function JournalSettings() {
         <>
           <JListText style={s.heading}>Your words belong to you.</JListText>
           <JListText>
-            Pages are saved on this device, separated by account. Android
-            storage uses the app’s encrypted database. This MVP does not sync
-            journal pages to the cloud.
+            Pages are saved on this device and backed up to your Daywrite
+            account when signed in. Android storage uses the app’s encrypted
+            database. Private save skips entry-level AI.
           </JListText>
           <JListText>
             AI is optional. Reflect with AI sends the current entry and chosen
             mood. Keep it private saves without an entry-level AI request.
-            Separately, Insights lets you opt into daily recaps, which share all
-            pages from completed days. Leave that setting off to keep privately
-            saved pages out of daily AI processing.
+            Separately, Insights controls daily recaps, which share all pages
+            from completed days. Leave that setting off to keep privately saved
+            pages out of daily AI processing.
           </JListText>
           <JListText>
             Voice uses your OS speech service, which may process audio remotely.
@@ -890,8 +917,8 @@ export function JournalSettings() {
             sent to product analytics.
           </JListText>
           <JListText style={{ color: c.muted }}>
-            Device-only storage means uninstalling the app or losing the device
-            can lose your pages. Cloud backup is not part of this MVP.
+            Check Cloud & subscriptions before clearing app storage. Only synced
+            pages can be restored.
           </JListText>
         </>
       ) : (

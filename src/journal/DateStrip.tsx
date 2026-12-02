@@ -1,4 +1,4 @@
-import { Pressable, ScrollView } from "react-native";
+import { Pressable, View } from "react-native";
 import { shiftDay } from "./metrics";
 import { JListText, useJournalColors } from "./ui";
 export function DateStrip({
@@ -15,12 +15,7 @@ export function DateStrip({
   const c = useJournalColors();
   const offset = (new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7;
   return (
-    <ScrollView
-      horizontal
-      style={{ height: 100, maxHeight: 100, flexGrow: 0, flexShrink: 0 }}
-      showsHorizontalScrollIndicator={false}
-      contentContainerStyle={{ gap: 8, paddingVertical: 4 }}
-    >
+    <View style={{ flexDirection: "row", gap: 5, paddingVertical: 4 }}>
       {Array.from({ length: 7 }, (_, i) => shiftDay(date, i - offset)).map(
         (day) => (
           <Pressable
@@ -34,8 +29,9 @@ export function DateStrip({
             disabled={day > today}
             onPress={() => onSelect(day)}
             style={{
-              width: 52,
-              paddingVertical: 13,
+              flex: 1,
+              minWidth: 0,
+              paddingVertical: 9,
               borderRadius: 25,
               alignItems: "center",
               gap: 5,
@@ -56,17 +52,22 @@ export function DateStrip({
             >
               {Number(day.slice(-2))}
             </JListText>
-            <JListText
-              style={{
-                fontSize: 9,
-                color: marked.has(day) ? c.lavender : "transparent",
-              }}
-            >
-              ●
-            </JListText>
+            <View style={{ height: 5 }}>
+              {marked.has(day) && (
+                <View
+                  testID={`logged-dot-${day}`}
+                  style={{
+                    width: 5,
+                    height: 5,
+                    borderRadius: 3,
+                    backgroundColor: c.lavender,
+                  }}
+                />
+              )}
+            </View>
           </Pressable>
         ),
       )}
-    </ScrollView>
+    </View>
   );
 }

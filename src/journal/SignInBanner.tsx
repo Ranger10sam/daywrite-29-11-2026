@@ -57,7 +57,7 @@ export function SignInBanner() {
         </JListText>
         <JListText style={{ color: c.muted, fontSize: 12, lineHeight: 18 }}>
           Sign in with Google to use free AI reflections and keep a journal in
-          your account’s space on this device.
+          pages backed up in your account.
         </JListText>
       </View>
       <StaticAppIcon name="next" color={c.lavender} size={18} />

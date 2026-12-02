@@ -13,8 +13,19 @@ import { localDate } from "../core/schedule";
 import { normalizeTags } from "./tags";
 import { SpaceSchema } from "./companionModel";
 import { spacesFor } from "./companion";
+type QueueWrite = (
+  owner: string,
+  id: string,
+  date: string,
+  page: Entry | null,
+) => Promise<void>;
+let queueWrite: QueueWrite = async () => {};
+export function configureJournalCloudQueue(queue: QueueWrite) {
+  queueWrite = queue;
+}
 export const useJournal = create<{
   owner: string | null;
+  cloudError: string;
   entries: Entry[];
   summaries: DaySummary[];
   summaryError: string;
@@ -29,6 +40,7 @@ export const useJournal = create<{
   setSpaceActive: (owner: string, id: string, active: boolean) => Promise<void>;
 }>((set, get) => ({
   owner: null,
+  cloudError: "",
   entries: [],
   summaries: [],
   summaryError: "",
@@ -46,6 +58,7 @@ export const useJournal = create<{
     )
       throw new Error("Only today's tags can be edited.");
     const updated = { ...entry, tags: normalizeTags(tags) };
+    await queueWrite(owner, id, updated.date, updated);
     await writeEntry(updated);
     if (get().owner === owner)
       set({
@@ -59,6 +72,7 @@ export const useJournal = create<{
     const entry = get().entries.find((e) => e.ownerId === owner && e.id === id);
     if (!entry?.space) return;
     const updated = { ...entry, space: { ...entry.space, active } };
+    await queueWrite(owner, id, updated.date, updated);
     await writeEntry(updated);
     if (get().owner === owner)
       set({
@@ -158,6 +172,7 @@ export const useJournal = create<{
       timezone: app.data.preferences.timezone,
     };
     const oldDate = get().entries.find((item) => item.id === entry.id)?.date;
+    await queueWrite(valid.ownerId, valid.id, valid.date, valid);
     await writeEntry(valid);
     if (get().owner === entry.ownerId)
       set({
@@ -171,6 +186,7 @@ export const useJournal = create<{
     if (useDaywriteStore.getState().data.ownerId !== owner)
       throw new Error("Your account changed.");
     const date = get().entries.find((entry) => entry.id === id)?.date;
+    if (date) await queueWrite(owner, id, date, null);
     await removeEntry(owner, id);
     if (get().owner === owner)
       set({

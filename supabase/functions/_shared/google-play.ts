@@ -5,20 +5,25 @@ export const b64url=(bytes:Uint8Array)=>btoa(String.fromCharCode(...bytes)).repl
 const decode=(value:string)=>Uint8Array.from(atob(value.replaceAll('-','+').replaceAll('_','/')),x=>x.charCodeAt(0));
 export async function accountHash(owner:string){return b64hex(new Uint8Array(await crypto.subtle.digest('SHA-256',encoder.encode(owner))));}
 const b64hex=(bytes:Uint8Array)=>Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('');
-let access:{value:string;until:number}|undefined;
-export async function googleAccessToken(){
+const googleTokens = new Map<string, {value:string;until:number}>();
+export async function googleAccessToken(
+  secretName = 'GOOGLE_PLAY_SERVICE_ACCOUNT_BASE64',
+  scope = 'https://www.googleapis.com/auth/androidpublisher',
+){
+  const cacheKey = secretName + ':' + scope;
+  const access = googleTokens.get(cacheKey);
   if(access&&access.until>Date.now()+60000)return access.value;
-  const credentials=z.object({client_email:z.email(),private_key:z.string().min(100)}).parse(JSON.parse(new TextDecoder().decode(decode(env('GOOGLE_PLAY_SERVICE_ACCOUNT_BASE64')))));
+  const credentials=z.object({client_email:z.email(),private_key:z.string().min(100)}).parse(JSON.parse(new TextDecoder().decode(decode(env(secretName)))));
   const now=Math.floor(Date.now()/1000);
   const header=b64url(encoder.encode(JSON.stringify({alg:'RS256',typ:'JWT'})));
-  const payload=b64url(encoder.encode(JSON.stringify({iss:credentials.client_email,scope:'https://www.googleapis.com/auth/androidpublisher',aud:'https://oauth2.googleapis.com/token',iat:now,exp:now+3600})));
+  const payload=b64url(encoder.encode(JSON.stringify({iss:credentials.client_email,scope,aud:'https://oauth2.googleapis.com/token',iat:now,exp:now+3600})));
   const keyBytes=decode(credentials.private_key.replace(/-----[^-]+-----/g,'').replace(/\s/g,''));
   const key=await crypto.subtle.importKey('pkcs8',keyBytes.buffer,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['sign']);
   const signature=new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',key,encoder.encode(`${header}.${payload}`)));
   const response=await fetch('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion:`${header}.${payload}.${b64url(signature)}`}),signal:AbortSignal.timeout(12000)});
-  if(!response.ok)throw new HttpError(503,'Google Play service authentication is unavailable.');
+  if(!response.ok)throw new HttpError(503,'Google service authentication is unavailable.');
   const token=z.object({access_token:z.string().min(10),expires_in:z.number().positive()}).parse(await response.json());
-  access={value:token.access_token,until:Date.now()+Math.min(3600,token.expires_in)*1000};return access.value;
+  googleTokens.set(cacheKey,{value:token.access_token,until:Date.now()+Math.min(3600,token.expires_in)*1000});return token.access_token;
 }
 const PlaySchema=z.object({subscriptionState:z.string(),acknowledgementState:z.string(),testPurchase:z.object({}).nullish(),externalAccountIdentifiers:z.object({obfuscatedExternalAccountId:z.string().optional()}).optional(),linkedPurchaseToken:z.string().optional(),lineItems:z.array(z.object({productId:z.string(),expiryTime:z.iso.datetime({offset:true}).optional(),offerDetails:z.object({basePlanId:z.string(),offerId:z.string().optional()}).optional()})).max(50)});
 export function playEntitlement(raw:unknown,products:string[],plans:string[],now=Date.now()){

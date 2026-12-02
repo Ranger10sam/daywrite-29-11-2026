@@ -1,6 +1,14 @@
-import { memo, useMemo, useState } from "react";
+import { Fragment as ReactFragment, memo, useMemo, useState } from "react";
 import { Platform, Pressable, ScrollView, View } from "react-native";
-import Svg, { Path, Circle, Line } from "react-native-svg";
+import Svg, {
+  Path,
+  Circle,
+  Line,
+  Defs,
+  LinearGradient,
+  Stop,
+  Text as SvgText,
+} from "react-native-svg";
 import type { Entry } from "./model";
 import { moods } from "./model";
 import { moodDays, moodPalette, shiftDay } from "./metrics";
@@ -18,6 +26,7 @@ export const MoodOverview = memo(function MoodOverview({
   const c = useJournalColors();
   const [range, setRange] = useState(7);
   const [selectedDate, selectDate] = useState(today);
+  const [selectedMood, selectMood] = useState<Entry["mood"]>(null);
   const [tag, setTag] = useState<string | null>(null);
   const scoped = useMemo(
     () =>
@@ -45,30 +54,66 @@ export const MoodOverview = memo(function MoodOverview({
     return [...counts].sort((a, b) => b[1] - a[1]).slice(0, 12);
   }, [entries, today, range]);
   const y = (mood: NonNullable<Entry["mood"]>) => 22 + moods.indexOf(mood) * 29;
-  const x = (i: number) => 18 + (i * 264) / (range - 1);
-  // Start a fresh path after gaps; curves remain between actual categorical observations.
-  let path = "";
-  days.forEach((day, i) => {
-    if (!day.mood) return;
-    const prior = days[i - 1];
-    path += prior?.mood
-      ? ` C ${(x(i - 1) + x(i)) / 2} ${y(prior.mood)}, ${(x(i - 1) + x(i)) / 2} ${y(day.mood)}, ${x(i)} ${y(day.mood)}`
-      : ` M ${x(i)} ${y(day.mood)}`;
-  });
+  const x = (i: number) => 16 + (i * 268) / (range - 1);
+  const dayMoods = days.map((day) => [
+    ...new Set(
+      withMood
+        .filter((entry) => entry.date === day.date)
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+        .map((entry) => entry.mood!),
+    ),
+  ]);
+  const points = dayMoods.map((items, i) =>
+    items.map((mood, j) => ({
+      mood,
+      date: days[i]!.date,
+      x:
+        x(i) +
+        (items.length === 1
+          ? 0
+          : (j / (items.length - 1) - 0.5) * Math.min(23, 200 / range)),
+    })),
+  );
+  // Empty days split the curve. Every dot represents a recorded mood on that day.
+  const runs: (typeof points)[number][] = [];
+  let run: (typeof points)[number] = [];
+  for (const day of points) {
+    if (!day.length) {
+      if (run.length) runs.push(run);
+      run = [];
+    } else run.push(...day);
+  }
+  if (run.length) runs.push(run);
+  const curves = runs
+    .filter((run) => run.length > 1)
+    .map((run) => {
+      const curve = run.reduce((path, point, i) => {
+        const prev = run[i - 1];
+        if (!prev) return `M ${point.x} ${y(point.mood)}`;
+        const mid = (prev.x + point.x) / 2;
+        return (
+          path +
+          ` C ${mid} ${y(prev.mood)}, ${mid} ${y(point.mood)}, ${point.x} ${y(point.mood)}`
+        );
+      }, "");
+      return {
+        curve,
+        fill: curve + ` L ${run.at(-1)!.x} 153 L ${run[0]!.x} 153 Z`,
+      };
+    });
+  const chosenMood =
+    selectedMood &&
+    points
+      .flat()
+      .some(
+        (point) => point.date === selected.date && point.mood === selectedMood,
+      )
+      ? selectedMood
+      : selected.mood;
+  const canRevisit = selected.count > 0 && selected.date < today;
   return (
     <View style={{ gap: 18 }}>
-      <View
-        style={{
-          flexDirection: "row",
-          justifyContent: "space-between",
-          alignItems: "center",
-        }}
-      >
-        <JListText style={s.heading}>Your mood, in moments.</JListText>
-        <JListText style={{ fontSize: 12, color: c.muted }}>
-          {scoped.length} {scoped.length === 1 ? "page" : "pages"}
-        </JListText>
-      </View>
+      <JListText style={s.heading}>Your mood, in moments.</JListText>
       <View style={{ flexDirection: "row", gap: 8 }}>
         {[7, 30].map((n) => (
           <Pressable
@@ -98,54 +143,86 @@ export const MoodOverview = memo(function MoodOverview({
         }}
       >
         <JListText style={{ fontSize: 12, color: c.muted }}>
-          Most logged mood each day · ties use the latest check-in
+          Tap a mood point or date to explore your check-ins.
         </JListText>
         <View style={{ flexDirection: "row", alignItems: "center" }}>
-          <View
-            style={{
-              height: 162,
-              justifyContent: "space-between",
-              paddingVertical: 10,
-              width: 45,
-            }}
-          >
-            {moods.map((m) => (
-              <JListText key={m} style={{ fontSize: 10, color: c.muted }}>
-                {m}
-              </JListText>
-            ))}
-          </View>
           <View style={{ flex: 1 }}>
-            <Svg width="100%" height={170} viewBox="0 0 300 162">
-              {moods.map((m) => (
-                <Line
-                  key={m}
-                  x1={8}
-                  x2={292}
-                  y1={y(m)}
-                  y2={y(m)}
-                  stroke={c.line}
-                  strokeDasharray="3 5"
-                />
+            <Svg width="100%" height={182} viewBox="-40 0 340 162">
+              <Defs>
+                <LinearGradient id="mood-area" x1="0" y1="0" x2="0" y2="1">
+                  <Stop offset="0" stopColor={c.lavender} stopOpacity={0.3} />
+                  <Stop offset="1" stopColor={c.lavender} stopOpacity={0.01} />
+                </LinearGradient>
+              </Defs>
+              {moods.map((mood) => (
+                <ReactFragment key={mood}>
+                  <SvgText x={-38} y={y(mood) + 3} fontSize={10} fill={c.muted}>
+                    {mood}
+                  </SvgText>
+                  <Line
+                    x1={7}
+                    x2={293}
+                    y1={y(mood)}
+                    y2={y(mood)}
+                    stroke={c.line}
+                    strokeDasharray="3 5"
+                  />
+                </ReactFragment>
               ))}
-              <Path d={path} fill="none" stroke={c.lavender} strokeWidth={3} />
-              {days.map(
-                (d, i) =>
-                  d.mood && (
+              {curves.map(({ curve, fill }) => (
+                <ReactFragment key={curve}>
+                  <Path d={fill} fill="url(#mood-area)" />
+                  <Path
+                    d={curve}
+                    fill="none"
+                    stroke={c.ink}
+                    strokeWidth={2.5}
+                  />
+                </ReactFragment>
+              ))}
+              {points.flat().map((point) => {
+                const choose = () => {
+                  selectDate(point.date);
+                  selectMood(point.mood);
+                };
+                const active =
+                  point.date === selected.date && point.mood === chosenMood;
+                return (
+                  <ReactFragment key={point.date + point.mood}>
                     <Circle
-                      key={d.date}
-                      cx={x(i)}
-                      cy={y(d.mood)}
-                      r={d.date === selected.date ? 7 : 4}
-                      fill={moodPalette[d.mood]}
+                      cx={point.x}
+                      cy={y(point.mood)}
+                      r={10}
+                      fill="transparent"
+                      {...(Platform.OS === "web"
+                        ? { onClick: choose }
+                        : { onPress: choose })}
+                    />
+                    <Circle
+                      cx={point.x}
+                      cy={y(point.mood)}
+                      r={active ? 6 : 4}
+                      fill={moodPalette[point.mood]}
                       stroke={c.surface}
                       strokeWidth={2}
-                      {...(Platform.OS === "web"
-                        ? { onClick: () => selectDate(d.date) }
-                        : { onPress: () => selectDate(d.date) })}
+                      pointerEvents="none"
                     />
-                  ),
-              )}
+                    {active && (
+                      <SvgText
+                        x={point.x}
+                        y={y(point.mood) - 10}
+                        textAnchor="middle"
+                        fontWeight="bold"
+                        fontSize={9}
+                        fill={c.ink}
+                        pointerEvents="none"
+                      >
+                        {point.mood}
+                      </SvgText>
+                    )}
+                  </ReactFragment>
+                );
+              })}
             </Svg>
           </View>
         </View>
@@ -160,7 +237,10 @@ export const MoodOverview = memo(function MoodOverview({
               accessibilityRole="button"
               accessibilityState={{ selected: d.date === selected.date }}
               accessibilityLabel={`Mood on ${d.date}: ${d.mood || "no mood logged"}`}
-              onPress={() => selectDate(d.date)}
+              onPress={() => {
+                selectDate(d.date);
+                selectMood(null);
+              }}
               style={{
                 padding: 9,
                 borderRadius: 14,
@@ -176,16 +256,16 @@ export const MoodOverview = memo(function MoodOverview({
         </ScrollView>
         <Pressable
           accessibilityRole="button"
-          disabled={!selected.count}
+          disabled={!canRevisit}
           onPress={() => onDay(selected.date)}
           style={{ paddingVertical: 10 }}
         >
           <JListText style={{ fontFamily: "Nunito_700Bold" }}>
-            {selected.date} · {selected.mood || "No mood logged"}
+            {selected.date} · {chosenMood || "No mood logged"}
           </JListText>
           <JListText style={{ fontSize: 12, color: c.muted }}>
             {selected.count
-              ? `${selected.count} ${tag ? "tagged " : ""}${selected.count === 1 ? "page" : "pages"} · Tap to revisit this day`
+              ? `${selected.count} ${tag ? "tagged " : ""}${selected.count === 1 ? "page" : "pages"}${canRevisit ? " · Revisit day" : ""}`
               : "No entries for this selection. Gaps are part of life."}
           </JListText>
         </Pressable>
