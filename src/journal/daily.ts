@@ -40,9 +40,9 @@ function shiftDate(date: string, days: number) {
   return new Date(Date.UTC(y!, m! - 1, d! + days)).toISOString().slice(0, 10);
 }
 
-// Recaps are on unless the user explicitly turned them off.
+// Automatic sharing requires an explicit opt-in, including on older installs.
 export function recapsEnabled(consent: boolean | undefined) {
-  return consent !== false;
+  return consent === true;
 }
 
 export function automaticSummaryDates(

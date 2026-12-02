@@ -156,9 +156,10 @@ it("does not produce a partial success if any day batch fails", async () => {
   ).rejects.toThrow("Network interrupted.");
   expect(mock.invoke).toHaveBeenCalledTimes(2);
 });
-it("keeps recaps on unless explicitly disabled and only auto-catches up recent completed days", () => {
-  expect(recapsEnabled(undefined)).toBe(true);
+it("requires an explicit recap opt-in and only auto-catches up recent completed days", () => {
+  expect(recapsEnabled(undefined)).toBe(false);
   expect(recapsEnabled(false)).toBe(false);
+  expect(recapsEnabled(true)).toBe(true);
   const day = (date: string) => ({ ...entry, id: crypto.randomUUID(), date });
   const entries = [
     day("2026-11-20"),

@@ -14,6 +14,13 @@ select public.write_journal_cloud_page(
 do $$ begin
  if (select page->>'text' from public.journal_cloud_pages) is distinct from 'newer' then raise exception 'stale write won'; end if;
  begin
+  perform public.write_journal_cloud_page(
+   auth.uid(), '20000000-0000-4000-8000-000000000002', current_date,
+   jsonb_build_object('ownerId',auth.uid(),'id','20000000-0000-4000-8000-000000000002','date',current_date,'text',repeat('a',786433)), 3
+  );
+  raise exception 'oversized journal payload allowed';
+ exception when check_violation then null; end;
+ begin
   perform public.write_journal_cloud_page('10000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000001',current_date,null,3);
   raise exception 'cross-owner write allowed';
  exception when invalid_parameter_value then null; end;
