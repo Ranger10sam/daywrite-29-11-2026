@@ -136,13 +136,13 @@ test("journal private review, calendar logs, reload and focused settings", async
     .getByRole("textbox", { name: "Your journal entry", exact: true })
     .fill("I walked in the park. I learned to slow down.");
   await page
+    .getByRole("button", { name: "Keep it private", exact: true })
+    .click();
+  await page
     .getByRole("textbox", { name: "Add tags", exact: true })
     .fill("Nature");
   await page
     .getByRole("button", { name: "Create tag nature", exact: true })
-    .click();
-  await page
-    .getByRole("button", { name: "Keep it private", exact: true })
     .click();
   await expect(
     page.getByRole("button", { name: "Remove tag nature", exact: true }),
@@ -193,7 +193,9 @@ test("journal private review, calendar logs, reload and focused settings", async
         exact: true,
       }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Close page", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Close journal", exact: true })
+    .click();
   await page.reload();
   await expect(
     page.getByRole("button", {
@@ -211,30 +213,12 @@ test("journal private review, calendar logs, reload and focused settings", async
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/insights");
-  await page
-    .getByRole("button", { name: "Open insights for 2026-12-03", exact: true })
-    .click();
-  await expect(
-    page.getByText("Every page from this day", { exact: true }),
-  ).toBeVisible();
   await expect(
     page.getByRole("button", {
-      name: "Reflect on this day with AI",
+      name: "Open insights for 2026-12-03",
       exact: true,
     }),
-  ).toHaveCount(0);
-  await page
-    .getByRole("button", { name: "Read I walked in the park", exact: true })
-    .click();
-  await expect(
-    page
-      .getByTestId("journal-modal-panel")
-      .getByText("I walked in the park. I learned to slow down.", {
-        exact: true,
-      }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Close page", exact: true }).click();
-  await page.getByRole("button", { name: "Close day", exact: true }).click();
+  ).toBeDisabled();
   await page.clock.fastForward(24 * 60 * 60 * 1000);
   const saved = EntrySchema.array().parse(
     await page.evaluate(() => {
@@ -276,7 +260,9 @@ test("journal private review, calendar logs, reload and focused settings", async
       exact: true,
     }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Close day", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Close journal", exact: true })
+    .click();
   await page.goto("/profile");
   await page.getByRole("button", { name: "Appearance", exact: true }).click();
   await page.getByRole("button", { name: "Sage · Free", exact: true }).click();
@@ -342,10 +328,10 @@ test("floating tabs stay centered and rapid switching does not hide scenes", asy
       await expect(
         page.getByRole("tab", { name: label, exact: true }),
       ).toHaveAttribute("aria-selected", "true");
-      const heading = page.getByRole("heading", {
-        name: label === "Today" ? /A softer place/ : title,
-        exact: label !== "Today",
-      });
+      const heading =
+        label === "Today"
+          ? page.getByRole("heading").first()
+          : page.getByRole("heading", { name: title, exact: true });
       await expect(heading).toBeVisible();
       await expect
         .poll(() =>

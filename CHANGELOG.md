@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-02 — Journal interaction and welcome flow
+
+- Fixed the date strip's vertical growth and added reduced-motion-aware calendar layout expansion/collapse.
+- Unified app modal headers, back/close controls, keyboard avoidance and modal-visible toasts. Today’s Insights card is non-interactive; completed days show journal timelines without a Close day action.
+- Added branded Google sign-in before onboarding/home routing while retaining the existing local-development authentication bypass.
+- Added five horizontally scrollable journal starters with matching guidance/placeholders, thin input borders, review-only tags and plain tag labels without hashtags.
+- Added today-only tag editing, saved-entry source/activity metadata, and rotating homepage headings shorter than 28 characters.
+
 ## 2026-12-02 — Mood overview, timelines and tags
 
 - Added selectable 7/30-day mood curves, categorical daily mood summaries, colourful mood distributions and tag-filtered page/day metrics.

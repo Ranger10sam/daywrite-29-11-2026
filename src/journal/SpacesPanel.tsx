@@ -1,3 +1,4 @@
+import { FeedbackToast } from "./FeedbackToast";
 import { useState } from "react";
 import { View } from "react-native";
 import { useJournal } from "./store";
@@ -89,10 +90,8 @@ export function SpacesPanel({
           onPress={() => setExpanded(!expanded)}
         />
       )}
-      {!!reminderError && (
-        <JListText accessibilityRole="alert">{reminderError}</JListText>
-      )}
-      {!!error && <JListText accessibilityRole="alert">{error}</JListText>}
+      <FeedbackToast message={reminderError} />
+      <FeedbackToast message={error} />
     </View>
   );
 }

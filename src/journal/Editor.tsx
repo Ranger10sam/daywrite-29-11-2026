@@ -1,6 +1,7 @@
+import { FeedbackToast } from "./FeedbackToast";
 import { ZodError } from "zod";
 import { useEffect, useRef, useState } from "react";
-import { AppState, View, ScrollView, TextInput, Pressable } from "react-native";
+import { AppState, View, ScrollView, TextInput } from "react-native";
 import { uuid } from "../core/engine";
 import { startVoice, cancelVoice, stopVoice } from "../services/voice";
 import { usePersistentDraft } from "../hooks/usePersistentDraft";
@@ -28,19 +29,20 @@ import {
 import { VoiceButton } from "./VoiceButton";
 import { TagPicker } from "./TagPicker";
 import { normalizeTags } from "./tags";
-import { StaticAppIcon as AppIcon } from "./StaticAppIcon";
 export function JournalEditor({
   owner,
   date,
   mood,
   onClose,
   starter,
+  prompt,
 }: {
   owner: string;
   date: string;
   mood: Entry["mood"];
   onClose: () => void;
   starter?: string;
+  prompt?: string;
 }) {
   const [entryId] = useState(() => uuid());
   const c = useJournalColors();
@@ -171,48 +173,16 @@ export function JournalEditor({
   const inputStyle = [s.input, { color: c.ink }];
   return (
     <JournalModal
+      title={review ? "Make it yours" : "A page for your day"}
+      onBack={() => (review ? setReview(null) : onClose())}
+      busy={busy}
       onClose={() => {
-        if (!busy) {
-          if (review) setReview(null);
-          else onClose();
-        }
+        if (!busy) onClose();
       }}
     >
-      <View
-        style={{
-          padding: 18,
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-          borderBottomWidth: 1,
-          borderBottomColor: c.line,
-        }}
-      >
-        <Pressable
-          android_ripple={{ color: "#858BB025" }}
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          disabled={busy}
-          onPress={() => (review ? setReview(null) : onClose())}
-          style={{ padding: 8 }}
-        >
-          <AppIcon name="back" color={c.ink} />
-        </Pressable>
-        <JListText style={{ fontFamily: "Nunito_700Bold" }}>
-          {review ? "Make it yours" : "A page for your day"}
-        </JListText>
-        <Pressable
-          android_ripple={{ color: "#858BB025" }}
-          accessibilityRole="button"
-          accessibilityLabel="Close journal"
-          disabled={busy}
-          onPress={onClose}
-          style={{ padding: 8 }}
-        >
-          <AppIcon name="close" color={c.ink} />
-        </Pressable>
-      </View>
       <ScrollView
+        automaticallyAdjustKeyboardInsets
+        keyboardDismissMode="interactive"
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ padding: 22, gap: 20 }}
       >
@@ -229,8 +199,8 @@ export function JournalEditor({
                 <JListText style={{ color: c.lavender }}>{starter}</JListText>
               )}
               <JListText style={{ color: c.muted }}>
-                What happened? What stayed with you? There’s no right way to
-                begin.
+                {prompt ||
+                  "What happened? What stayed with you? There’s no right way to begin."}
               </JListText>
               <MoodPicker value={feeling} onChange={setFeeling} />
               <TextInput
@@ -242,7 +212,17 @@ export function JournalEditor({
                 maxLength={8000}
                 editable={!busy && !listening}
                 onChangeText={(text) => setDraft((v) => ({ ...v, text }))}
-                style={[inputStyle, { minHeight: 190 }]}
+                style={[
+                  inputStyle,
+                  {
+                    minHeight: 170,
+                    borderWidth: 0.5,
+                    borderColor: c.line,
+                    borderRadius: 18,
+                    padding: 14,
+                    textAlignVertical: "top",
+                  },
+                ]}
               />
               {!!starter && !draft.text.trim() && (
                 <JAction
@@ -253,12 +233,6 @@ export function JournalEditor({
                   }
                 />
               )}
-              <TagPicker
-                value={normalizeTags(draft.tags || [])}
-                existing={existingTags}
-                onChange={(tags) => setDraft((v) => ({ ...v, tags }))}
-                disabled={busy || listening}
-              />
               <VoiceButton
                 listening={listening}
                 grace={grace}
@@ -482,14 +456,7 @@ export function JournalEditor({
             </>
           )}
         </JournalTransition>
-        {!!(error || draftError) && (
-          <JListText
-            accessibilityLiveRegion="polite"
-            style={{ color: "#B24950" }}
-          >
-            {error || draftError}
-          </JListText>
-        )}
+        <FeedbackToast message={error || draftError} />
       </ScrollView>
     </JournalModal>
   );

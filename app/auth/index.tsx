@@ -1,6 +1,10 @@
 import { useState } from "react";
+import { Image, Pressable, View } from "react-native";
+import FontAwesome from "@expo/vector-icons/FontAwesome";
 import { router } from "expo-router";
 import { authService } from "../../src/services/auth";
+import { useToast } from "../../src/components/Toast";
+import { isLocalOnlyDevelopment } from "../../src/config/development";
 import {
   JournalScreen,
   JListText,
@@ -9,50 +13,89 @@ import {
   journalStyles as s,
 } from "../../src/journal/ui";
 export default function Auth() {
-  const c = useJournalColors();
+  const c = useJournalColors(),
+    toast = useToast();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
   return (
-    <JournalScreen back title="A space for your words.">
-      <JListText style={s.heading}>Come as you are.</JListText>
-      <JListText>
-        Sign in with Google to use free AI reflections. Your journal is saved in
-        your account’s space on this device.
-      </JListText>
-      <JListText style={{ color: c.muted }}>
-        Continue with Google to create your account or return to it. Each
-        account has its own private journal on this device.
-      </JListText>
-      <JListText>
-        Your pages stay in their original account space when you sign in or
-        switch accounts. This MVP does not upload or sync journal pages.
-      </JListText>
-      <JAction
-        label={busy ? "Opening Google�" : "Continue with Google"}
-        disabled={busy || !authService.isConfigured()}
-        onPress={() => {
-          setBusy(true);
-          setError("");
-          void authService
-            .signInWithGoogle()
-            .then((ok) => {
-              if (ok) router.replace("/");
-            })
-            .catch((e) =>
-              setError(
-                e instanceof Error ? e.message : "Sign-in could not finish.",
-              ),
-            )
-            .finally(() => setBusy(false));
-        }}
-      />
-      {!authService.isConfigured() && (
-        <JListText style={{ color: c.muted }}>
-          Account services are not configured in this mode. Your device-only
-          journal is available.
+    <JournalScreen>
+      <View style={{ gap: 22, paddingVertical: 40 }}>
+        <Image
+          source={require("../../assets/brand/icon.png")}
+          style={{ width: 80, height: 80, borderRadius: 24 }}
+        />
+        <JListText
+          style={{
+            fontFamily: "Nunito_800ExtraBold",
+            fontSize: 32,
+            lineHeight: 40,
+          }}
+        >
+          Welcome to Daywrite.
         </JListText>
-      )}
-      {!!error && <JListText>{error}</JListText>}
+        <JListText style={s.heading}>Your story deserves space.</JListText>
+        <JListText style={{ color: c.muted }}>
+          Small joys, tangled thoughts, ordinary days. Bring them all. Start
+          your private journal and discover gentle insights with free AI
+          reflections.
+        </JListText>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Continue with Google"
+          disabled={busy}
+          onPress={() => {
+            if (!authService.isConfigured()) {
+              toast(
+                "Google sign-in is not configured in this environment.",
+                "error",
+              );
+              return;
+            }
+            setBusy(true);
+            void authService
+              .signInWithGoogle()
+              .then((ok) => {
+                if (ok) router.replace("/");
+              })
+              .catch((error) =>
+                toast(
+                  error instanceof Error
+                    ? error.message
+                    : "Sign-in could not finish.",
+                  "error",
+                ),
+              )
+              .finally(() => setBusy(false));
+          }}
+          style={{
+            padding: 17,
+            borderRadius: 24,
+            borderWidth: 0.5,
+            borderColor: c.line,
+            backgroundColor: c.surface,
+            flexDirection: "row",
+            gap: 14,
+            alignItems: "center",
+            justifyContent: "center",
+            opacity: busy ? 0.6 : 1,
+          }}
+        >
+          <FontAwesome name="google" size={22} color="#4285F4" />
+          <JListText style={{ fontFamily: "Nunito_700Bold" }}>
+            {busy ? "Opening Google…" : "Continue with Google"}
+          </JListText>
+        </Pressable>
+        <JListText style={{ fontSize: 12, color: c.muted }}>
+          Your account has its own journal on this device. Pages are not
+          uploaded or moved from a guest journal when you sign in.
+        </JListText>
+        {isLocalOnlyDevelopment() && (
+          <JAction
+            label="Continue in local development"
+            secondary
+            onPress={() => router.replace("/")}
+          />
+        )}
+      </View>
     </JournalScreen>
   );
 }

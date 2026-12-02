@@ -297,7 +297,7 @@ export const MoodOverview = memo(function MoodOverview({
                 }}
               >
                 <JListText style={{ fontSize: 12 }}>
-                  #{t} · {count}
+                  {t} · {count}
                 </JListText>
               </Pressable>
             ))}

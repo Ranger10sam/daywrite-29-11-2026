@@ -1,3 +1,4 @@
+import { useToast } from "../components/Toast";
 import { useCallback, useEffect, useState } from "react";
 import { AppState, View } from "react-native";
 import { JAction, JListText, journalStyles as s } from "./ui";
@@ -10,6 +11,7 @@ import {
 
 // Manual diagnostics never create journal entries, habits, or repeating test notifications.
 export function NotificationSettings() {
+  const toast = useToast();
   const [status, setStatus] = useState("Checking notification access…");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -37,7 +39,10 @@ export function NotificationSettings() {
           );
       })
       .catch(() => {
-        if (live) setStatus("Could not read notification settings.");
+        if (live) {
+          toast("Could not read notification settings.", "error");
+          setStatus("Open device settings to check access.");
+        }
       });
     const listener = AppState.addEventListener("change", (state) => {
       if (state === "active") void refresh().catch(() => {});
@@ -46,7 +51,7 @@ export function NotificationSettings() {
       live = false;
       listener.remove();
     };
-  }, [refresh]);
+  }, [refresh, toast]);
   const run = async (action: () => Promise<void>, success: string) => {
     setBusy(true);
     setMessage("");
@@ -55,8 +60,9 @@ export function NotificationSettings() {
       setMessage(success);
       await refresh();
     } catch (error) {
-      setMessage(
+      toast(
         error instanceof Error ? error.message : "Notification test failed.",
+        "error",
       );
     } finally {
       setBusy(false);

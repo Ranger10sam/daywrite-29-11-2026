@@ -1,3 +1,4 @@
+import { FeedbackToast } from "../journal/FeedbackToast";
 import {
   Children,
   isValidElement,
@@ -307,9 +308,7 @@ export function Field({
           props.style,
         ]}
       />
-      {error && (
-        <Label style={{ color: "#B33D48", fontSize: 13 }}>{error}</Label>
-      )}
+      <FeedbackToast message={error} />
     </View>
   );
 }
@@ -489,15 +488,7 @@ export function useTask() {
   return { busy, error, run, setError };
 }
 export function ErrorText({ message }: { message?: string | null }) {
-  const t = useTheme();
-  return message ? (
-    <Label
-      accessibilityLiveRegion="polite"
-      style={{ color: t.error, marginVertical: 10 }}
-    >
-      {message}
-    </Label>
-  ) : null;
+  return <FeedbackToast message={message} />;
 }
 export function confirmAction(
   title: string,

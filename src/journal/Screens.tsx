@@ -1,5 +1,15 @@
+import { FeedbackToast } from "./FeedbackToast";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
-import { View, Pressable, TextInput, Switch } from "react-native";
+import {
+  View,
+  Pressable,
+  TextInput,
+  Switch,
+  ScrollView,
+  AppState,
+  LayoutAnimation,
+} from "react-native";
+import { journalTemplates, homeHeadlines } from "./templates";
 import { LinearGradient } from "expo-linear-gradient";
 import { JournalTimeline } from "./Timeline";
 import { DateStrip } from "./DateStrip";
@@ -17,6 +27,7 @@ import {
   useJournalColors,
   journalStyles as s,
   JournalTransition,
+  useJournalMotion,
 } from "./ui";
 import { useJournal } from "./store";
 import { SignInBanner } from "./SignInBanner";
@@ -59,6 +70,7 @@ type EditorTarget = {
   date: string;
   mood: Entry["mood"];
   starter?: string;
+  prompt?: string;
 };
 export function JournalHome() {
   const [open, setOpen] = useState<Entry | null>(null);
@@ -86,6 +98,23 @@ const JournalHomeContent = memo(function JournalHomeContent({
   onWrite: (target: EditorTarget) => void;
   onEntry: (entry: Entry) => void;
 }) {
+  const [headline, setHeadline] = useState(
+    () => homeHeadlines[Math.floor(Math.random() * homeHeadlines.length)]!,
+  );
+  useEffect(() => {
+    let previous = AppState.currentState;
+    const sub = AppState.addEventListener("change", (state) => {
+      if (previous === "background" && state === "active")
+        setHeadline(
+          (old) =>
+            homeHeadlines.filter((t) => t !== old)[
+              Math.floor(Math.random() * (homeHeadlines.length - 1))
+            ]!,
+        );
+      previous = state;
+    });
+    return () => sub.remove();
+  }, []);
   const c = useJournalColors();
   const { entries, owner, today, error } = useEntries();
   const p = useDaywriteStore((s) => s.data.preferences);
@@ -152,7 +181,7 @@ const JournalHomeContent = memo(function JournalHomeContent({
             letterSpacing: -1.3,
           }}
         >
-          A softer place{`\n`}to land.
+          {headline}
         </JListText>
         <JListText style={{ color: c.muted, fontStyle: "italic" }}>
           “You don’t have to make sense of everything to make space for it.”
@@ -218,68 +247,56 @@ const JournalHomeContent = memo(function JournalHomeContent({
       </View>
       <View style={{ gap: 12 }}>
         <JListText style={s.heading}>A moment for yourself</JListText>
-        <View style={s.pair}>
-          <Pressable
-            android_ripple={{ color: "#858BB025" }}
-            accessibilityRole="button"
-            accessibilityLabel="Write about a moment"
-            onPress={() =>
-              onWrite({
-                owner,
-                date: today,
-                mood,
-                starter: "A moment I want to remember is…",
-              })
-            }
-            style={{
-              flex: 1,
-              padding: 18,
-              borderRadius: 22,
-              backgroundColor: c.soft,
-              gap: 10,
-            }}
-          >
-            <>
-              <AppIcon name="insights" size={25} color={c.ink} />
-              <JListText style={{ fontFamily: "Nunito_700Bold" }}>
-                What stayed{`\n`}with you?
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ flexGrow: 0 }}
+          contentContainerStyle={{ gap: 12, paddingRight: 28 }}
+        >
+          {journalTemplates.map((template, i) => (
+            <Pressable
+              key={template.title}
+              accessibilityRole="button"
+              accessibilityLabel={
+                i === 0
+                  ? "Write about a moment"
+                  : i === 1
+                    ? "Write about a learning"
+                    : template.title
+              }
+              onPress={() =>
+                onWrite({
+                  owner,
+                  date: today,
+                  mood,
+                  starter: template.starter,
+                  prompt: template.prompt,
+                })
+              }
+              style={{
+                width: 220,
+                padding: 20,
+                borderRadius: 24,
+                backgroundColor: template.color,
+                gap: 12,
+              }}
+            >
+              <AppIcon
+                name={i === 1 ? "learning" : "insights"}
+                size={22}
+                color="#4A4657"
+              />
+              <JListText
+                style={{ fontFamily: "Nunito_700Bold", color: "#292B38" }}
+              >
+                {template.title}
               </JListText>
-              <JListText style={{ fontSize: 12, color: c.muted }}>
-                An event, big or small
+              <JListText style={{ fontSize: 12, color: "#575364" }}>
+                {template.prompt}
               </JListText>
-            </>
-          </Pressable>
-          <Pressable
-            android_ripple={{ color: "#858BB025" }}
-            accessibilityRole="button"
-            accessibilityLabel="Write about a learning"
-            onPress={() =>
-              onWrite({
-                owner,
-                date: today,
-                mood,
-                starter: "Today I learned… Next time, I could…",
-              })
-            }
-            style={{
-              flex: 1,
-              padding: 18,
-              borderRadius: 22,
-              backgroundColor: c.surface,
-              gap: 10,
-            }}
-          >
-            <>
-              <AppIcon name="learning" size={25} color={c.orange} />
-              <JListText style={{ fontFamily: "Nunito_700Bold" }}>
-                Something{`\n`}you learned
-              </JListText>
-              <JListText style={{ fontSize: 12, color: c.muted }}>
-                A thought worth keeping
-              </JListText>
-            </>
-          </Pressable>
-        </View>
+            </Pressable>
+          ))}
+        </ScrollView>
       </View>
       <View>
         <View
@@ -325,13 +342,14 @@ const JournalHomeContent = memo(function JournalHomeContent({
         today={today}
         onLog={() => onWrite({ owner, date: today, mood })}
       />
-      {!!error && <JListText>{error}</JListText>}
+      <FeedbackToast message={error} />
     </JournalScreen>
   );
 });
 export function JournalLogs() {
   const c = useJournalColors();
   const { entries, owner, today, error } = useEntries();
+  const motion = useJournalMotion();
   const [showCalendar, setShowCalendar] = useState(false);
   const [selectedMonth, setMonth] = useState(today.slice(0, 7));
   const [selectedDate, setDate] = useState(today);
@@ -485,7 +503,13 @@ export function JournalLogs() {
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: showCalendar }}
-        onPress={() => setShowCalendar(!showCalendar)}
+        onPress={() => {
+          if (motion)
+            LayoutAnimation.configureNext(
+              LayoutAnimation.Presets.easeInEaseOut,
+            );
+          setShowCalendar(!showCalendar);
+        }}
       >
         <JListText style={{ color: c.lavender, fontSize: 13 }}>
           {showCalendar ? "Use date strip" : "Show month calendar"}
@@ -539,7 +563,7 @@ export function JournalLogs() {
           </View>
         </View>
       </View>
-      {!!(error || failure) && <JListText>{error || failure}</JListText>}
+      <FeedbackToast message={error || failure} />
       {writing && (
         <JournalEditor
           key={owner + date}
@@ -931,7 +955,7 @@ export function JournalSettings() {
           </JListText>
         </>
       )}
-      {!!error && <JListText>{error}</JListText>}
+      <FeedbackToast message={error} />
     </JournalScreen>
   );
 }

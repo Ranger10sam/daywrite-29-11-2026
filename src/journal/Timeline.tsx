@@ -86,7 +86,7 @@ export const JournalTimeline = memo(function JournalTimeline({
               )}
               {(entry.tags || []).map((tag) => (
                 <JListText key={tag} style={{ fontSize: 11, color: c.muted }}>
-                  #{tag}
+                  {tag}
                 </JListText>
               ))}
             </View>

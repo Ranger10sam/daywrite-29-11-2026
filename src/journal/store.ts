@@ -10,6 +10,7 @@ import { journalDateAllowed, type Entry, type DaySummary } from "./model";
 import { useDaywriteStore } from "../store/useDaywriteStore";
 import { hasPro } from "../core/engine";
 import { localDate } from "../core/schedule";
+import { normalizeTags } from "./tags";
 import { SpaceSchema } from "./companionModel";
 import { spacesFor } from "./companion";
 export const useJournal = create<{
@@ -24,6 +25,7 @@ export const useJournal = create<{
   load: (owner: string) => Promise<void>;
   save: (entry: Entry) => Promise<void>;
   remove: (owner: string, id: string) => Promise<void>;
+  updateTags: (owner: string, id: string, tags: string[]) => Promise<void>;
   setSpaceActive: (owner: string, id: string, active: boolean) => Promise<void>;
 }>((set, get) => ({
   owner: null,
@@ -33,6 +35,24 @@ export const useJournal = create<{
   reminderError: "",
   summarizing: null,
   error: "",
+  // Metadata-only edit: original words, mood and completions cannot change here.
+  async updateTags(owner, id, tags) {
+    const app = useDaywriteStore.getState();
+    if (app.data.ownerId !== owner) throw new Error("Your account changed.");
+    const entry = get().entries.find((e) => e.id === id && e.ownerId === owner);
+    if (
+      !entry ||
+      entry.date !== localDate(new Date(), app.data.preferences.timezone)
+    )
+      throw new Error("Only today's tags can be edited.");
+    const updated = { ...entry, tags: normalizeTags(tags) };
+    await writeEntry(updated);
+    if (get().owner === owner)
+      set({
+        entries: get().entries.map((e) => (e.id === id ? updated : e)),
+        summaries: get().summaries.filter((s) => s.date !== entry.date),
+      });
+  },
   async setSpaceActive(owner, id, active) {
     if (useDaywriteStore.getState().data.ownerId !== owner)
       throw new Error("Your account changed.");

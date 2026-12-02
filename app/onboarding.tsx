@@ -1,3 +1,4 @@
+import { FeedbackToast } from "../src/journal/FeedbackToast";
 import { useState } from "react";
 import { TextInput, View } from "react-native";
 import { router } from "expo-router";
@@ -68,7 +69,7 @@ export default function Welcome() {
       <JListText style={{ color: c.muted, fontSize: 12 }}>
         No streak to protect. No perfect way to feel.
       </JListText>
-      {!!error && <JListText>{error}</JListText>}
+      <FeedbackToast message={error} />
     </JournalScreen>
   );
 }

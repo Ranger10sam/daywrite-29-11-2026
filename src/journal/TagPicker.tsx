@@ -43,7 +43,7 @@ export function TagPicker({
               borderRadius: 18,
             }}
           >
-            <JListText style={{ fontSize: 12 }}>#{tag} ×</JListText>
+            <JListText style={{ fontSize: 12 }}>{tag} ×</JListText>
           </Pressable>
         ))}
       </View>

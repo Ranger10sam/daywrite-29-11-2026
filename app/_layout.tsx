@@ -101,8 +101,8 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <JournalRuntime />
         <ToastProvider key={ownerId}>
+          <JournalRuntime />
           <StatusBar style={journalColors.dark ? "light" : "dark"} />
           {!ready || (!fonts && !fontError) ? (
             <View

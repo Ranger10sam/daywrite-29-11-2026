@@ -1,7 +1,14 @@
+import { FeedbackToast } from "./FeedbackToast";
 import { useEffect, useRef, useState } from "react";
-import { AppState, Modal, View } from "react-native";
+import { AppState, View } from "react-native";
 import { useDaywriteStore } from "../store/useDaywriteStore";
-import { JAction, JListText, journalStyles as s, useJournalColors } from "./ui";
+import {
+  JournalModal,
+  JAction,
+  JListText,
+  journalStyles as s,
+  useJournalColors,
+} from "./ui";
 import {
   enableJournalNotifications,
   notificationAccess,
@@ -53,78 +60,68 @@ export function NotificationAccess() {
     };
   }, [ready]);
   return (
-    <Modal
+    <JournalModal
+      compact
+      title="Gentle reminders"
       visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={() => setVisible(false)}
+      onClose={() => setVisible(false)}
     >
       <View
+        accessibilityViewIsModal
         style={{
-          flex: 1,
-          justifyContent: "center",
-          alignItems: "center",
+          width: "100%",
+          maxWidth: 420,
+          borderRadius: 26,
           padding: 24,
-          backgroundColor: "rgba(12,14,24,0.65)",
+          gap: 16,
+          backgroundColor: c.bg,
         }}
       >
-        <View
-          accessibilityViewIsModal
-          style={{
-            width: "100%",
-            maxWidth: 420,
-            borderRadius: 26,
-            padding: 24,
-            gap: 16,
-            backgroundColor: c.bg,
-          }}
-        >
-          <JListText style={s.heading}>Keep a little space for you.</JListText>
-          <JListText>
-            Notifications are off. Turn them on so your habits and one-time
-            reminders can reach you when the app is closed.
-          </JListText>
-          <JListText style={{ color: c.muted }}>
-            You choose which activities send reminders. You can keep journaling
-            without notifications.
-          </JListText>
-          {!!error && <JListText accessibilityRole="alert">{error}</JListText>}
-          <View style={s.pair}>
-            <View style={s.half}>
-              <JAction
-                label="Turn on"
-                disabled={busy}
-                onPress={() => {
-                  setBusy(true);
-                  setError("");
-                  openingSettings.current = true;
-                  void enableJournalNotifications()
-                    .then(() => setVisible(false))
-                    .catch(() => {
+        <JListText style={s.heading}>Keep a little space for you.</JListText>
+        <JListText>
+          Notifications are off. Turn them on so your habits and one-time
+          reminders can reach you when the app is closed.
+        </JListText>
+        <JListText style={{ color: c.muted }}>
+          You choose which activities send reminders. You can keep journaling
+          without notifications.
+        </JListText>
+        <FeedbackToast message={error} />
+        <View style={s.pair}>
+          <View style={s.half}>
+            <JAction
+              label="Turn on"
+              disabled={busy}
+              onPress={() => {
+                setBusy(true);
+                setError("");
+                openingSettings.current = true;
+                void enableJournalNotifications()
+                  .then(() => setVisible(false))
+                  .catch(() => {
+                    openingSettings.current = false;
+                    setError(
+                      "Could not open notification settings. Try again.",
+                    );
+                  })
+                  .finally(() => {
+                    setBusy(false);
+                    if (AppState.currentState === "active")
                       openingSettings.current = false;
-                      setError(
-                        "Could not open notification settings. Try again.",
-                      );
-                    })
-                    .finally(() => {
-                      setBusy(false);
-                      if (AppState.currentState === "active")
-                        openingSettings.current = false;
-                    });
-                }}
-              />
-            </View>
-            <View style={s.half}>
-              <JAction
-                label="Not now"
-                secondary
-                disabled={busy}
-                onPress={() => setVisible(false)}
-              />
-            </View>
+                  });
+              }}
+            />
+          </View>
+          <View style={s.half}>
+            <JAction
+              label="Not now"
+              secondary
+              disabled={busy}
+              onPress={() => setVisible(false)}
+            />
           </View>
         </View>
       </View>
-    </Modal>
+    </JournalModal>
   );
 }

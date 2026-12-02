@@ -1,3 +1,8 @@
+import { useState } from "react";
+import { useToast } from "../components/Toast";
+import { TagPicker } from "./TagPicker";
+import { useJournal } from "./store";
+import { useJournalToday } from "./dates";
 import { ScrollView, View } from "react-native";
 import {
   JAction,
@@ -21,10 +26,20 @@ export function EntryDetail({
   onDelete?: () => void;
 }) {
   const c = useJournalColors();
+  const toast = useToast();
+  const [editing, setEditing] = useState<{ id: string; tags: string[] } | null>(
+    null,
+  );
+  const [busy, setBusy] = useState(false);
+  const entries = useJournal((s) => s.entries);
   const timezone = useDaywriteStore((state) => state.data.preferences.timezone);
+  const today = useJournalToday(timezone);
   if (!entry) return null;
+  const current =
+    entries.find((e) => e.id === entry.id && e.ownerId === entry.ownerId) ||
+    entry;
   return (
-    <JournalModal onClose={onClose}>
+    <JournalModal title="Your saved page" onClose={onClose}>
       <ScrollView contentContainerStyle={{ padding: 24, gap: 20 }}>
         <JListText style={{ color: c.muted }}>
           {entry.date} · {entry.timezone || timezone}
@@ -79,12 +94,64 @@ export function EntryDetail({
         {entry.revisit && (
           <RevisitCard owner={entry.ownerId} revisit={entry.revisit} />
         )}
-        {!!entry.tags?.length && (
-          <JListText>
-            Tags · {entry.tags.map((t) => "#" + t).join("  ")}
-          </JListText>
+        <JListText style={{ fontSize: 12, color: c.muted }}>
+          {entry.source === "ai" ? "AI-assisted reflection" : "Saved privately"}
+          {entry.completedSpaceIds?.length
+            ? ` · ${entry.completedSpaceIds.length} activities logged`
+            : ""}
+        </JListText>
+        {entry.date === today && editing?.id === entry.id ? (
+          <>
+            <TagPicker
+              value={editing.tags}
+              existing={[
+                ...new Set(
+                  entries
+                    .filter((e) => e.ownerId === entry.ownerId)
+                    .flatMap((e) => e.tags || []),
+                ),
+              ]}
+              onChange={(tags) => setEditing({ id: entry.id, tags })}
+              disabled={busy}
+            />
+            <JAction
+              label="Save tags"
+              disabled={busy}
+              onPress={() => {
+                setBusy(true);
+                void useJournal
+                  .getState()
+                  .updateTags(entry.ownerId, entry.id, editing.tags)
+                  .then(() => {
+                    setEditing(null);
+                    toast("Tags updated");
+                  })
+                  .catch((error) => toast(error.message, "error"))
+                  .finally(() => setBusy(false));
+              }}
+            />
+            <JAction
+              label="Cancel tag changes"
+              secondary
+              onPress={() => setEditing(null)}
+            />
+          </>
+        ) : (
+          <>
+            <JListText>
+              Tags · {current.tags?.join(" · ") || "No tags yet"}
+            </JListText>
+            {entry.date === today && (
+              <JAction
+                label="Edit tags"
+                secondary
+                onPress={() =>
+                  setEditing({ id: entry.id, tags: current.tags || [] })
+                }
+              />
+            )}
+          </>
         )}
-        <JAction label="Close page" onPress={onClose} />
         {onDelete && (
           <JAction label="Delete page" secondary onPress={onDelete} />
         )}

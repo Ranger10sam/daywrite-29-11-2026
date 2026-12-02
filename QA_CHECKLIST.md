@@ -2,6 +2,15 @@
 
 Evidence labels: **local** means actually executed in this workspace; **mocked** means a platform/provider boundary was replaced; **device/external** requires the actual named environment. A mock test does not verify the corresponding real integration.
 
+## Journal interaction and welcome flow — 2026-12-02
+
+- TypeScript and ESLint passed; 265 tests in 31 Vitest files passed. New tests enforce headline length, distinct template starters/guidance, and today-only tag editing that preserves original words, mood and completion metadata.
+- DateStrip now has explicit 100px height/maxHeight and no flex growth. Calendar toggles request a native layout animation unless reduced motion is enabled; this does not add tab transition or pressed-state animation.
+- JournalModal is the single app modal base, including the compact notification prompt, and owns common header/back/close, keyboard avoidance and a shared toast viewport. In-flight editor operations guard hardware back. Errors use FeedbackToast or the shared ErrorText adapter; notification-test failures use toast directly.
+- Auth landing now routes unauthenticated users to Google sign-in, then through existing per-owner onboarding/home selection. The existing development authentication bypass is retained; remote Google identity and account isolation code are unchanged.
+- Browser regression source was adjusted for review-only tags, random headings, shared close controls, and disabled today's Insights cards. These scenarios were not executed for this update.
+- Physical Android keyboard/resize behavior, calendar layout transitions, font scaling, toast visibility above native modals, Google return/onboarding transitions and the new template carousel require device/visual verification. No Android build or production deployment was performed. No environment or signing files changed.
+
 ## Mood overview, timelines and tags — 2026-12-02
 
 - TypeScript, ESLint and the interpret-journal Deno check passed; 262 Vitest tests in 30 files passed. New tests cover canonical/deduplicated tags, schema compatibility, empty graph days, daily mood-mode ties, and month/year boundaries. AI request assertions now include tags and the existing-tag vocabulary.

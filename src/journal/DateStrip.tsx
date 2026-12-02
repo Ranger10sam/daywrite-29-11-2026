@@ -17,6 +17,7 @@ export function DateStrip({
   return (
     <ScrollView
       horizontal
+      style={{ height: 100, maxHeight: 100, flexGrow: 0, flexShrink: 0 }}
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={{ gap: 8, paddingVertical: 4 }}
     >

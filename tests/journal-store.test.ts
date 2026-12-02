@@ -55,6 +55,23 @@ beforeEach(() => {
   });
 });
 afterEach(() => vi.useRealTimers());
+it("edits only today's tags while preserving words, mood and activity metadata", async () => {
+  const original = { ...entry("2026-12-01"), completedSpaceIds: [] };
+  await useJournal.getState().save(original);
+  await useJournal
+    .getState()
+    .updateTags(owner, original.id, [" #Music ", "music"]);
+  expect(useJournal.getState().entries[0]).toMatchObject({
+    text: original.text,
+    mood: original.mood,
+    tags: ["music"],
+    completedSpaceIds: [],
+  });
+  vi.setSystemTime(new Date("2026-12-02T12:00:00Z"));
+  await expect(
+    useJournal.getState().updateTags(owner, original.id, ["later"]),
+  ).rejects.toThrow("Only today's tags");
+});
 it("atomically stores selected completions and preserves them on save retry", async () => {
   const habit = {
     ...entry("2026-12-01"),

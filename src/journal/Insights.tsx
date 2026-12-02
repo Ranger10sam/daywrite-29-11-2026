@@ -1,3 +1,4 @@
+import { FeedbackToast } from "./FeedbackToast";
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, Switch, View } from "react-native";
 import { useDaywriteStore } from "../store/useDaywriteStore";
@@ -7,9 +8,9 @@ import { AUTO_RECAP_DAYS, dayRevision, recapsEnabled } from "./daily";
 import { generateDailySummary } from "./summaries";
 import type { Entry, DaySummary } from "./model";
 import { MoodOverview } from "./MoodOverview";
+import { JournalTimeline } from "./Timeline";
 import { RevisitCard } from "./RevisitCard";
 import { EntryDetail } from "./EntryDetail";
-import { StaticAppIcon as AppIcon } from "./StaticAppIcon";
 import {
   JAction,
   JListText,
@@ -110,11 +111,7 @@ export function JournalInsights() {
           Reflecting on {journal.summarizing}…
         </JListText>
       )}
-      {!!(error || journal.error || journal.summaryError) && (
-        <JListText accessibilityRole="alert">
-          {error || journal.error || journal.summaryError}
-        </JListText>
-      )}
+      <FeedbackToast message={error || journal.error || journal.summaryError} />
       {entries
         .filter((e) => e.revisit)
         .slice(0, 5)
@@ -134,6 +131,7 @@ export function JournalInsights() {
             key={day}
             accessibilityRole="button"
             accessibilityLabel={`Open insights for ${day}`}
+            disabled={day === today}
             onPress={() => setDate(day)}
             style={{
               backgroundColor: c.surface,
@@ -156,7 +154,7 @@ export function JournalInsights() {
         );
       })}
       {!!date && !entry && (
-        <JournalModal onClose={() => setDate(null)}>
+        <JournalModal title={date || "Your day"} onClose={() => setDate(null)}>
           <ScrollView contentContainerStyle={{ padding: 24, gap: 20 }}>
             <JListText style={s.heading}>{date}</JListText>
             {selectedSummary ? (
@@ -196,53 +194,14 @@ export function JournalInsights() {
                 midnight in {preferences.timezone}.
               </JListText>
             )}
-            {!!journal.summaryError && (
-              <JListText accessibilityRole="alert">
-                {journal.summaryError}
-              </JListText>
-            )}
+            <FeedbackToast message={journal.summaryError} />
             <JListText style={{ fontFamily: "Nunito_700Bold" }}>
               Every page from this day
             </JListText>
-            {selectedEntries.map((item) => (
-              <Pressable
-                android_ripple={{ color: "#858BB025" }}
-                key={item.id}
-                accessibilityRole="button"
-                accessibilityLabel={`Read ${item.title}`}
-                onPress={() => setEntry(item)}
-                style={{
-                  paddingVertical: 15,
-                  borderBottomWidth: 1,
-                  borderBottomColor: c.line,
-                }}
-              >
-                <>
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 8,
-                    }}
-                  >
-                    <JListText style={{ flex: 1 }}>{item.title}</JListText>
-                    <AppIcon name="open" size={17} color={c.muted} />
-                  </View>
-                  <JListText style={{ fontSize: 12, color: c.muted }}>
-                    {item.mood || "No mood chosen"} ·{" "}
-                    {new Intl.DateTimeFormat(undefined, {
-                      timeZone: item.timezone || preferences.timezone,
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    }).format(new Date(item.createdAt))}
-                  </JListText>
-                </>
-              </Pressable>
-            ))}
-            <JAction
-              label="Close day"
-              secondary
-              onPress={() => setDate(null)}
+            <JournalTimeline
+              entries={selectedEntries}
+              timezone={preferences.timezone}
+              onSelect={setEntry}
             />
           </ScrollView>
         </JournalModal>

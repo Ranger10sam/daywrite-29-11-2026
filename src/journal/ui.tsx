@@ -34,6 +34,7 @@ import {
   moodImages,
   subscribeToMoodAssets,
 } from "./moodAssets";
+import { ToastViewport } from "../components/Toast";
 import { StaticAppIcon as AppIcon } from "./StaticAppIcon";
 export function useJournalMotion() {
   const system = useReducedMotion();
@@ -145,7 +146,18 @@ export function JournalModal({
   children,
   visible = true,
   onClose,
-}: PropsWithChildren<{ visible?: boolean; onClose: () => void }>) {
+  title = "Your journal",
+  onBack,
+  busy = false,
+  compact = false,
+}: PropsWithChildren<{
+  visible?: boolean;
+  onClose: () => void;
+  title?: string;
+  onBack?: () => void;
+  busy?: boolean;
+  compact?: boolean;
+}>) {
   const c = useJournalColors();
   const motion = useJournalMotion();
   const insets = useSafeAreaInsets();
@@ -155,7 +167,9 @@ export function JournalModal({
       transparent
       animationType={motion ? "fade" : "none"}
       statusBarTranslucent
-      onRequestClose={onClose}
+      onRequestClose={() => {
+        if (!busy) (onBack || onClose)();
+      }}
     >
       <View
         style={{
@@ -170,12 +184,12 @@ export function JournalModal({
       >
         <KeyboardAvoidingView
           testID="journal-modal-panel"
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
           style={{
             width: "100%",
             maxWidth: 600,
             maxHeight: "100%",
-            flex: 1,
+            flex: compact ? undefined : 1,
             backgroundColor: c.bg,
             borderRadius: 28,
             overflow: "hidden",
@@ -183,8 +197,40 @@ export function JournalModal({
             borderColor: c.line,
           }}
         >
+          <View
+            style={{
+              padding: 16,
+              flexDirection: "row",
+              alignItems: "center",
+              borderBottomWidth: 1,
+              borderBottomColor: c.line,
+            }}
+          >
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Back"
+              disabled={busy}
+              onPress={onBack || onClose}
+              style={{ padding: 8 }}
+            >
+              <AppIcon name="back" color={c.ink} />
+            </Pressable>
+            <JListText style={{ flex: 1, fontFamily: "Nunito_700Bold" }}>
+              {title}
+            </JListText>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Close journal"
+              disabled={busy}
+              onPress={onClose}
+              style={{ padding: 8 }}
+            >
+              <AppIcon name="close" color={c.ink} />
+            </Pressable>
+          </View>
           {children}
         </KeyboardAvoidingView>
+        <ToastViewport />
       </View>
     </Modal>
   );
