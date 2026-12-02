@@ -39,6 +39,7 @@
     "dev:build:e2e": "npx --yes eas-cli@27.11.0 build --platform android --profile e2e",
     "build:android:play-test": "npx --yes eas-cli@27.11.0 build --platform android --profile play-test",
     "setup:services": "node scripts/setup-services.mjs",
+    "check:production-env": "node scripts/check-production-env.mjs",
     "doctor:e2e": "node scripts/doctor-e2e.mjs"
   },
   "dependencies": {

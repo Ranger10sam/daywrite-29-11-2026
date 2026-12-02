@@ -81,55 +81,61 @@ export function NotificationSettings() {
           );
         }}
       />
-      <JListText style={s.heading}>Try a gentle reminder.</JListText>
-      <JListText>
-        These are test versions of the two notifications Daywrite sends. Keep
-        the app open for the 5-second test, or press Home after the 15-second
-        test to check background delivery.
-      </JListText>
-      {(["habit", "once"] as const).map((kind) => (
-        <View key={kind} style={{ gap: 10 }}>
+      {process.env.EXPO_PUBLIC_SHOW_TEST_TOOLS === "true" && (
+        <>
+          <JListText style={s.heading}>Try a gentle reminder.</JListText>
           <JListText>
-            {kind === "habit" ? "Daily habit reminder" : "One-time reminder"}
+            These are test versions of the two notifications Daywrite sends.
+            Keep the app open for the 5-second test, or press Home after the
+            15-second test to check background delivery.
           </JListText>
-          <View style={s.pair}>
-            {([5, 15] as const).map((delay) => (
-              <View key={delay} style={s.half}>
-                <JAction
-                  label={`Test ${kind === "habit" ? "habit" : "one-time"} · ${delay}s`}
-                  secondary={delay === 15}
-                  disabled={busy}
-                  onPress={() => {
-                    void run(
-                      () => scheduleNotificationTest(kind, delay),
-                      `Test scheduled in ${delay} seconds. Check your notification shade; sound and banners follow device settings.`,
-                    );
-                  }}
-                />
+          {(["habit", "once"] as const).map((kind) => (
+            <View key={kind} style={{ gap: 10 }}>
+              <JListText>
+                {kind === "habit"
+                  ? "Daily habit reminder"
+                  : "One-time reminder"}
+              </JListText>
+              <View style={s.pair}>
+                {([5, 15] as const).map((delay) => (
+                  <View key={delay} style={s.half}>
+                    <JAction
+                      label={`Test ${kind === "habit" ? "habit" : "one-time"} · ${delay}s`}
+                      secondary={delay === 15}
+                      disabled={busy}
+                      onPress={() => {
+                        void run(
+                          () => scheduleNotificationTest(kind, delay),
+                          `Test scheduled in ${delay} seconds. Check your notification shade; sound and banners follow device settings.`,
+                        );
+                      }}
+                    />
+                  </View>
+                ))}
               </View>
-            ))}
-          </View>
-        </View>
-      ))}
-      <JAction
-        label="Cancel pending tests"
-        secondary
-        disabled={busy}
-        onPress={() => {
-          void run(
-            cancelNotificationTests,
-            "Pending test notifications cancelled. Your real reminders are unchanged.",
-          );
-        }}
-      />
+            </View>
+          ))}
+          <JAction
+            label="Cancel pending tests"
+            secondary
+            disabled={busy}
+            onPress={() => {
+              void run(
+                cancelNotificationTests,
+                "Pending test notifications cancelled. Your real reminders are unchanged.",
+              );
+            }}
+          />
+          <JListText>
+            Focus / Do Not Disturb, battery restrictions, channel sound settings
+            and device scheduling can affect delivery. These tests use local
+            device notifications; they do not test remote push.
+          </JListText>
+        </>
+      )}
       {!!message && (
         <JListText accessibilityLiveRegion="polite">{message}</JListText>
       )}
-      <JListText>
-        Focus / Do Not Disturb, battery restrictions, channel sound settings and
-        device scheduling can affect delivery. These tests use local device
-        notifications; they do not test remote push.
-      </JListText>
     </View>
   );
 }
