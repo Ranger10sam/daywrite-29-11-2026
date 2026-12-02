@@ -2,6 +2,16 @@
 
 Evidence labels: **local** means actually executed in this workspace; **mocked** means a platform/provider boundary was replaced; **device/external** requires the actual named environment. A mock test does not verify the corresponding real integration.
 
+## Mood overview, timelines and tags — 2026-12-02
+
+- TypeScript, ESLint and the interpret-journal Deno check passed; 262 Vitest tests in 30 files passed. New tests cover canonical/deduplicated tags, schema compatibility, empty graph days, daily mood-mode ties, and month/year boundaries. AI request assertions now include tags and the existing-tag vocabulary.
+- Browser control was intermittent, but actual local UI checks confirmed the distinct moment starter, one-sentence disclosure, live tag creation, private review with the selected tag and original text, saving a tagged joyful entry, updated Insights percentages/counts, and tag filtering from two mood pages to one. No live OpenAI call was made.
+- The browser exposed react-native-svg responder warnings on interactive circles. Graph points now use web click events on web and touch events on native; accessible date chips are an alternative selector. The final event-handler correction passed static checks but was not browser-retested.
+- Graphs use the most-logged mood per day, with the latest check-in breaking ties. Missing days are not connected. Mood proportions use only entries with a mood; tag counts are page frequencies without causal claims. Date ranges follow the journal timezone. No animation loops were introduced.
+- Tags are owner-local metadata, capped at 12 per entry and 32 characters each. New names join the vocabulary only on save. AI receives selected tags plus up to 80 tag names from earlier AI-assisted pages; privately saved pages are excluded from that historical vocabulary. Existing drafts without tags stay compatible.
+- Deploy the revised endpoint for AI tag proposals: `npx supabase functions deploy interpret-journal --import-map supabase/functions/deno.json`. Deployment has not been performed here; manual tags and metrics work without it.
+- Remaining: physical Android layout/touch/keyboard testing, complete visual QA at phone widths and 30-day graph interaction. No native build, environment or signing changes; existing dependencies supply SVG and gradients.
+
 ## Private entry mapping and sign-in discovery — 2026-12-02
 
 - TypeScript, ESLint and the affected Edge Function Deno check passed. Full Vitest execution passed 257 tests and exposed one obsolete SQLite title expectation; after updating that expectation and checking persisted events, all 15 tests in the two affected journal suites passed (258 tests now covered in total).

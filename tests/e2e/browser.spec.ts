@@ -136,8 +136,17 @@ test("journal private review, calendar logs, reload and focused settings", async
     .getByRole("textbox", { name: "Your journal entry", exact: true })
     .fill("I walked in the park. I learned to slow down.");
   await page
+    .getByRole("textbox", { name: "Add tags", exact: true })
+    .fill("Nature");
+  await page
+    .getByRole("button", { name: "Create tag nature", exact: true })
+    .click();
+  await page
     .getByRole("button", { name: "Keep it private", exact: true })
     .click();
+  await expect(
+    page.getByRole("button", { name: "Remove tag nature", exact: true }),
+  ).toBeVisible();
   await expect(
     page.getByRole("textbox", { name: "A title", exact: true }),
   ).toHaveValue("A moment from today");
@@ -170,23 +179,25 @@ test("journal private review, calendar logs, reload and focused settings", async
     .click();
   await expect(
     page.getByRole("button", {
-      name: "Open I walked in the park",
+      name: "Open A moment from today",
       exact: true,
     }),
   ).toHaveCount(1);
   await page
-    .getByRole("button", { name: "Open I walked in the park", exact: true })
+    .getByRole("button", { name: "Open A moment from today", exact: true })
     .click();
   await expect(
-    page.getByText("I walked in the park. I learned to slow down.", {
-      exact: true,
-    }),
+    page
+      .getByTestId("journal-modal-panel")
+      .getByText("I walked in the park. I learned to slow down.", {
+        exact: true,
+      }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Close page", exact: true }).click();
   await page.reload();
   await expect(
     page.getByRole("button", {
-      name: "Open I walked in the park",
+      name: "Open A moment from today",
       exact: true,
     }),
   ).toBeVisible();
@@ -216,9 +227,11 @@ test("journal private review, calendar logs, reload and focused settings", async
     .getByRole("button", { name: "Read I walked in the park", exact: true })
     .click();
   await expect(
-    page.getByText("I walked in the park. I learned to slow down.", {
-      exact: true,
-    }),
+    page
+      .getByTestId("journal-modal-panel")
+      .getByText("I walked in the park. I learned to slow down.", {
+        exact: true,
+      }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Close page", exact: true }).click();
   await page.getByRole("button", { name: "Close day", exact: true }).click();

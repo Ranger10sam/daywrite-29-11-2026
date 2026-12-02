@@ -25,6 +25,7 @@ export const ReflectionSchema = z.object({
   // Private saves keep the complete entry in What happened without truncation.
   events: z.array(z.string().max(8000)).max(10),
   learnings: z.array(z.string().max(500)).max(8),
+  tags: z.array(z.string().trim().min(1).max(32)).max(12).optional(),
 });
 export const EntrySchema = ReflectionSchema.extend({
   id: z.uuid(),
@@ -64,6 +65,8 @@ export const JournalRequestSchema = z
     mood: z.enum(moods).nullable(),
     timezone: TimezoneSchema,
     context: CompanionContextSchema.optional(),
+    tags: z.array(z.string().max(32)).max(12).optional(),
+    existingTags: z.array(z.string().max(32)).max(80).optional(),
   })
   .strict();
 export type Reflection = z.infer<typeof ReflectionSchema>;

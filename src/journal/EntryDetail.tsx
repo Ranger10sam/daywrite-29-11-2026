@@ -57,7 +57,15 @@ export function EntryDetail({
             ["Learnings", entry.learnings],
           ] as const
         )
-          .filter(([, items]) => items.length)
+          .filter(
+            ([title, items]) =>
+              items.length &&
+              !(
+                title === "Moments" &&
+                items.length === 1 &&
+                items[0] === entry.text.trim()
+              ),
+          )
           .map(([title, items]) => (
             <View key={title} style={{ gap: 8 }}>
               <JListText style={{ fontFamily: "Nunito_700Bold" }}>
@@ -70,6 +78,11 @@ export function EntryDetail({
           ))}
         {entry.revisit && (
           <RevisitCard owner={entry.ownerId} revisit={entry.revisit} />
+        )}
+        {!!entry.tags?.length && (
+          <JListText>
+            Tags · {entry.tags.map((t) => "#" + t).join("  ")}
+          </JListText>
         )}
         <JAction label="Close page" onPress={onClose} />
         {onDelete && (

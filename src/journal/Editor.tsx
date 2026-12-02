@@ -26,27 +26,46 @@ import {
   JournalTransition,
 } from "./ui";
 import { VoiceButton } from "./VoiceButton";
-import { recapsEnabled } from "./daily";
+import { TagPicker } from "./TagPicker";
+import { normalizeTags } from "./tags";
 import { StaticAppIcon as AppIcon } from "./StaticAppIcon";
 export function JournalEditor({
   owner,
   date,
   mood,
   onClose,
+  starter,
 }: {
   owner: string;
   date: string;
   mood: Entry["mood"];
   onClose: () => void;
+  starter?: string;
 }) {
   const [entryId] = useState(() => uuid());
   const c = useJournalColors();
   const preferences = useDaywriteStore((state) => state.data.preferences);
-  const [draft, setDraft, clearDraft, draftError] = usePersistentDraft(
+  const entries = useJournal((s) => s.entries);
+  const existingTags = [
+    ...new Set(
+      entries
+        .filter((e) => e.ownerId === owner)
+        .flatMap((e) => normalizeTags(e.tags || [])),
+    ),
+  ].sort();
+  const [draft, setDraft, clearDraft, draftError] = usePersistentDraft<{
+    text: string;
+    tags?: string[];
+  }>(
     `journal-composer:${owner}`,
     { text: "" },
     (v): v is { text: string } =>
-      !!v && typeof v === "object" && "text" in v && typeof v.text === "string",
+      !!v &&
+      typeof v === "object" &&
+      "text" in v &&
+      typeof v.text === "string" &&
+      (!("tags" in v) ||
+        (Array.isArray(v.tags) && v.tags.every((t) => typeof t === "string"))),
   );
   const [feeling, setFeeling] = useState(mood);
   const [review, setReview] = useState<Reflection | null>(null);
@@ -100,11 +119,17 @@ export function JournalEditor({
       const text = await startVoice((update) => {
         if (!alive.current) return;
         if (update.text !== undefined)
-          setDraft({ text: [prefix, update.text].filter(Boolean).join(" ") });
+          setDraft((v) => ({
+            ...v,
+            text: [prefix, update.text].filter(Boolean).join(" "),
+          }));
         setGrace(update.remaining);
       });
       if (alive.current)
-        setDraft({ text: [prefix, text].filter(Boolean).join(" ") });
+        setDraft((v) => ({
+          ...v,
+          text: [prefix, text].filter(Boolean).join(" "),
+        }));
     } catch (e) {
       if (alive.current)
         setError(
@@ -135,6 +160,7 @@ export function JournalEditor({
       createdAt: new Date().toISOString(),
       text: draft.text,
       source,
+      tags: normalizeTags(draft.tags || []),
       ...(acceptedSpace ? { space: acceptedSpace } : {}),
       completedSpaceIds: completedIds,
       ...(companion?.revisit ? { revisit: companion.revisit } : {}),
@@ -196,7 +222,12 @@ export function JournalEditor({
         <JournalTransition changeKey={review ? "review" : "writing"}>
           {!review ? (
             <>
-              <JListText style={s.heading}>Let the day unfold.</JListText>
+              <JListText style={s.heading}>
+                {starter ? "A place to begin." : "Let the day unfold."}
+              </JListText>
+              {!!starter && (
+                <JListText style={{ color: c.lavender }}>{starter}</JListText>
+              )}
               <JListText style={{ color: c.muted }}>
                 What happened? What stayed with you? There’s no right way to
                 begin.
@@ -205,13 +236,28 @@ export function JournalEditor({
               <TextInput
                 accessibilityLabel="Your journal entry"
                 multiline
-                placeholder="Today, I noticed…"
+                placeholder={starter || "Today, I noticed…"}
                 placeholderTextColor={c.muted}
                 value={draft.text}
                 maxLength={8000}
                 editable={!busy && !listening}
-                onChangeText={(text) => setDraft({ text })}
+                onChangeText={(text) => setDraft((v) => ({ ...v, text }))}
                 style={[inputStyle, { minHeight: 190 }]}
+              />
+              {!!starter && !draft.text.trim() && (
+                <JAction
+                  label="Use this starting line"
+                  secondary
+                  onPress={() =>
+                    setDraft((v) => ({ ...v, text: starter + " " }))
+                  }
+                />
+              )}
+              <TagPicker
+                value={normalizeTags(draft.tags || [])}
+                existing={existingTags}
+                onChange={(tags) => setDraft((v) => ({ ...v, tags }))}
+                disabled={busy || listening}
               />
               <VoiceButton
                 listening={listening}
@@ -222,16 +268,8 @@ export function JournalEditor({
                 }}
               />
               <JListText style={{ fontSize: 12, color: c.muted }}>
-                AI reflection sends this entry, chosen mood and timezone to your
-                configured AI service to suggest emotions, events and learnings.
-                It also shares your active activities and up to 12 earlier
-                AI-assisted page titles and reflection excerpts to find
-                connections. Privately saved pages are excluded from this
-                context. You review everything before saving. Voice uses your
-                device’s speech service and may process audio remotely.
-                {recapsEnabled(preferences.journalSummaryConsent)
-                  ? " Daily AI sharing is on: all saved pages can also be included in completed-day recaps. Manage this in Insights."
-                  : " Daily AI sharing is off."}
+                AI uses this entry, selected tags and recent AI-assisted
+                context; you review before saving.
               </JListText>
               <View style={s.pair}>
                 <View style={s.half}>
@@ -246,11 +284,19 @@ export function JournalEditor({
                           owner,
                           feeling,
                           useDaywriteStore.getState().data.preferences.timezone,
+                          normalizeTags(draft.tags || []),
                         );
                         if (
                           alive.current &&
                           useDaywriteStore.getState().data.ownerId === owner
                         ) {
+                          setDraft((v) => ({
+                            ...v,
+                            tags: normalizeTags([
+                              ...(v.tags || []),
+                              ...(result.tags || []),
+                            ]),
+                          }));
                           setReview({
                             ...result,
                             mood: feeling || result.mood,
@@ -301,6 +347,12 @@ export function JournalEditor({
               <MoodPicker
                 value={review.mood}
                 onChange={(m) => setReview({ ...review, mood: m })}
+              />
+              <TagPicker
+                value={normalizeTags(draft.tags || [])}
+                existing={existingTags}
+                onChange={(tags) => setDraft((v) => ({ ...v, tags }))}
+                disabled={busy}
               />
               {!!moodCheck && (
                 <View

@@ -6,6 +6,7 @@ import { useJournalToday } from "./dates";
 import { AUTO_RECAP_DAYS, dayRevision, recapsEnabled } from "./daily";
 import { generateDailySummary } from "./summaries";
 import type { Entry, DaySummary } from "./model";
+import { MoodOverview } from "./MoodOverview";
 import { RevisitCard } from "./RevisitCard";
 import { EntryDetail } from "./EntryDetail";
 import { StaticAppIcon as AppIcon } from "./StaticAppIcon";
@@ -64,6 +65,7 @@ export function JournalInsights() {
   const selectedSummary = days.find((item) => item.day === date)?.summary;
   return (
     <JournalScreen title="A little perspective.">
+      <MoodOverview entries={entries} today={today} onDay={setDate} />
       <JListText style={{ color: c.muted }}>
         Your pages stay yours. Revisit a whole day, then open any page for its
         full details.

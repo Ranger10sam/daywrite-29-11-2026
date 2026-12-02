@@ -6,6 +6,7 @@ import {
 } from "./model";
 import { reflectionBatches } from "./daily";
 import { companionContext } from "./companion";
+import { normalizeTags } from "./tags";
 import { useJournal } from "./store";
 export async function reflect(
   text: string,
@@ -13,6 +14,7 @@ export async function reflect(
   owner: string,
   mood: Entry["mood"],
   timezone: string,
+  tags: string[] = [],
 ) {
   if (process.env.EXPO_PUBLIC_AI_MODE !== "remote")
     throw new Error(
@@ -25,6 +27,15 @@ export async function reflect(
       date,
       mood,
       timezone,
+      tags: normalizeTags(tags),
+      existingTags: [
+        ...new Set(
+          useJournal
+            .getState()
+            .entries.filter((e) => e.ownerId === owner && e.source === "ai")
+            .flatMap((e) => normalizeTags(e.tags || [])),
+        ),
+      ].slice(0, 80),
       context: companionContext(useJournal.getState().entries, owner, date),
     },
     JournalAIResponseSchema,

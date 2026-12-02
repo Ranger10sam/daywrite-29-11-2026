@@ -97,6 +97,8 @@ it("passes the user's selected mood and timezone with an entry AI request", asyn
     mood: "low",
     timezone: "Asia/Kolkata",
     context: { spaces: [], pages: [] },
+    tags: [],
+    existingTags: [],
   });
 });
 it("stores one completed-day recap with an exact source revision and no duplicate in-flight request", async () => {

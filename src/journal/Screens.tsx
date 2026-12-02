@@ -1,5 +1,8 @@
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { View, Pressable, TextInput, Switch } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import { JournalTimeline } from "./Timeline";
+import { DateStrip } from "./DateStrip";
 import { router } from "expo-router";
 import { useShallow } from "zustand/react/shallow";
 import { useDaywriteStore } from "../store/useDaywriteStore";
@@ -51,61 +54,15 @@ function useEntries() {
     entries: state.owner === owner ? state.entries : [],
   };
 }
-function EntryRow({ entry, onPress }: { entry: Entry; onPress: () => void }) {
-  const c = useJournalColors();
-  const timezone = useDaywriteStore((state) => state.data.preferences.timezone);
-  return (
-    <Pressable
-      android_ripple={{ color: "#858BB025" }}
-      accessibilityRole="button"
-      accessibilityLabel={`Open ${entry.title}`}
-      onPress={onPress}
-      style={{
-        flexDirection: "row",
-        gap: 14,
-        alignItems: "center",
-        paddingVertical: 17,
-        borderBottomWidth: 1,
-        borderBottomColor: c.line,
-      }}
-    >
-      <>
-        {entry.mood ? (
-          <MoodFace mood={entry.mood} size={42} />
-        ) : (
-          <View
-            style={{
-              width: 42,
-              height: 42,
-              borderRadius: 21,
-              backgroundColor: c.soft,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <AppIcon name="insights" size={21} color={c.ink} />
-          </View>
-        )}
-        <View style={{ flex: 1, gap: 3 }}>
-          <JListText style={{ fontFamily: "Nunito_700Bold" }}>
-            {entry.title}
-          </JListText>
-          <JListText numberOfLines={1} style={{ fontSize: 12, color: c.muted }}>
-            {entry.mood || "Just reflecting"} ·{" "}
-            {new Date(entry.createdAt).toLocaleTimeString([], {
-              hour: "2-digit",
-              minute: "2-digit",
-              timeZone: entry.timezone || timezone,
-            })}
-          </JListText>
-        </View>
-        <AppIcon name="open" size={18} color={c.muted} />
-      </>
-    </Pressable>
-  );
-}
-type EditorTarget = { owner: string; date: string; mood: Entry["mood"] };
+type EditorTarget = {
+  owner: string;
+  date: string;
+  mood: Entry["mood"];
+  starter?: string;
+};
 export function JournalHome() {
+  const [open, setOpen] = useState<Entry | null>(null);
+  const openPage = useCallback((entry: Entry) => setOpen(entry), []);
   const [target, setTarget] = useState<EditorTarget | null>(null);
   const openEditor = useCallback(
     (target: EditorTarget) => setTarget(target),
@@ -114,7 +71,8 @@ export function JournalHome() {
   const closeEditor = useCallback(() => setTarget(null), []);
   return (
     <>
-      <JournalHomeContent onWrite={openEditor} />
+      <JournalHomeContent onWrite={openEditor} onEntry={openPage} />
+      <EntryDetail entry={open} onClose={() => setOpen(null)} />
       {target && (
         <JournalEditor key={target.owner} {...target} onClose={closeEditor} />
       )}
@@ -123,8 +81,10 @@ export function JournalHome() {
 }
 const JournalHomeContent = memo(function JournalHomeContent({
   onWrite,
+  onEntry,
 }: {
   onWrite: (target: EditorTarget) => void;
+  onEntry: (entry: Entry) => void;
 }) {
   const c = useJournalColors();
   const { entries, owner, today, error } = useEntries();
@@ -157,14 +117,32 @@ const JournalHomeContent = memo(function JournalHomeContent({
   );
   const greeting =
     hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
-  const todayEntries = entries.filter((e) => e.date === today);
+  const todayEntries = useMemo(
+    () =>
+      entries
+        .filter((e) => e.date === today)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    [entries, today],
+  );
   return (
     <JournalScreen>
       <SignInBanner />
       <View style={{ gap: 8 }}>
-        <JListText style={{ color: c.muted }}>
-          {greeting}, {p.displayName || googleName || "friend"}
-        </JListText>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <JListText numberOfLines={2} style={{ color: c.muted, flex: 1 }}>
+            {greeting}, {p.displayName || googleName || "friend"}
+          </JListText>
+          <JListText
+            style={{ color: c.muted, fontSize: 12, textAlign: "right" }}
+          >
+            {new Intl.DateTimeFormat(undefined, {
+              weekday: "short",
+              month: "short",
+              day: "numeric",
+              timeZone: "UTC",
+            }).format(new Date(`${today}T12:00:00Z`))}
+          </JListText>
+        </View>
         <JListText
           accessibilityRole="header"
           style={{
@@ -189,6 +167,26 @@ const JournalHomeContent = memo(function JournalHomeContent({
           overflow: "hidden",
         }}
       >
+        <LinearGradient
+          pointerEvents="none"
+          colors={[c.lavender, "#647F88"]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0 }}
+        />
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            width: 190,
+            height: 190,
+            borderRadius: 100,
+            backgroundColor: "#F8CF84",
+            opacity: 0.16,
+            right: -60,
+            top: -65,
+          }}
+        />
         <JListText style={[s.eyebrow, { color: "#FFFFFF" }]}>
           TODAY’S CHECK-IN
         </JListText>
@@ -225,7 +223,14 @@ const JournalHomeContent = memo(function JournalHomeContent({
             android_ripple={{ color: "#858BB025" }}
             accessibilityRole="button"
             accessibilityLabel="Write about a moment"
-            onPress={() => onWrite({ owner, date: today, mood })}
+            onPress={() =>
+              onWrite({
+                owner,
+                date: today,
+                mood,
+                starter: "A moment I want to remember is…",
+              })
+            }
             style={{
               flex: 1,
               padding: 18,
@@ -248,7 +253,14 @@ const JournalHomeContent = memo(function JournalHomeContent({
             android_ripple={{ color: "#858BB025" }}
             accessibilityRole="button"
             accessibilityLabel="Write about a learning"
-            onPress={() => onWrite({ owner, date: today, mood })}
+            onPress={() =>
+              onWrite({
+                owner,
+                date: today,
+                mood,
+                starter: "Today I learned… Next time, I could…",
+              })
+            }
             style={{
               flex: 1,
               padding: 18,
@@ -297,15 +309,11 @@ const JournalHomeContent = memo(function JournalHomeContent({
           </Pressable>
         </View>
         {todayEntries.length ? (
-          todayEntries
-            .slice(0, 3)
-            .map((entry) => (
-              <EntryRow
-                key={entry.id}
-                entry={entry}
-                onPress={() => router.navigate("/(tabs)/logs")}
-              />
-            ))
+          <JournalTimeline
+            entries={todayEntries.slice(0, 3)}
+            timezone={p.timezone}
+            onSelect={onEntry}
+          />
         ) : (
           <JListText style={{ color: c.muted, marginTop: 12 }}>
             A blank page is an invitation. Begin whenever you’re ready.
@@ -324,6 +332,7 @@ const JournalHomeContent = memo(function JournalHomeContent({
 export function JournalLogs() {
   const c = useJournalColors();
   const { entries, owner, today, error } = useEntries();
+  const [showCalendar, setShowCalendar] = useState(false);
   const [selectedMonth, setMonth] = useState(today.slice(0, 7));
   const [selectedDate, setDate] = useState(today);
   const month =
@@ -334,6 +343,7 @@ export function JournalLogs() {
   const [failure, setFailure] = useState("");
   const entitlement = useDaywriteStore((state) => state.entitlement);
   const pro = hasPro(entitlement);
+  const timezone = useDaywriteStore((s) => s.data.preferences.timezone);
   const canWrite = journalDateAllowed(date, today, pro);
   const datesWithEntries = useMemo(
     () => new Set(entries.map((entry) => entry.date)),
@@ -472,19 +482,35 @@ export function JournalLogs() {
           <AppIcon name="next" color={c.ink} />
         </Pressable>
       </View>
-      {calendar}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: showCalendar }}
+        onPress={() => setShowCalendar(!showCalendar)}
+      >
+        <JListText style={{ color: c.lavender, fontSize: 13 }}>
+          {showCalendar ? "Use date strip" : "Show month calendar"}
+        </JListText>
+      </Pressable>
+      {showCalendar ? (
+        calendar
+      ) : (
+        <DateStrip
+          date={date}
+          today={today}
+          onSelect={setDate}
+          marked={datesWithEntries}
+        />
+      )}
       <View style={{ gap: 8 }}>
         <JListText style={[s.eyebrow, { color: c.muted }]}>
           {date === today ? "TODAY" : date} · {daily.length}{" "}
           {daily.length === 1 ? "PAGE" : "PAGES"}
         </JListText>
-        {daily.map((entry) => (
-          <EntryRow
-            key={entry.id}
-            entry={entry}
-            onPress={() => setOpen(entry)}
-          />
-        ))}
+        <JournalTimeline
+          entries={daily}
+          timezone={timezone}
+          onSelect={setOpen}
+        />
         {!daily.length && (
           <JListText style={{ marginVertical: 18, color: c.muted }}>
             No pages for this day.{" "}

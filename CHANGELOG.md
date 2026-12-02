@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-02 — Mood overview, timelines and tags
+
+- Added selectable 7/30-day mood curves, categorical daily mood summaries, colourful mood distributions and tag-filtered page/day metrics.
+- Home and Logs share timestamped journal timelines. Logs starts with a compact week strip and retains an expandable month calendar; Home opens individual pages directly.
+- Added reusable/new tag suggestions while typing, reviewable AI tags, saved tag chips and tag metrics. Older entries remain valid without tags.
+- Added distinct quick-journal starters, a subtle gradient hero and a right-aligned greeting date. Reduced the entry AI disclaimer to one sentence.
+
 ## 2026-12-02 — Private entry mapping and sign-in discovery
 
 - Private reviews use a neutral editable title, put the complete input in What happened, and copy the selected mood into mood/emotions without AI inference.
