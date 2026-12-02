@@ -7,23 +7,23 @@ export const moodImages: Record<
   { still: number; animated: number }
 > = {
   joyful: {
-    still: require("../../assets/fluent-moods/joyful.png"),
+    still: require("../../assets/fluent-moods/joyful_still.png"),
     animated: require("../../assets/fluent-moods/joyful.gif"),
   },
   calm: {
-    still: require("../../assets/fluent-moods/calm.png"),
+    still: require("../../assets/fluent-moods/calm_still.png"),
     animated: require("../../assets/fluent-moods/calm.gif"),
   },
   neutral: {
-    still: require("../../assets/fluent-moods/neutral.png"),
+    still: require("../../assets/fluent-moods/neutral_still.png"),
     animated: require("../../assets/fluent-moods/neutral.gif"),
   },
   tense: {
-    still: require("../../assets/fluent-moods/tense.png"),
+    still: require("../../assets/fluent-moods/tense_still.png"),
     animated: require("../../assets/fluent-moods/tense.gif"),
   },
   low: {
-    still: require("../../assets/fluent-moods/low.png"),
+    still: require("../../assets/fluent-moods/low_still.png"),
     animated: require("../../assets/fluent-moods/low.gif"),
   },
 };
