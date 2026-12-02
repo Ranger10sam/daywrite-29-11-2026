@@ -155,10 +155,11 @@ if (!existsSync(firebaseFile))
 else {
   try {
     const firebase = JSON.parse(readFileSync(firebaseFile, "utf8"));
-    check(
-      firebase.project_info?.project_id === server.FCM_PROJECT_ID,
-      "Firebase config and FCM_PROJECT_ID must use the same project",
-    );
+    if (server.FCM_PROJECT_ID?.trim())
+      check(
+        firebase.project_info?.project_id === server.FCM_PROJECT_ID,
+        "Firebase config and FCM_PROJECT_ID must use the same project",
+      );
     check(
       firebase.client?.some(
         (item) =>

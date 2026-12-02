@@ -98,7 +98,7 @@ export function JournalInsights() {
           />
         </View>
         <JListText style={{ fontSize: 12, color: c.muted }}>
-          When a day ends at midnight in {preferences.timezone}, Daywrite sends
+          When enabled, after midnight in {preferences.timezone}, Daywrite sends
           that day&apos;s pages and moods (including privately saved pages) to
           your AI provider for a recap and one hopeful thought for tomorrow. If
           the app is closed then, recaps for the last {AUTO_RECAP_DAYS} days are
