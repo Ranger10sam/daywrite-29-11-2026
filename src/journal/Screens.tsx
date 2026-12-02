@@ -35,7 +35,8 @@ import {
 import { useJournal } from "./store";
 import { SignInBanner } from "./SignInBanner";
 import { NotificationSettings } from "./NotificationSettings";
-import { SpacesPanel } from "./SpacesPanel";
+import { HabitsPanel, JournalLens } from "./HabitsPanel";
+import { habitCompletion, habitDefinitions } from "./habits";
 import { JournalEditor } from "./Editor";
 import { monthDates, shiftMonth, type Entry } from "./model";
 import { useJournalToday } from "./dates";
@@ -70,6 +71,7 @@ function useEntries() {
   };
 }
 type EditorTarget = {
+  habitId?: string;
   owner: string;
   date: string;
   mood: Entry["mood"];
@@ -124,6 +126,7 @@ const JournalHomeContent = memo(function JournalHomeContent({
   const p = useDaywriteStore((s) => s.data.preferences);
   const [googleName, setGoogleName] = useState("");
   const [mood, setMood] = useState<Entry["mood"]>(null);
+  const [lens, setLens] = useState<"moods" | "habits">("moods");
   useEffect(() => {
     let active = true;
     void authService
@@ -302,50 +305,64 @@ const JournalHomeContent = memo(function JournalHomeContent({
           ))}
         </ScrollView>
       </View>
-      <View>
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-          }}
-        >
-          <JListText style={s.heading}>Today’s pages</JListText>
-          <Pressable
-            android_ripple={{ color: "#858BB025" }}
-            accessibilityRole="button"
-            accessibilityLabel="See all journal logs"
-            onPress={() => router.navigate("/(tabs)/logs")}
+      <JournalLens value={lens} onChange={setLens} />
+      {lens === "moods" ? (
+        <View>
+          <View
             style={{
-              padding: 10,
               flexDirection: "row",
               alignItems: "center",
-              gap: 4,
+              justifyContent: "space-between",
             }}
           >
-            <>
-              <JListText style={{ color: c.lavender }}>See all</JListText>
-              <AppIcon name="open" size={16} color={c.lavender} />
-            </>
-          </Pressable>
+            <JListText style={s.heading}>Today’s pages</JListText>
+            <Pressable
+              android_ripple={{ color: "#858BB025" }}
+              accessibilityRole="button"
+              accessibilityLabel="See all journal logs"
+              onPress={() => router.navigate("/(tabs)/logs")}
+              style={{
+                padding: 10,
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 4,
+              }}
+            >
+              <>
+                <JListText style={{ color: c.lavender }}>See all</JListText>
+                <AppIcon name="open" size={16} color={c.lavender} />
+              </>
+            </Pressable>
+          </View>
+          {todayEntries.length ? (
+            <JournalTimeline
+              entries={todayEntries.slice(0, 3)}
+              timezone={p.timezone}
+              onSelect={onEntry}
+            />
+          ) : (
+            <JListText style={{ color: c.muted, marginTop: 12 }}>
+              A blank page is an invitation. Begin whenever you’re ready.
+            </JListText>
+          )}
         </View>
-        {todayEntries.length ? (
-          <JournalTimeline
-            entries={todayEntries.slice(0, 3)}
-            timezone={p.timezone}
-            onSelect={onEntry}
-          />
-        ) : (
-          <JListText style={{ color: c.muted, marginTop: 12 }}>
-            A blank page is an invitation. Begin whenever you’re ready.
-          </JListText>
-        )}
-      </View>
-      <SpacesPanel
-        owner={owner}
-        today={today}
-        onLog={() => onWrite({ owner, date: today, mood })}
-      />
+      ) : (
+        <HabitsPanel
+          owner={owner}
+          today={today}
+          onEntry={onEntry}
+          onLog={(habit) =>
+            onWrite({
+              owner,
+              date: today,
+              mood,
+              habitId: habit.id,
+              starter: habit.space.title,
+              prompt: "Write a little about how it went.",
+            })
+          }
+        />
+      )}
       <FeedbackToast message={error} />
     </JournalScreen>
   );
@@ -355,6 +372,8 @@ export function JournalLogs() {
   const { entries, owner, today, error } = useEntries();
   const motion = useJournalMotion();
   const [showCalendar, setShowCalendar] = useState(false);
+  const [lens, setLens] = useState<"moods" | "habits">("moods");
+  const habitRecords = useJournal((state) => state.habitRecords);
   const [selectedDate, setDate] = useState(today);
   const date = selectedDate > today ? today : selectedDate;
   const month = date.slice(0, 7);
@@ -379,10 +398,29 @@ export function JournalLogs() {
   const pro = hasPro(entitlement);
   const timezone = useDaywriteStore((s) => s.data.preferences.timezone);
   const canWrite = journalDateAllowed(date, today, pro);
-  const datesWithEntries = useMemo(
-    () => new Set(entries.map((entry) => entry.date)),
-    [entries],
-  );
+  const datesWithEntries = useMemo(() => {
+    if (lens === "moods") return new Set(entries.map((entry) => entry.date));
+    const dates = new Set<string>();
+    const definitions = new Map(
+      habitDefinitions(entries, habitRecords, owner).map((habit) => [
+        habit.id,
+        habit,
+      ]),
+    );
+    const mark = (id: string, date: string) => {
+      const habit = definitions.get(id);
+      if (
+        habit &&
+        habitCompletion(habit, entries, habitRecords, date).date === date
+      )
+        dates.add(date);
+    };
+    for (const entry of entries)
+      for (const id of entry.completedSpaceIds ?? []) mark(id, entry.date);
+    for (const record of habitRecords)
+      if (record.kind === "completion") mark(record.habitId, record.date);
+    return dates;
+  }, [entries, habitRecords, lens, owner]);
   const dates = useMemo(() => monthDates(month), [month]);
   const daily = useMemo(
     () =>
@@ -476,6 +514,7 @@ export function JournalLogs() {
   );
   return (
     <JournalScreen title="Your days, held gently.">
+      <JournalLens value={lens} onChange={setLens} />
       <View
         style={{
           flexDirection: "row",
@@ -559,34 +598,44 @@ export function JournalLogs() {
           />
         )}
       </CalendarSwipe>
-      <View style={{ gap: 8 }}>
-        <JListText style={[s.eyebrow, { color: c.muted }]}>
-          {date === today ? "TODAY" : date} · {daily.length}{" "}
-          {daily.length === 1 ? "PAGE" : "PAGES"}
-        </JListText>
-        <JournalTimeline
-          entries={daily}
-          timezone={timezone}
-          onSelect={setOpen}
-        />
-        {!daily.length && (
-          <JListText style={{ marginVertical: 18, color: c.muted }}>
-            No pages for this day.{" "}
-            {canWrite
-              ? "Write what you remember."
-              : "Past-date logging is included with Pro. Your existing pages are always readable."}
+      {lens === "moods" ? (
+        <View style={{ gap: 8 }}>
+          <JListText style={[s.eyebrow, { color: c.muted }]}>
+            {date === today ? "TODAY" : date} · {daily.length}{" "}
+            {daily.length === 1 ? "PAGE" : "PAGES"}
           </JListText>
-        )}
-        <View style={s.pair}>
-          <View style={s.half}>
-            <JAction
-              label={canWrite ? "Add a page" : "Past pages · Pro"}
-              disabled={!canWrite}
-              onPress={() => setWriting(true)}
-            />
+          <JournalTimeline
+            entries={daily}
+            timezone={timezone}
+            onSelect={setOpen}
+          />
+          {!daily.length && (
+            <JListText style={{ marginVertical: 18, color: c.muted }}>
+              No pages for this day.{" "}
+              {canWrite
+                ? "Write what you remember."
+                : "Past-date logging is included with Pro. Your existing pages are always readable."}
+            </JListText>
+          )}
+          <View style={s.pair}>
+            <View style={s.half}>
+              <JAction
+                label={canWrite ? "Add a page" : "Past pages · Pro"}
+                disabled={!canWrite}
+                onPress={() => setWriting(true)}
+              />
+            </View>
           </View>
         </View>
-      </View>
+      ) : (
+        <HabitsPanel
+          mode="history"
+          owner={owner}
+          today={today}
+          date={date}
+          onEntry={setOpen}
+        />
+      )}
       <FeedbackToast message={error || failure} />
       {writing && (
         <JournalEditor

@@ -20,6 +20,7 @@ export async function reflect(
     throw new Error(
       "AI is off in local mode. You can save your reflection privately, or run dev:e2e for real AI.",
     );
+  const { entries, habitRecords } = useJournal.getState();
   return invokeAuthenticated(
     "interpret-journal",
     {
@@ -30,13 +31,12 @@ export async function reflect(
       tags: normalizeTags(tags),
       existingTags: [
         ...new Set(
-          useJournal
-            .getState()
-            .entries.filter((e) => e.ownerId === owner && e.source === "ai")
+          entries
+            .filter((e) => e.ownerId === owner && e.source === "ai")
             .flatMap((e) => normalizeTags(e.tags || [])),
         ),
       ].slice(0, 80),
-      context: companionContext(useJournal.getState().entries, owner, date),
+      context: companionContext(entries, owner, date, habitRecords),
     },
     JournalAIResponseSchema,
     owner,

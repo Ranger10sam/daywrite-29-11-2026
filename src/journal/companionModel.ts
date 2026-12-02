@@ -9,6 +9,7 @@ export const SpaceSchema = z.object({
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
   notify: z.boolean(),
   active: z.boolean(),
+  weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7).optional(),
 });
 export const CompanionResponseSchema = z.object({
   suggestion: z
@@ -36,6 +37,7 @@ export const CompanionContextSchema = z.object({
         title: z.string().max(120),
         cue: z.string().max(250),
         done: z.boolean().optional(),
+        eligible: z.boolean().optional(),
       }),
     )
     .max(30),

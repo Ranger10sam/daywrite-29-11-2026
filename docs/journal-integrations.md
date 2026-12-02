@@ -8,7 +8,9 @@ npx supabase db push
 npx supabase functions deploy journal-delivery --import-map supabase/functions/deno.json
 ```
 
-The signed-in app backs up pages to Supabase and keeps a device cache. On a device that still has old entries, sign in to the original account and run **Settings → Cloud & subscriptions → Sync journal now** before removing anything. Verify the pages on a second install signed into that account. Storage cleared before the first successful backup cannot be restored by this release.
+The signed-in app backs up mood logs, habit definitions and check-ins to Supabase and keeps a device cache. On a device that still has old entries, sign in to the original account and run **Settings → Cloud & subscriptions → Sync journal & habits** before removing anything. Verify the pages and habits on a second install signed into that account. Storage cleared before the first successful backup cannot be restored by this release.
+
+Before distributing the Habits build, apply the journal habits migration and redeploy `interpret-journal` and `summarize-journal` with the shared import map. This adds weekly reflections and makes journal AI consider independently managed habits. The weekly reflection in Insights uses a separate opt-in for automatic generation and does not send email.
 
 Set `EXPO_PUBLIC_SHOW_TEST_TOOLS=true` when starting the client and `JOURNAL_TEST_TOOLS=true` in Edge Function secrets during testing. The temporary controls are in **Settings → Cloud & subscriptions**. Turn both flags off when finished. Local notification tests remain under **Settings → Notifications**.
 

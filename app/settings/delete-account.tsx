@@ -1,5 +1,7 @@
 import { draftStorage } from "../../src/services/drafts";
 import { clearEntries } from "../../src/journal/repository";
+import { clearHabitRecords } from "../../src/journal/habitRepository";
+import { clearJournalOutboxes } from "../../src/journal/cloud";
 import { useState } from "react";
 import { router } from "expo-router";
 import {
@@ -78,6 +80,9 @@ export default function DeleteAccount() {
               );
             await authService.deleteAccount(owner);
             await clearEntries(owner);
+            await clearHabitRecords(owner);
+            await clearJournalOutboxes(owner);
+            await draftStorage.removeItem(`journal-weekly-v1:${owner}`);
             await draftStorage.removeItem(`journal-composer:${owner}`);
             await deleteData(owner);
             // Auth's owner transition owns reminder/widget cleanup. An older

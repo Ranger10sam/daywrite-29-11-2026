@@ -133,6 +133,7 @@ export interface Preferences {
   theme: "mint" | "midnight" | "sunrise" | "sage" | "aurora";
   appearance?: "system" | "light" | "dark";
   journalSummaryConsent?: boolean;
+  journalWeeklyConsent?: boolean;
   reducedMotion: boolean;
   analyticsConsent: boolean;
   personalization: boolean;

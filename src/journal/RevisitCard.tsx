@@ -1,24 +1,31 @@
-import { useState } from "react";
-import { View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { useJournal } from "./store";
-import { JAction, JListText, useJournalColors } from "./ui";
+import {
+  JAction,
+  JListText,
+  MoodFace,
+  useJournalColors,
+  journalStyles as s,
+} from "./ui";
+import type { Entry } from "./model";
 
-// Citations expand inline: revisiting never stacks a second modal or navigates away.
 export function RevisitCard({
   revisit,
   owner,
+  onOpen,
+  onHide,
 }: {
   revisit: { text: string; entryIds: string[] };
   owner: string;
+  onOpen: (id: string) => void;
+  onHide: () => void;
 }) {
   const c = useJournalColors();
-  const entries = useJournal((s) => s.entries);
-  const [open, setOpen] = useState<string | null>(null);
-  const [hidden, setHidden] = useState(false);
+  const entries = useJournal((state) => state.entries);
   const pages = entries.filter(
-    (e) => e.ownerId === owner && revisit.entryIds.includes(e.id),
+    (entry) => entry.ownerId === owner && revisit.entryIds.includes(entry.id),
   );
-  if (hidden || !pages.length) return null;
+  if (!pages.length) return null;
   return (
     <View
       style={{
@@ -33,20 +40,32 @@ export function RevisitCard({
       </JListText>
       <JListText>{revisit.text}</JListText>
       {pages.map((page) => (
-        <View key={page.id} style={{ gap: 8 }}>
-          <JAction
-            secondary
-            label={`${page.date} · ${page.title}`}
-            onPress={() => setOpen(open === page.id ? null : page.id)}
-          />
-          {open === page.id && <JListText>{page.text}</JListText>}
-        </View>
+        <JAction
+          key={page.id}
+          secondary
+          label={page.date + " · " + page.title}
+          onPress={() => onOpen(page.id)}
+        />
       ))}
-      <JAction
-        secondary
-        label="Not useful · hide"
-        onPress={() => setHidden(true)}
-      />
+      <JAction secondary label="Hide this suggestion" onPress={onHide} />
     </View>
+  );
+}
+
+// Source pages open in the current modal so Back returns to the review.
+export function RevisitSource({ entry }: { entry: Entry }) {
+  const c = useJournalColors();
+  return (
+    <ScrollView contentContainerStyle={{ padding: 22, gap: 16 }}>
+      <JListText style={{ color: c.muted }}>{entry.date}</JListText>
+      <JListText style={s.heading}>{entry.title}</JListText>
+      {!!entry.mood && <MoodFace mood={entry.mood} />}
+      <JListText>{entry.text}</JListText>
+      {!!entry.tags?.length && (
+        <JListText style={{ color: c.muted }}>
+          {entry.tags.join(" · ")}
+        </JListText>
+      )}
+    </ScrollView>
   );
 }

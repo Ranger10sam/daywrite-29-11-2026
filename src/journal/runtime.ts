@@ -5,10 +5,13 @@ import { useDaywriteStore } from "../store/useDaywriteStore";
 import { billingService } from "../services/billing";
 import {
   queueJournalMutation,
+  queueHabitMutation,
   saveJournalProfile,
   syncJournalCloud,
 } from "./cloud";
 import { readSummaries } from "./repository";
+import { preserveHabitDefinitions, readHabitRecords } from "./habitRepository";
+import { habitDefinitions } from "./habits";
 import {
   buildJournalWidget,
   clearWidgetSnapshot,
@@ -23,15 +26,38 @@ import {
   resetSummaryFailures,
 } from "./summaries";
 import { useJournalToday } from "./dates";
-configureJournalCloudQueue(queueJournalMutation);
+configureJournalCloudQueue(queueJournalMutation, queueHabitMutation);
 
 export async function restoreJournalBackup(owner: string) {
   const before = useJournal.getState().entries;
+  const previousHabits = useJournal.getState().habitRecords;
   const pages = await syncJournalCloud(owner);
   if (!pages || useJournal.getState().owner !== owner) return false;
-  const summaries = await readSummaries(owner);
+  const [summaries, backedUpHabits] = await Promise.all([
+    readSummaries(owner),
+    readHabitRecords(owner),
+  ]);
+  let habits = backedUpHabits;
+  const existing = new Set(habits.map((record) => record.id));
+  const embedded = habitDefinitions(pages, [], owner).filter(
+    (habit) => !existing.has(habit.id),
+  );
+  if (embedded.length) {
+    if (useJournal.getState().owner !== owner) return false;
+    await preserveHabitDefinitions(embedded);
+    habits = await readHabitRecords(owner);
+  }
   if (useJournal.getState().owner !== owner) return false;
   const current = useJournal.getState().entries;
+  if (
+    habits &&
+    useJournal.getState().habitRecords === previousHabits &&
+    JSON.stringify([...habits].sort((a, b) => a.id.localeCompare(b.id))) !==
+      JSON.stringify(
+        [...previousHabits].sort((a, b) => a.id.localeCompare(b.id)),
+      )
+  )
+    useJournal.setState({ habitRecords: habits });
   if (
     current === before &&
     (current.length !== pages.length ||
@@ -156,6 +182,7 @@ export function useJournalRuntime() {
       journal.owner === owner ? journal.entries : [],
       owner,
       today,
+      journal.owner === owner ? journal.habitRecords : [],
     )
       .then(() => useJournal.setState({ reminderError: "" }))
       .catch(() =>
@@ -164,7 +191,15 @@ export function useJournalRuntime() {
             "Device reminders could not be updated. Open the app again to retry.",
         }),
       );
-  }, [ready, owner, today, journal.owner, journal.entries, retryTick]);
+  }, [
+    ready,
+    owner,
+    today,
+    journal.owner,
+    journal.entries,
+    journal.habitRecords,
+    retryTick,
+  ]);
   useEffect(() => {
     if (!ready || journal.owner !== owner) return;
     const update = () =>
@@ -187,7 +222,14 @@ export function useJournalRuntime() {
       clearTimeout(timer);
       clearInterval(retry);
     };
-  }, [ready, owner, journal.owner, journal.entries, retryTick]);
+  }, [
+    ready,
+    owner,
+    journal.owner,
+    journal.entries,
+    journal.habitRecords,
+    retryTick,
+  ]);
   useEffect(() => {
     if (!ready || journal.owner !== owner) {
       void clearWidgetSnapshot().catch(() => {});

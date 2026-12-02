@@ -1,30 +1,33 @@
 import type { Entry } from "./model";
 import type { CompanionResponse } from "./companionModel";
+import { habitDefinitions, habitsForDate, type HabitRecord } from "./habits";
 
 // Completions derive from saved pages: one save is atomic, retries cannot double-count.
 export function spacesFor(entries: Entry[], owner: string, date: string) {
-  const own = entries.filter((e) => e.ownerId === owner);
-  return own
-    .filter((e) => e.space?.active && e.space.date <= date)
-    .map((entry) => {
-      const space = entry.space!;
-      const done = own.some(
-        (e) =>
-          e.completedSpaceIds?.includes(entry.id) &&
-          (space.kind === "once" || e.date === date),
-      );
-      return { id: entry.id, ...space, done };
-    });
+  return habitsForDate(entries, [], owner, date);
 }
 export function companionContext(
   entries: Entry[],
   owner: string,
   date: string,
+  records: HabitRecord[] = [],
 ) {
+  const scheduled = habitsForDate(entries, records, owner, date);
+  const scheduledIds = new Set(scheduled.map((item) => item.id));
   return {
-    spaces: spacesFor(entries, owner, date)
-      .slice(0, 30)
-      .map(({ id, title, cue, done }) => ({ id, title, cue, done })),
+    spaces: [
+      ...scheduled
+        .sort((a, b) => Number(a.done) - Number(b.done))
+        .map(({ id, title, cue, done }) => ({ id, title, cue, done })),
+      ...habitDefinitions(entries, records, owner)
+        .filter((item) => !item.archivedOn && !scheduledIds.has(item.id))
+        .map(({ id, space }) => ({
+          id,
+          title: space.title,
+          cue: space.cue,
+          eligible: false,
+        })),
+    ].slice(0, 30),
     pages: entries
       .filter((e) => e.ownerId === owner && e.source === "ai" && e.date <= date)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -45,7 +48,15 @@ export function groundedCompanion(
 ) {
   if (!result) return null;
   const normalized = text.toLocaleLowerCase();
-  const ids = new Set(context.spaces.filter((s) => !s.done).map((s) => s.id));
+  const ids = new Set(
+    context.spaces
+      .filter(
+        (s) =>
+          !("done" in s && s.done) &&
+          !("eligible" in s && s.eligible === false),
+      )
+      .map((s) => s.id),
+  );
   const pages = new Set(context.pages.map((e) => e.id));
   const matches = result.matches.filter(
     (m, i, all) =>
@@ -63,7 +74,15 @@ export function groundedCompanion(
       all.findIndex((x) => x.id === m.id) === i,
   );
   return {
-    suggestion: matches.length ? null : result.suggestion,
+    suggestion:
+      matches.length ||
+      context.spaces.some(
+        (space) =>
+          space.title.trim().toLowerCase() ===
+          result.suggestion?.title.trim().toLowerCase(),
+      )
+        ? null
+        : result.suggestion,
     matches,
     revisit:
       result.revisit && result.revisit.entryIds.every((id) => pages.has(id))

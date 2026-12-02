@@ -100,20 +100,20 @@ export function IntegrationSettings() {
   };
   return (
     <View style={{ gap: 16 }}>
-      <JListText style={s.heading}>Cloud journal</JListText>
+      <JListText style={s.heading}>Cloud backup</JListText>
       <JListText>
-        Signed-in pages are backed up to your Daywrite account. Recap emails are
-        optional and use synced journal text.
+        Your mood logs, habits and check-ins are backed up when you’re signed
+        in. Optional recap emails use synced journal text.
       </JListText>
       <JAction
         disabled={busy}
         secondary
-        label="Sync journal now"
+        label="Sync journal & habits"
         onPress={() =>
           void run(async () => {
             if (!(await restoreJournalBackup(owner)))
-              throw new Error("Sign in to back up your journal.");
-            toast("Journal backup is up to date.");
+              throw new Error("Sign in to back up your journal and habits.");
+            toast("Journal and habits are up to date.");
           })
         }
       />

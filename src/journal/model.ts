@@ -50,6 +50,39 @@ export const DailyReflectionSchema = z.object({
   summary: z.string().trim().min(1).max(4000),
   suggestion: z.string().trim().min(1).max(1000),
 });
+export const WeeklyReflectionSchema = z.object({
+  summary: z.string().trim().min(1).max(1800),
+  suggestion: z.string().trim().min(1).max(600),
+  adjustment: z
+    .object({
+      habitId: z.uuid(),
+      reason: z.string().trim().min(1).max(350),
+      weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7),
+    })
+    .nullable(),
+});
+export const WeeklySignalsSchema = z.object({
+  days: z
+    .array(
+      z.object({
+        date: z.iso.date(),
+        pages: z.number().int().min(1),
+        moods: z.array(z.enum(moods)).max(5),
+        notes: z.array(z.string().max(240)).max(3),
+      }),
+    )
+    .max(7),
+  habits: z
+    .array(
+      z.object({
+        id: z.uuid(),
+        title: z.string().max(120),
+        planned: z.array(z.iso.date()).max(7),
+        done: z.array(z.iso.date()).max(7),
+      }),
+    )
+    .max(30),
+});
 export const DaySummarySchema = DailyReflectionSchema.extend({
   ownerId: z.uuid(),
   date: z.iso.date(),

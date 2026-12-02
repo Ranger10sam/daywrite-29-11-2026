@@ -1,6 +1,7 @@
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { useJournal } from "../src/journal/store";
 import { EntrySchema, privateReflection } from "../src/journal/model";
+import { habitDefinitions } from "../src/journal/habits";
 const owner = "37f69ed2-66ab-47a7-9a4d-8895d88d9020";
 const mock = vi.hoisted(() => ({
   write: vi.fn(),
@@ -23,6 +24,10 @@ vi.mock("../src/journal/repository", () => ({
   readSummaries: async () => [],
   removeEntry: vi.fn(),
   writeSummary: vi.fn(),
+}));
+vi.mock("../src/journal/habitRepository", () => ({
+  readHabitRecords: async () => [],
+  writeHabitRecord: async () => {},
 }));
 const entry = (date: string) =>
   EntrySchema.parse({
@@ -48,6 +53,7 @@ beforeEach(() => {
   useJournal.setState({
     owner,
     entries: [],
+    habitRecords: [],
     summaries: [],
     error: "",
     summaryError: "",
@@ -113,13 +119,49 @@ it("pausing an activity keeps its page and rejects another account's changes", a
     },
   };
   await useJournal.getState().save(habit);
-  await useJournal.getState().setSpaceActive(owner, habit.id, false);
-  expect(useJournal.getState().entries[0]?.space?.active).toBe(false);
+  const paused = {
+    ...habitDefinitions([habit], [], owner)[0]!,
+    pauses: [{ from: habit.date }],
+  };
+  await useJournal.getState().saveHabitRecord(paused);
+  expect(useJournal.getState().habitRecords).toEqual([paused]);
   expect(useJournal.getState().entries[0]?.text).toBe(habit.text);
   mock.app.data.ownerId = "192253b8-4919-44c5-9373-2c365c8ad177";
   await expect(
-    useJournal.getState().setSpaceActive(owner, habit.id, true),
+    useJournal.getState().saveHabitRecord({ ...paused, pauses: [] }),
   ).rejects.toThrow("account changed");
+});
+it("keeps a habit and its linked check-off after deleting the source pages", async () => {
+  const source = {
+    ...entry("2026-12-01"),
+    space: {
+      title: "Sing",
+      cue: "",
+      kind: "habit" as const,
+      date: "2026-12-01",
+      time: "19:00",
+      notify: false,
+      active: true,
+    },
+  };
+  const log = {
+    ...entry("2026-12-01"),
+    id: "192253b8-4919-44c5-9373-2c365c8ad177",
+    completedSpaceIds: [source.id],
+  };
+  await useJournal.getState().save(source);
+  await useJournal.getState().save(log);
+  await useJournal.getState().remove(owner, source.id);
+  await useJournal.getState().remove(owner, log.id);
+  expect(useJournal.getState().entries).toEqual([]);
+  expect(useJournal.getState().habitRecords).toEqual([
+    expect.objectContaining({ kind: "definition", id: source.id }),
+    expect.objectContaining({
+      kind: "completion",
+      habitId: source.id,
+      done: true,
+    }),
+  ]);
 });
 it("revalidates the timezone's current day at the actual save, not when the editor opened", async () => {
   await useJournal.getState().save(entry("2026-12-01"));

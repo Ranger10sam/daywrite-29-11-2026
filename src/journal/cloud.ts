@@ -3,24 +3,26 @@ import { draftStorage } from "../services/drafts";
 import { getSupabase } from "../services/auth/client";
 import { EntrySchema, type Entry } from "./model";
 import { readEntries, removeEntry, writeEntry } from "./repository";
+import { HabitRecordSchema, type HabitRecord } from "./habits";
+import {
+  readHabitRecords,
+  removeHabitRecord,
+  writeHabitRecord,
+} from "./habitRepository";
 
-type Mutation = {
+type RecordBase = { id: string; ownerId: string; date: string };
+type Mutation<T> = {
   id: string;
   date: string;
-  page: Entry | null;
+  page: T | null;
   version: number;
 };
 type CloudRow = { id: string; page: unknown };
-const queueKey = (owner: string) => `journal-cloud-outbox:${owner}`;
 let disk: Promise<unknown> = Promise.resolve();
-const syncing = new Map<string, Promise<Entry[] | null>>();
 function serial<T>(run: () => Promise<T>) {
   const next = disk.then(run);
   disk = next.catch(() => {});
   return next;
-}
-async function pending(owner: string): Promise<Mutation[]> {
-  return JSON.parse((await draftStorage.getItem(queueKey(owner))) ?? "[]");
 }
 async function clientFor(owner: string) {
   const client = getSupabase();
@@ -29,57 +31,60 @@ async function clientFor(owner: string) {
   return data.session?.user.id === owner ? client : null;
 }
 
-// Persist the write intent before touching the device cache. Retries reuse its version.
-export async function queueJournalMutation(
-  owner: string,
-  id: string,
-  date: string,
-  page: Entry | null,
-) {
-  if (!getSupabase() || (await getOfflineAccount())?.ownerId !== owner) return;
-  await serial(async () => {
-    const items = await pending(owner);
-    const version = Math.max(
-      Date.now(),
-      (items.find((item) => item.id === id)?.version ?? 0) + 1,
-    );
-    await draftStorage.setItem(
-      queueKey(owner),
-      JSON.stringify([
-        ...items.filter((item) => item.id !== id),
-        { id, date, page, version },
-      ]),
-    );
-  });
-}
-function stableRecord(value: unknown): string {
-  if (Array.isArray(value))
-    return "[" + value.map(stableRecord).join(",") + "]";
-  if (value && typeof value === "object") {
-    const fields = Object.entries(value)
-      .filter(([, item]) => item !== undefined)
-      .sort(([a], [b]) => a.localeCompare(b));
-    return (
-      "{" +
-      fields
-        .map(([key, item]) => JSON.stringify(key) + ":" + stableRecord(item))
-        .join(",") +
-      "}"
-    );
+function cloudRecords<T extends RecordBase>(options: {
+  queuePrefix: string;
+  table: string;
+  rpc: string;
+  parse: (page: unknown) => T;
+  read: (owner: string) => Promise<T[]>;
+  write: (page: T) => Promise<unknown>;
+  remove: (owner: string, id: string) => Promise<unknown>;
+  beforeSend?: (owner: string) => Promise<unknown>;
+}) {
+  const queueKey = (owner: string) => `${options.queuePrefix}:${owner}`;
+  const syncing = new Map<string, Promise<T[] | null>>();
+  async function pending(owner: string): Promise<Mutation<T>[]> {
+    return JSON.parse((await draftStorage.getItem(queueKey(owner))) ?? "[]");
   }
-  return JSON.stringify(value) ?? "null";
-}
-
-export function syncJournalCloud(owner: string): Promise<Entry[] | null> {
-  const existing = syncing.get(owner);
-  if (existing) return existing.then(() => syncJournalCloud(owner));
-  const task = (async () => {
+  // Persist the write intent before touching the device cache. Retries reuse its version.
+  async function queueMutation(
+    owner: string,
+    id: string,
+    date: string,
+    page: T | null,
+  ) {
+    if (!getSupabase() || (await getOfflineAccount())?.ownerId !== owner)
+      return;
+    await serial(async () => {
+      const items = await pending(owner);
+      const version = Math.max(
+        Date.now(),
+        (items.find((item) => item.id === id)?.version ?? 0) + 1,
+      );
+      await draftStorage.setItem(
+        queueKey(owner),
+        JSON.stringify([
+          ...items.filter((item) => item.id !== id),
+          { id, date, page, version },
+        ]),
+      );
+    });
+  }
+  function sync(owner: string): Promise<T[] | null> {
+    const existing = syncing.get(owner);
+    if (existing) return existing.then(() => sync(owner));
+    const task = syncRecords(owner).finally(() => syncing.delete(owner));
+    syncing.set(owner, task);
+    return task;
+  }
+  async function syncRecords(owner: string) {
     const client = await clientFor(owner);
     if (!client) return null;
     const sent = await serial(() => pending(owner));
+    await options.beforeSend?.(owner);
     for (const item of sent) {
       const { error } = await client
-        .rpc("write_journal_cloud_page", {
+        .rpc(options.rpc, {
           expected_owner: owner,
           page_id: item.id,
           page_date: item.date,
@@ -92,7 +97,7 @@ export function syncJournalCloud(owner: string): Promise<Entry[] | null> {
     const rows = new Map<string, CloudRow>();
     for (let start = 0; ; start += 200) {
       const { data, error } = await client
-        .from("journal_cloud_pages")
+        .from(options.table)
         .select("id,page")
         .eq("owner_id", owner)
         .order("id")
@@ -102,7 +107,7 @@ export function syncJournalCloud(owner: string): Promise<Entry[] | null> {
       for (const row of data) rows.set(row.id, row);
       if (data.length < 200) break;
     }
-    const local = await readEntries(owner);
+    const local = await options.read(owner);
     const unsynced = new Set(
       (await serial(() => pending(owner))).map((item) => item.id),
     );
@@ -111,7 +116,7 @@ export function syncJournalCloud(owner: string): Promise<Entry[] | null> {
     );
     for (let start = 0; start < legacy.length; start += 25) {
       const { error } = await client
-        .from("journal_cloud_pages")
+        .from(options.table)
         .upsert(
           legacy.slice(start, start + 25).map((page) => ({
             owner_id: owner,
@@ -131,29 +136,78 @@ export function syncJournalCloud(owner: string): Promise<Entry[] | null> {
       const waiting = latest.filter(
         (item) => acknowledged.get(item.id) !== item.version,
       );
-      const skip = new Set(waiting.map((item) => item.id));
+      const waitingIds = new Set(waiting.map((item) => item.id));
       const cached = new Map(
-        (await readEntries(owner)).map((page) => [page.id, page]),
+        (await options.read(owner)).map((page) => [page.id, page]),
       );
       for (const row of rows.values()) {
-        if (skip.has(row.id)) continue;
+        if (waitingIds.has(row.id)) continue;
         const old = cached.get(row.id);
         if (row.page === null) {
-          if (old) await removeEntry(owner, row.id);
+          if (old) await options.remove(owner, row.id);
           continue;
         }
-        const page = EntrySchema.parse(row.page);
+        const page = options.parse(row.page);
         if (page.ownerId !== owner || page.id !== row.id)
           throw new Error("Invalid cloud journal record.");
         if (!old || stableRecord(old) !== stableRecord(page))
-          await writeEntry(page);
+          await options.write(page);
       }
       await draftStorage.setItem(queueKey(owner), JSON.stringify(waiting));
-      return readEntries(owner);
+      return options.read(owner);
     });
-  })().finally(() => syncing.delete(owner));
-  syncing.set(owner, task);
-  return task;
+  }
+  return { sync, queueMutation };
+}
+function stableRecord(value: unknown): string {
+  if (Array.isArray(value))
+    return "[" + value.map(stableRecord).join(",") + "]";
+  if (value && typeof value === "object") {
+    const fields = Object.entries(value)
+      .filter(([, item]) => item !== undefined)
+      .sort(([a], [b]) => a.localeCompare(b));
+    return (
+      "{" +
+      fields
+        .map(([key, item]) => JSON.stringify(key) + ":" + stableRecord(item))
+        .join(",") +
+      "}"
+    );
+  }
+  return JSON.stringify(value) ?? "null";
+}
+
+const habitsCloud = cloudRecords<HabitRecord>({
+  queuePrefix: "journal-habits-outbox",
+  table: "journal_habit_records",
+  rpc: "write_journal_habit_record",
+  parse: HabitRecordSchema.parse,
+  read: readHabitRecords,
+  write: writeHabitRecord,
+  remove: removeHabitRecord,
+});
+export const queueHabitMutation = habitsCloud.queueMutation;
+export const syncHabitsCloud = habitsCloud.sync;
+
+const journalCloud = cloudRecords<Entry>({
+  queuePrefix: "journal-cloud-outbox",
+  table: "journal_cloud_pages",
+  rpc: "write_journal_cloud_page",
+  parse: EntrySchema.parse,
+  read: readEntries,
+  write: writeEntry,
+  remove: removeEntry,
+  // The page outbox snapshot is taken first. Habit records preserving history
+  // from those deletions are therefore guaranteed to flush before the tombstones.
+  beforeSend: habitsCloud.sync,
+});
+export const queueJournalMutation = journalCloud.queueMutation;
+export const syncJournalCloud = journalCloud.sync;
+export async function clearJournalOutboxes(owner: string) {
+  await serial(async () => {
+    await draftStorage.removeItem(`journal-habits-outbox:${owner}`);
+    await draftStorage.removeItem(`journal-cloud-outbox:${owner}`);
+  });
 }
 
 export async function readJournalProfile(owner: string) {

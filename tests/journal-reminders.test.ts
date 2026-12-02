@@ -13,7 +13,11 @@ vi.mock("expo-notifications", () => ({
   cancelScheduledNotificationAsync: mock.cancel,
   scheduleNotificationAsync: mock.schedule,
   getPermissionsAsync: mock.permission,
-  SchedulableTriggerInputTypes: { DATE: "date", DAILY: "daily" },
+  SchedulableTriggerInputTypes: {
+    DATE: "date",
+    DAILY: "daily",
+    WEEKLY: "weekly",
+  },
 }));
 const owner = "37f69ed2-66ab-47a7-9a4d-8895d88d9020";
 const make = () =>
@@ -75,4 +79,28 @@ it("does not schedule paused, foreign, completed one-time, or permission-denied 
   mock.permission.mockResolvedValue({ granted: false });
   await syncSpaceReminders([make()], owner, "2026-12-01");
   expect(mock.schedule).not.toHaveBeenCalled();
+});
+it("uses weekday reminders and starts dated pauses back up on the planned schedule", async () => {
+  const page = make();
+  const space = { ...page.space!, weekdays: [1, 3] };
+  await syncSpaceReminders([{ ...page, space }], owner, "2026-12-01");
+  expect(
+    mock.schedule.mock.calls.map(([item]) => item.trigger.weekday),
+  ).toEqual([2, 4]);
+  mock.schedule.mockClear();
+  await syncSpaceReminders([], owner, "2026-12-01", [
+    {
+      kind: "definition",
+      id: page.id,
+      ownerId: owner,
+      date: page.date,
+      space,
+      schedules: [],
+      pauses: [{ from: "2026-12-01", until: "2026-12-03" }],
+    },
+  ]);
+  expect(mock.schedule.mock.calls[0]?.[0].identifier).toContain("2026-12-07");
+  expect(
+    mock.schedule.mock.calls.every(([item]) => item.trigger.type === "date"),
+  ).toBe(true);
 });

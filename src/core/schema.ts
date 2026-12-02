@@ -199,6 +199,7 @@ export const PreferencesSchema = z.object({
   theme: z.enum(["mint", "midnight", "sunrise", "sage", "aurora"]),
   appearance: z.enum(["system", "light", "dark"]).optional(),
   journalSummaryConsent: z.boolean().optional(),
+  journalWeeklyConsent: z.boolean().optional(),
   reducedMotion: z.boolean(),
   analyticsConsent: z.boolean(),
   personalization: z.boolean(),

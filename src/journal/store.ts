@@ -12,21 +12,43 @@ import { hasPro } from "../core/engine";
 import { localDate } from "../core/schedule";
 import { normalizeTags } from "./tags";
 import { SpaceSchema } from "./companionModel";
-import { spacesFor } from "./companion";
+import { readHabitRecords, writeHabitRecord } from "./habitRepository";
+import {
+  completionId,
+  habitCompletion,
+  habitDefinitions,
+  habitsForDate,
+  HabitRecordSchema,
+  type HabitRecord,
+} from "./habits";
 type QueueWrite = (
   owner: string,
   id: string,
   date: string,
   page: Entry | null,
 ) => Promise<void>;
+type QueueHabitWrite = (
+  owner: string,
+  id: string,
+  date: string,
+  record: HabitRecord,
+) => Promise<void>;
 let queueWrite: QueueWrite = async () => {};
-export function configureJournalCloudQueue(queue: QueueWrite) {
+let queueHabitWrite: QueueHabitWrite = async () => {};
+export function configureJournalCloudQueue(
+  queue: QueueWrite,
+  habits: QueueHabitWrite,
+) {
   queueWrite = queue;
+  queueHabitWrite = habits;
 }
 export const useJournal = create<{
   owner: string | null;
   cloudError: string;
   entries: Entry[];
+  habitRecords: HabitRecord[];
+  saveHabitRecord: (record: HabitRecord) => Promise<void>;
+  hideRevisit: (owner: string, id: string) => Promise<void>;
   summaries: DaySummary[];
   summaryError: string;
   reminderError: string;
@@ -37,16 +59,48 @@ export const useJournal = create<{
   save: (entry: Entry) => Promise<void>;
   remove: (owner: string, id: string) => Promise<void>;
   updateTags: (owner: string, id: string, tags: string[]) => Promise<void>;
-  setSpaceActive: (owner: string, id: string, active: boolean) => Promise<void>;
 }>((set, get) => ({
   owner: null,
   cloudError: "",
   entries: [],
+  habitRecords: [],
   summaries: [],
   summaryError: "",
   reminderError: "",
   summarizing: null,
   error: "",
+  async saveHabitRecord(record) {
+    if (
+      useDaywriteStore.getState().data.ownerId !== record.ownerId ||
+      get().owner !== record.ownerId
+    )
+      throw new Error("Your account changed.");
+    const valid = HabitRecordSchema.parse(record);
+    await queueHabitWrite(valid.ownerId, valid.id, valid.date, valid);
+    await writeHabitRecord(valid);
+    if (get().owner === record.ownerId)
+      set({
+        habitRecords: [
+          ...get().habitRecords.filter((item) => item.id !== record.id),
+          valid,
+        ],
+      });
+  },
+  async hideRevisit(owner, id) {
+    if (useDaywriteStore.getState().data.ownerId !== owner)
+      throw new Error("Your account changed.");
+    const entry = get().entries.find(
+      (item) => item.id === id && item.ownerId === owner,
+    );
+    if (!entry?.revisit) return;
+    const updated = { ...entry, revisit: undefined };
+    await queueWrite(owner, id, updated.date, updated);
+    await writeEntry(updated);
+    if (get().owner === owner)
+      set({
+        entries: get().entries.map((item) => (item.id === id ? updated : item)),
+      });
+  },
   // Metadata-only edit: original words, mood and completions cannot change here.
   async updateTags(owner, id, tags) {
     const app = useDaywriteStore.getState();
@@ -66,36 +120,24 @@ export const useJournal = create<{
         summaries: get().summaries.filter((s) => s.date !== entry.date),
       });
   },
-  async setSpaceActive(owner, id, active) {
-    if (useDaywriteStore.getState().data.ownerId !== owner)
-      throw new Error("Your account changed.");
-    const entry = get().entries.find((e) => e.ownerId === owner && e.id === id);
-    if (!entry?.space) return;
-    const updated = { ...entry, space: { ...entry.space, active } };
-    await queueWrite(owner, id, updated.date, updated);
-    await writeEntry(updated);
-    if (get().owner === owner)
-      set({
-        entries: get().entries.map((e) => (e.id === id ? updated : e)),
-        summaries: get().summaries.filter((s) => s.date !== entry.date),
-      });
-  },
   async load(owner) {
     if (get().owner === owner) return;
     set({
       owner,
       entries: [],
+      habitRecords: [],
       summaries: [],
       error: "",
       summaryError: "",
       summarizing: null,
     });
     try {
-      const [entries, summaries] = await Promise.all([
+      const [entries, summaries, habitRecords] = await Promise.all([
         readEntries(owner),
         readSummaries(owner),
+        readHabitRecords(owner),
       ]);
-      if (get().owner === owner) set({ entries, summaries });
+      if (get().owner === owner) set({ entries, summaries, habitRecords });
     } catch {
       if (get().owner === owner)
         set({
@@ -139,6 +181,7 @@ export const useJournal = create<{
         throw new Error("Choose today or a future start date.");
       if (
         entry.space.kind === "once" &&
+        entry.space.notify &&
         new Date(`${entry.space.date}T${entry.space.time}:00`).getTime() <=
           Date.now()
       )
@@ -156,8 +199,9 @@ export const useJournal = create<{
     if (useDaywriteStore.getState().data.ownerId !== entry.ownerId)
       throw new Error("Your account changed.");
     const eligible = new Set(
-      spacesFor(
+      habitsForDate(
         get().entries.filter((e) => e.id !== entry.id),
+        get().habitRecords,
         entry.ownerId,
         entry.date,
       )
@@ -185,7 +229,36 @@ export const useJournal = create<{
   async remove(owner, id) {
     if (useDaywriteStore.getState().data.ownerId !== owner)
       throw new Error("Your account changed.");
-    const date = get().entries.find((entry) => entry.id === id)?.date;
+    const { entries, habitRecords, saveHabitRecord } = get();
+    const page = entries.find(
+      (entry) => entry.id === id && entry.ownerId === owner,
+    );
+    const date = page?.date;
+    if (page) {
+      // Preserve habit history before deleting the words that originally recorded it.
+      for (const habit of habitDefinitions(entries, habitRecords, owner)) {
+        if (habit.id === id && !habitRecords.some((record) => record.id === id))
+          await saveHabitRecord(habit);
+        if (!page.completedSpaceIds?.includes(habit.id)) continue;
+        const status = habitCompletion(habit, entries, habitRecords, page.date);
+        const surviving = habitCompletion(
+          habit,
+          entries.filter((entry) => entry.id !== id),
+          habitRecords,
+          page.date,
+        );
+        if (status.done && !surviving.done)
+          await saveHabitRecord({
+            kind: "completion",
+            id: completionId(habit, page.date),
+            ownerId: owner,
+            habitId: habit.id,
+            date: page.date,
+            done: true,
+            updatedAt: new Date().toISOString(),
+          });
+      }
+    }
     if (date) await queueWrite(owner, id, date, null);
     await removeEntry(owner, id);
     if (get().owner === owner)

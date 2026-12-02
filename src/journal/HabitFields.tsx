@@ -1,0 +1,248 @@
+import { Pressable, Switch, TextInput, View } from "react-native";
+import type { HabitDraft } from "./habits";
+import { shiftDay } from "./metrics";
+import { JListText, useJournalColors, journalStyles as s } from "./ui";
+
+export const habitWeekdays = [
+  [1, "Mon"],
+  [2, "Tue"],
+  [3, "Wed"],
+  [4, "Thu"],
+  [5, "Fri"],
+  [6, "Sat"],
+  [0, "Sun"],
+] as const;
+
+export function HabitChoice({
+  label,
+  selected,
+  onPress,
+}: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const c = useJournalColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={{
+        minHeight: 42,
+        justifyContent: "center",
+        paddingHorizontal: 12,
+        borderRadius: 16,
+        backgroundColor: selected ? c.soft : c.surface,
+        borderWidth: 1,
+        borderColor: selected ? c.lavender : c.line,
+      }}
+    >
+      <JListText style={{ fontSize: 13, color: selected ? c.ink : c.muted }}>
+        {label}
+      </JListText>
+    </Pressable>
+  );
+}
+
+export function HabitDate({
+  label,
+  today,
+  value,
+  onChange,
+}: {
+  label: string;
+  today: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const c = useJournalColors();
+  const shortcuts = [
+    [today, "Today"],
+    [shiftDay(today, 1), "Tomorrow"],
+    [shiftDay(today, 7), "In a week"],
+  ] as const;
+  return (
+    <View style={{ gap: 8 }}>
+      <JListText>{label}</JListText>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        {shortcuts.map(([date, title]) => (
+          <HabitChoice
+            key={date}
+            label={title}
+            selected={date === value}
+            onPress={() => onChange(date)}
+          />
+        ))}
+      </View>
+      <TextInput
+        accessibilityLabel={label}
+        value={value}
+        onChangeText={onChange}
+        placeholder="YYYY-MM-DD"
+        placeholderTextColor={c.muted}
+        maxLength={10}
+        style={[
+          s.input,
+          { color: c.ink, borderBottomWidth: 1, borderColor: c.line },
+        ]}
+      />
+    </View>
+  );
+}
+
+// The same compact editor is used for AI suggestions and manual habits.
+export function HabitFields({
+  value,
+  onChange,
+  today,
+  lockKind = false,
+}: {
+  value: HabitDraft;
+  onChange: (draft: HabitDraft) => void;
+  today: string;
+  lockKind?: boolean;
+}) {
+  const c = useJournalColors();
+  const change = (patch: Partial<HabitDraft>) =>
+    onChange({ ...value, ...patch });
+  const fieldStyle = [
+    s.input,
+    { color: c.ink, borderBottomWidth: 1, borderColor: c.line },
+  ];
+  return (
+    <View style={{ gap: 14 }}>
+      {!lockKind && (
+        <View style={s.pair}>
+          <View style={s.half}>
+            <HabitChoice
+              label="Habit"
+              selected={value.kind === "habit"}
+              onPress={() =>
+                change({ kind: "habit", date: today, weekdays: undefined })
+              }
+            />
+          </View>
+          <View style={s.half}>
+            <HabitChoice
+              label="Just once"
+              selected={value.kind === "once"}
+              onPress={() =>
+                change({
+                  kind: "once",
+                  date: shiftDay(today, 1),
+                  weekdays: undefined,
+                })
+              }
+            />
+          </View>
+        </View>
+      )}
+      <View style={{ gap: 5 }}>
+        <JListText>What will you do?</JListText>
+        <TextInput
+          accessibilityLabel="Action"
+          value={value.title}
+          maxLength={120}
+          placeholder="Read one page"
+          placeholderTextColor={c.muted}
+          onChangeText={(title) => change({ title })}
+          style={fieldStyle}
+        />
+      </View>
+      {value.kind === "habit" ? (
+        <>
+          <View style={s.pair}>
+            <View style={s.half}>
+              <HabitChoice
+                label="Daily"
+                selected={!value.weekdays}
+                onPress={() => change({ weekdays: undefined })}
+              />
+            </View>
+            <View style={s.half}>
+              <HabitChoice
+                label="Selected days"
+                selected={!!value.weekdays}
+                onPress={() =>
+                  change({
+                    weekdays: value.weekdays ?? [
+                      new Date(today + "T12:00:00Z").getUTCDay(),
+                    ],
+                  })
+                }
+              />
+            </View>
+          </View>
+          {!!value.weekdays && (
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+              {habitWeekdays.map(([day, label]) => {
+                const selected = value.weekdays!.includes(day);
+                return (
+                  <HabitChoice
+                    key={day}
+                    label={label}
+                    selected={selected}
+                    onPress={() =>
+                      change({
+                        weekdays: selected
+                          ? value.weekdays!.filter((item) => item !== day)
+                          : [...value.weekdays!, day],
+                      })
+                    }
+                  />
+                );
+              })}
+            </View>
+          )}
+        </>
+      ) : (
+        <HabitDate
+          label="Which date?"
+          today={today}
+          value={value.date}
+          onChange={(date) => change({ date })}
+        />
+      )}
+      <View style={{ gap: 5 }}>
+        <JListText>
+          After what? <JListText style={{ color: c.muted }}>Optional</JListText>
+        </JListText>
+        <TextInput
+          accessibilityLabel="After what?"
+          value={value.cue}
+          maxLength={250}
+          placeholder="After my first cup of tea"
+          placeholderTextColor={c.muted}
+          onChangeText={(cue) => change({ cue })}
+          style={fieldStyle}
+        />
+      </View>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+        }}
+      >
+        <JListText>Remind me on this device</JListText>
+        <Switch
+          accessibilityLabel="Remind me on this device"
+          value={value.notify}
+          onValueChange={(notify) => change({ notify })}
+        />
+      </View>
+      {value.notify && (
+        <TextInput
+          accessibilityLabel="Reminder time in 24 hour format"
+          value={value.time}
+          maxLength={5}
+          placeholder="HH:mm"
+          placeholderTextColor={c.muted}
+          onChangeText={(time) => change({ time })}
+          style={fieldStyle}
+        />
+      )}
+    </View>
+  );
+}
