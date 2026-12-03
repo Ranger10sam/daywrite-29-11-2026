@@ -9,7 +9,7 @@ Copy `.env.example` to `.env` on the release machine and fill the public Supabas
 
 The app uses the Supabase project origin in `EXPO_PUBLIC_SUPABASE_URL` for Auth, journal backup and Edge Functions. The mobile app does not call `formabit.in/api`. Authentication callbacks and Pub/Sub URLs are configured independently. If you add a branded Supabase custom domain, register its `/auth/v1/callback` with Google before changing the app's Supabase origin. [Supabase Google sign-in](https://supabase.com/docs/guides/auth/social-sign-in/auth-google)
 
-1. Confirm the CLI is linked to the production project. Review `npx supabase db push --dry-run`, then apply pending migrations with `npx supabase db push`. Upload the completed server file with `npx supabase secrets set --env-file .env.server`.
+1. Confirm the CLI is linked to the production project. Review `npx supabase db push --remote --dry-run`, then apply pending migrations with `npx supabase db push --remote`. Confirm `npx supabase migration list --remote` shows matching local and remote versions before uploading the app. The CLI targets the local stack without `--remote`. Upload the completed server file with `npx supabase secrets set --env-file .env.server`.
 2. Deploy `interpret-journal`, `summarize-journal`, `journal-delivery`, `register-play-account`, `refresh-entitlement`, `google-play-rtdn` and `delete-account` using the shared import map. For example, run `npx supabase functions deploy journal-delivery --import-map supabase/functions/deno.json`. The checked-in gateway configuration delegates token verification to each of these handlers.
 3. In production Auth, enable Google, disable the Email provider and leave the Auth Send Email Hook disabled. Allow `daywrite://auth/callback`. Brevo is used by the journal recap worker. In Google Auth Platform, set Daywrite's name and logo for OAuth.
 4. Place the cron secret from `.env.server` in Supabase Vault under `journal_cron_secret` and configure the job in [journal-integrations.md](./journal-integrations.md). Confirm the Brevo sender, the matching Firebase project, Play product/base plan IDs and the authenticated Pub/Sub audience.
@@ -17,3 +17,11 @@ The app uses the Supabase project origin in `EXPO_PUBLIC_SUPABASE_URL` for Auth,
 6. Set the native Gradle upload signing properties and use a `versionCode` higher than the latest Play upload. From the Android directory, run `.\gradlew.bat bundleRelease`. Test the actual release installed from the Play test track before promotion.
 
 Use a test account to complete Google sign-in, write and sync a journal page, and verify it on a second installation. Check widgets, Firebase delivery, an opted-in day-end recap inbox, a Play test purchase and restore, and account deletion. Local checks establish source and configuration validity. Live release checks require the deployed configuration and a Play-installed Android build.
+
+If a fresh installation reports "Could not check your Daywrite account", verify
+that the journal migrations are deployed to the same project as the app's
+Supabase URL. Startup reads `journal_cloud_profile` and `journal_cloud_pages`;
+missing tables produce `PGRST205` and block the account check. Local-only
+development bypasses this check, so a working development preview is not a
+production schema test. Apply the migrations rather than granting anonymous
+access or bypassing the account check.
