@@ -146,3 +146,10 @@ it("keeps a streak across rest days, pauses and the open day, and breaks on a mi
     habitStreak(paused, [page()], [{ ...mark, done: false }], "2026-12-04"),
   ).toBe(0);
 });
+
+it("keeps a deleted legacy habit out of the library after sync", () => {
+  const legacy = { ...page(), id, space: habit.space };
+  expect(
+    habitDefinitions([legacy], [{ ...habit, deleted: true }], owner),
+  ).toEqual([]);
+});

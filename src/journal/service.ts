@@ -52,7 +52,7 @@ export async function summarizeDay(
   if (process.env.EXPO_PUBLIC_AI_MODE !== "remote")
     throw new Error("Daily AI reflections need remote AI mode and sign-in.");
   if (!entries.length)
-    throw new Error("There are no pages to summarize for this day.");
+    throw new Error("There are no moments to summarize for this day.");
   const batches = reflectionBatches(
     entries.map((entry) => ({
       text: entry.text,

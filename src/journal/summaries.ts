@@ -84,7 +84,7 @@ export async function generateDailySummary(
       ) !== revision
     )
       throw new Error(
-        "These pages changed while reflecting. Please generate the recap again.",
+        "These moments changed while reflecting. Please generate the recap again.",
       );
     await useJournal.getState().saveSummary({
       ...result,

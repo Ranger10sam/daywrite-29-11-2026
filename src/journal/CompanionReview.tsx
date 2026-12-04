@@ -1,8 +1,9 @@
+import { JournalToggle } from "./JournalToggle";
 import { View } from "react-native";
 import type { CompanionResponse } from "./companionModel";
 import { habitDefinitions } from "./habits";
 import { useJournal } from "./store";
-import { JAction, JListText, journalStyles as s, useJournalColors } from "./ui";
+import { JListText, journalStyles as s, useJournalColors } from "./ui";
 import { RevisitCard } from "./RevisitCard";
 
 export function CompanionReview({
@@ -34,23 +35,25 @@ export function CompanionReview({
           <View key={habit.id} style={{ gap: 8, paddingVertical: 6 }}>
             <JListText style={s.heading}>A habit you kept</JListText>
             <JListText style={{ color: c.muted }}>“{match.evidence}”</JListText>
-            <JAction
-              secondary
-              disabled={disabled}
-              label={
-                (accepted ? "✓ " : "") +
-                "Mark “" +
-                habit.space.title +
-                "” done on save"
-              }
-              onPress={() =>
-                onCompleted(
-                  accepted
-                    ? completedIds.filter((id) => id !== match.id)
-                    : [...completedIds, match.id].slice(0, 5),
-                )
-              }
-            />
+            <View
+              style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
+            >
+              <JListText style={{ flex: 1 }}>{habit.space.title}</JListText>
+              <JournalToggle
+                disabled={disabled || (!accepted && completedIds.length >= 5)}
+                value={accepted}
+                accessibilityLabel={
+                  "Mark " + habit.space.title + " done on save"
+                }
+                onValueChange={() =>
+                  onCompleted(
+                    accepted
+                      ? completedIds.filter((id) => id !== match.id)
+                      : [...completedIds, match.id].slice(0, 5),
+                  )
+                }
+              />
+            </View>
           </View>
         );
       })}

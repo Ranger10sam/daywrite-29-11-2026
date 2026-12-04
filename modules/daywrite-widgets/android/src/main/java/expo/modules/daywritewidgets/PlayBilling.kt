@@ -60,7 +60,7 @@ class PlayBilling {
       val recurring=phases.lastOrNull { it.recurrenceMode==ProductDetails.RecurrenceMode.INFINITE_RECURRING }?:continue
       val period=when(recurring.billingPeriod){"P1M"->"monthly";"P1Y"->"yearly";else->continue}
       val description=phases.joinToString("; then "){phase->if(phase.priceAmountMicros==0L) "${periodLabel(phase.billingPeriod)} free" else "${phase.formattedPrice} every ${periodLabel(phase.billingPeriod)}"+(if(phase.billingCycleCount>0) " for ${phase.billingCycleCount} payment(s)" else " until cancelled")}
-      result.put(JSONObject().put("id",listOf(product.productId,offer.basePlanId,offer.offerId?:"").joinToString("|")).put("productId",product.productId).put("basePlanId",offer.basePlanId).put("offerId",offer.offerId?:JSONObject.NULL).put("period",period).put("price",recurring.formattedPrice).put("description",product.description).put("trialDescription",description))
+      result.put(JSONObject().put("id",listOf(product.productId,offer.basePlanId,offer.offerId?:"").joinToString("|")).put("productId",product.productId).put("basePlanId",offer.basePlanId).put("offerId",offer.offerId?:JSONObject.NULL).put("period",period).put("price",recurring.formattedPrice).put("priceMicros",recurring.priceAmountMicros).put("currency",recurring.priceCurrencyCode).put("description",product.description).put("trialDescription",description))
     }
     promise.resolve(result.toString())
   }}}

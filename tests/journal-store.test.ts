@@ -187,7 +187,7 @@ it("accepts past dates only with unexpired server-verified Pro and never accepts
   });
   await useJournal.getState().save(past);
   await expect(useJournal.getState().save(entry("2026-12-02"))).rejects.toThrow(
-    "Future pages",
+    "Future moments",
   );
   mock.app.entitlement.expiresAt = "2026-12-01T00:00:00Z";
   await expect(useJournal.getState().save(past)).rejects.toThrow(

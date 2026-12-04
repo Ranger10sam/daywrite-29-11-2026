@@ -26,11 +26,11 @@ export default function DeleteAccount() {
       <Card>
         <Label>
           This permanently deletes your cloud account and its saved records,
-          including local journal pages. Your account’s local data will also be
+          including local journal moments. Your account’s local data will also be
           removed from this device.
         </Label>
         <Label muted>
-          Keep a copy of any journal pages you want to retain. Deleting an
+          Keep a copy of any journal moments you want to retain. Deleting an
           account does not cancel a Google Play subscription. Manage your
           subscription in Google Play.
         </Label>

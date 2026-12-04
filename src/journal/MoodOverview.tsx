@@ -282,14 +282,14 @@ export const MoodOverview = memo(function MoodOverview({
           </JListText>
           <JListText style={{ fontSize: 12, color: c.muted }}>
             {selected.count
-              ? `${selected.count} ${tag ? "tagged " : ""}${selected.count === 1 ? "page" : "pages"}${canRevisit ? " · Revisit day" : ""}`
+              ? `${selected.count} ${tag ? "tagged " : ""}${selected.count === 1 ? "moment" : "moments"}${canRevisit ? " · Revisit day" : ""}`
               : "No entries for this selection. Gaps are part of life."}
           </JListText>
         </Pressable>
       </View>
       <View style={{ flexDirection: "row", gap: 8 }}>
         {[
-          { label: "Pages", value: scoped.length, color: "#F4DEB2" },
+          { label: "Moments", value: scoped.length, color: "#F4DEB2" },
           {
             label: "Days logged",
             value: days.filter((d) => d.count).length,
@@ -377,7 +377,7 @@ export const MoodOverview = memo(function MoodOverview({
         <>
           <JListText style={s.heading}>The things in your days</JListText>
           <JListText style={{ fontSize: 12, color: c.muted }}>
-            Tap a tag to filter the graph and mood mix. Counts are pages, not
+            Tap a tag to filter the graph and mood mix. Counts are moments, not
             causes.
           </JListText>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>

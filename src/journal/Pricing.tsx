@@ -97,6 +97,15 @@ export function PricingModal() {
     };
   }, [owner, load]);
   const offer = offers.find((plan) => plan.period === period);
+  const monthly = offers.find((o) => o.period === "monthly");
+  const yearly = offers.find((o) => o.period === "yearly");
+  const savings =
+    monthly?.priceMicros &&
+    yearly?.priceMicros &&
+    monthly.currency &&
+    monthly.currency === yearly.currency
+      ? Math.floor(100 * (1 - yearly.priceMicros / (12 * monthly.priceMicros)))
+      : 0;
   if (!opened) return null;
   const close = () => {
     if (!purchaseLock.current) usePricing.setState({ owner: null });
@@ -167,6 +176,17 @@ export function PricingModal() {
                   if (!busy) setPeriod(value);
                 }}
               />
+              {value === "yearly" && savings > 0 && (
+                <JListText
+                  style={{
+                    fontSize: 12,
+                    color: c.dark ? "#9CDAB3" : "#336C48",
+                    textAlign: "center",
+                  }}
+                >
+                  Save {savings}% yearly
+                </JListText>
+              )}
             </View>
           ))}
         </View>

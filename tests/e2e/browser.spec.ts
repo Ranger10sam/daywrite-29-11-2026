@@ -172,7 +172,7 @@ test("journal private review, calendar logs, reload and focused settings", async
     .getByRole("button", { name: "Journal date 2026-12-02", exact: true })
     .click();
   await expect(
-    page.getByRole("button", { name: "Past pages · Pro", exact: true }),
+    page.getByRole("button", { name: "Past moments · Pro", exact: true }),
   ).toBeDisabled();
   await page.getByRole("link", { name: "Back to today", exact: true }).click();
   await expect(

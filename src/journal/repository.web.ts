@@ -30,7 +30,7 @@ export async function writeSummary(summary: DaySummary) {
   );
   if (!entries.length || dayRevision(entries) !== valid.revision)
     throw new Error(
-      "These pages changed. Generate the daily reflection again.",
+      "These moments changed. Generate the daily reflection again.",
     );
   localStorage.setItem(
     summaryKey(valid.ownerId),

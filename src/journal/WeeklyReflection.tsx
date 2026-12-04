@@ -295,7 +295,7 @@ export function WeeklyReflection({
         </>
       ) : (
         <JListText style={{ color: c.muted }}>
-          Journal pages and habit activity will give this week something to
+          Journal moments and habit activity will give this week something to
           reflect on.
         </JListText>
       )}
@@ -317,7 +317,7 @@ export function WeeklyReflection({
         />
       </View>
       <JListText style={{ fontSize: 12, color: c.muted }}>
-        AI uses short excerpts from that week’s pages, including private saves,
+        AI uses short excerpts from that week’s moments, including private saves,
         plus moods and habit activity. When enabled, the latest completed week
         is reflected on when you open Insights.
       </JListText>

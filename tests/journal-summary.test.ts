@@ -129,7 +129,7 @@ it("never saves a recap after an account generation or source-page change", asyn
   });
   await generateDailySummary(owner, entry.date);
   expect(mock.journal.saveSummary).not.toHaveBeenCalled();
-  expect(mock.journal.summaryError).toContain("pages changed");
+  expect(mock.journal.summaryError).toContain("moments changed");
 });
 it("stops automatic sharing when consent is revoked and exposes actual provider failures", async () => {
   mock.invoke.mockImplementationOnce(async () => {

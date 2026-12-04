@@ -168,8 +168,8 @@ export const useJournal = create<{
     if (!journalDateAllowed(entry.date, today, hasPro(app.entitlement)))
       throw new Error(
         entry.date > today
-          ? "Future pages cannot be logged. Choose today instead."
-          : "A new day has started, or this is a past date. Past-date logging requires Pro. Reopen today's page; your draft is safe.",
+          ? "Future moments cannot be logged. Choose today instead."
+          : "A new day has started, or this is a past date. Past-date logging requires Pro. Reopen today's moment; your draft is safe.",
       );
     if (entry.space) {
       SpaceSchema.parse(entry.space);

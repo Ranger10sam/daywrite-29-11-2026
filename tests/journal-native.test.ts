@@ -79,7 +79,7 @@ it("invalidates SQLite recaps on edits and deletes without affecting another acc
   expect(await readSummaries(a)).toEqual([summary(a)]);
   await writeEntry({ ...entry(a), mood: "low" });
   expect(await readSummaries(a)).toEqual([]);
-  await expect(writeSummary(summary(a))).rejects.toThrow("pages changed");
+  await expect(writeSummary(summary(a))).rejects.toThrow("moments changed");
   await removeEntry(b, a);
   expect(await readSummaries(b)).toEqual([]);
   await writeSummary({

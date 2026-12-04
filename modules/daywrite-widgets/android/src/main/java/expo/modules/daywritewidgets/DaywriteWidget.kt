@@ -96,7 +96,7 @@ open class DaywriteWidget(private val kind: String) : AppWidgetProvider() {
     if (journal != null || snapshot.length() == 0) {
       val pages = if (journal?.optString("date") == today) (journal?.optInt("pages") ?: 0) else 0
       views.setTextViewText(R.id.eyebrow, "TODAY'S JOURNAL")
-      views.setTextViewText(R.id.title, if (pages == 0) "A page for your day" else if (pages == 1) "1 page today" else "$pages pages today")
+      views.setTextViewText(R.id.title, if (pages == 0) "A moment for your day" else if (pages == 1) "1 moment today" else "$pages moments today")
       views.setTextViewText(R.id.detail, "Open Daywrite to write or revisit your day.")
       progress = if (pages > 0) 100 else 0
       link = "daywrite://"

@@ -42,7 +42,7 @@ export async function writeSummary(summary: DaySummary) {
     const entries = rows.map((row) => EntrySchema.parse(JSON.parse(row.value)));
     if (!entries.length || dayRevision(entries) !== valid.revision)
       throw new Error(
-        "These pages changed. Generate the daily reflection again.",
+        "These moments changed. Generate the daily reflection again.",
       );
     await db.runAsync(
       "INSERT OR REPLACE INTO journal_day_summaries(owner_id,date,value) VALUES (?,?,?)",

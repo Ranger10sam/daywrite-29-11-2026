@@ -7,6 +7,8 @@ export const PlayOfferSchema = z.object({
   offerId: z.string().nullable(),
   period: z.enum(["monthly", "yearly"]),
   price: z.string(),
+  priceMicros: z.number().int().positive().optional(),
+  currency: z.string().optional(),
   description: z.string(),
   trialDescription: z.string().nullable(),
 });

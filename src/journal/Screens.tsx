@@ -316,7 +316,7 @@ const JournalHomeContent = memo(function JournalHomeContent({
               justifyContent: "space-between",
             }}
           >
-            <JListText style={s.heading}>Today’s pages</JListText>
+            <JListText style={s.heading}>Today’s moments</JListText>
             <Pressable
               android_ripple={{ color: "#858BB025" }}
               accessibilityRole="button"
@@ -343,7 +343,7 @@ const JournalHomeContent = memo(function JournalHomeContent({
             />
           ) : (
             <JListText style={{ color: c.muted, marginTop: 12 }}>
-              A blank page is an invitation. Begin whenever you’re ready.
+              Your moments will appear here after you log one.
             </JListText>
           )}
         </View>
@@ -604,7 +604,7 @@ export function JournalLogs() {
         <View style={{ gap: 8 }}>
           <JListText style={[s.eyebrow, { color: c.muted }]}>
             {date === today ? "TODAY" : date} · {daily.length}{" "}
-            {daily.length === 1 ? "PAGE" : "PAGES"}
+            {daily.length === 1 ? "MOMENT" : "MOMENTS"}
           </JListText>
           <JournalTimeline
             entries={daily}
@@ -613,16 +613,16 @@ export function JournalLogs() {
           />
           {!daily.length && (
             <JListText style={{ marginVertical: 18, color: c.muted }}>
-              No pages for this day.{" "}
+              No moments for this day.{" "}
               {canWrite
                 ? "Write what you remember."
-                : "Past-date logging is included with Pro. Your existing pages are always readable."}
+                : "Past-date logging is included with Pro. Your existing moments are always readable."}
             </JListText>
           )}
           <View style={s.pair}>
             <View style={s.half}>
               <JAction
-                label={canWrite ? "Add a page" : "Past pages · Pro"}
+                label={canWrite ? "Add a moment" : "Past moments · Pro"}
                 onPress={() => (canWrite ? setWriting(true) : showPricing())}
               />
             </View>
@@ -654,15 +654,15 @@ export function JournalLogs() {
           open
             ? () =>
                 confirmAction(
-                  "Delete this journal page?",
-                  "This removes the page from this device. Its daily recap will need refreshing.",
+                  "Delete this journal moment?",
+                  "This removes the moment from this device. Its daily recap will need refreshing.",
                   () => {
                     void useJournal
                       .getState()
                       .remove(owner, open.id)
                       .then(() => setOpen(null))
                       .catch(() =>
-                        setFailure("This page could not be deleted."),
+                        setFailure("This moment could not be deleted."),
                       );
                   },
                 )
@@ -830,7 +830,7 @@ export function JournalSettings() {
           </JListText>
           <JListText>
             {email ||
-              "Sign in with Google to back up pages in your account journal."}
+              "Sign in with Google to back up moments in your account journal."}
           </JListText>
           <JAction
             label={email ? "Sign out" : "Continue with Google"}
@@ -952,16 +952,16 @@ export function JournalSettings() {
         <>
           <JListText style={s.heading}>Your words belong to you.</JListText>
           <JListText>
-            Pages are saved on this device and backed up to your Daywrite
+            Moments are saved on this device and backed up to your Daywrite
             account when signed in. Android storage uses the app’s encrypted
             database. Private save skips entry-level AI.
           </JListText>
           <JListText>
             AI is optional. Reflect with AI sends the current entry and chosen
             mood. Keep it private saves without an entry-level AI request.
-            Separately, Insights controls daily recaps, which share all pages
+            Separately, Insights controls daily recaps, which share all moments
             from completed days. Leave that setting off to keep privately saved
-            pages out of daily AI processing.
+            moments out of daily AI processing.
           </JListText>
           <JListText>
             Voice uses your OS speech service, which may process audio remotely.
@@ -970,7 +970,7 @@ export function JournalSettings() {
           </JListText>
           <JListText style={{ color: c.muted }}>
             Check Cloud & subscriptions before clearing app storage. Only synced
-            pages can be restored.
+            moments can be restored.
           </JListText>
         </>
       ) : (

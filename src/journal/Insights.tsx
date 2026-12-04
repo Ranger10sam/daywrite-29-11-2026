@@ -123,8 +123,8 @@ export function JournalInsights() {
         {lens === "moods" && (
           <>
             <JListText style={{ color: c.muted }}>
-              Your pages stay yours. Revisit a whole day, then open any page for
-              its full details.
+              Your moments stay yours. Revisit a whole day, then open any moment
+              for its full details.
             </JListText>
             <View
               style={{
@@ -156,11 +156,11 @@ export function JournalInsights() {
               </View>
               <JListText style={{ fontSize: 12, color: c.muted }}>
                 When enabled, after midnight in {preferences.timezone}, Daywrite
-                sends that day&apos;s pages and moods (including privately saved
-                pages) to your AI provider for a recap and one hopeful thought
-                for tomorrow. If the app is closed then, recaps for the last{" "}
-                {AUTO_RECAP_DAYS} days are created the next time you open it.
-                Requires sign-in; no audio is sent. Turn this off to stop
+                sends that day&apos;s moments and moods (including privately
+                saved moments) to your AI provider for a recap and one hopeful
+                thought for tomorrow. If the app is closed then, recaps for the
+                last {AUTO_RECAP_DAYS} days are created the next time you open
+                it. Requires sign-in; no audio is sent. Turn this off to stop
                 automatic recaps in the app. Cloud backup and email delivery are
                 managed in Settings.
               </JListText>
@@ -196,7 +196,7 @@ export function JournalInsights() {
               ))}
             {!days.length && (
               <JListText>
-                Save your first page to begin. A daily recap becomes available
+                Save your first moment to begin. A daily recap becomes available
                 after that day ends.
               </JListText>
             )}
@@ -218,13 +218,13 @@ export function JournalInsights() {
                 >
                   <JListText style={{ fontFamily: "Nunito_700Bold" }}>
                     {day === today ? "Today · still unfolding" : day} ·{" "}
-                    {daily.length} {daily.length === 1 ? "page" : "pages"}
+                    {daily.length} {daily.length === 1 ? "moment" : "moments"}
                   </JListText>
                   <JListText numberOfLines={3} style={{ color: c.muted }}>
                     {summary?.summary ||
                       (day === today
                         ? "Keep writing. Your day-end reflection will wait until the day is complete."
-                        : "Open to revisit your pages or create an AI recap.")}
+                        : "Open to revisit your moments or create an AI recap.")}
                   </JListText>
                 </Pressable>
               );
@@ -251,9 +251,9 @@ export function JournalInsights() {
             ) : date < today ? (
               <>
                 <JListText>
-                  This sends all {selectedEntries.length} pages from this date,
-                  including chosen moods, to your AI provider for a daily recap
-                  and one hopeful suggestion.
+                  This sends all {selectedEntries.length} moments from this
+                  date, including chosen moods, to your AI provider for a daily
+                  recap and one hopeful suggestion.
                 </JListText>
                 <JAction
                   label={
@@ -275,7 +275,7 @@ export function JournalInsights() {
             )}
             <FeedbackToast message={journal.summaryError} />
             <JListText style={{ fontFamily: "Nunito_700Bold" }}>
-              Every page from this day
+              Every moment from this day
             </JListText>
             <JournalTimeline
               entries={selectedEntries}

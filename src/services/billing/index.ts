@@ -18,6 +18,8 @@ export interface SubscriptionOffer {
   id: string;
   period: "monthly" | "yearly";
   price: string;
+  priceMicros?: number;
+  currency?: string;
   description: string;
   trialDescription: string | null;
 }

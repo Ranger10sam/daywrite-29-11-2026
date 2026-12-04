@@ -57,6 +57,12 @@ export function JournalEditor({
   const preferences = useDaywriteStore((state) => state.data.preferences);
   const entries = useJournal((s) => s.entries);
   const habitRecords = useJournal((s) => s.habitRecords);
+  const availableHabits = habitsForDate(
+    entries,
+    habitRecords,
+    owner,
+    date,
+  ).filter((h) => !h.done);
   const linkedHabit =
     habitId &&
     habitsForDate(entries, habitRecords, owner, date).find(
@@ -202,6 +208,10 @@ export function JournalEditor({
         : {}),
     });
     await clearDraft().catch(() => {});
+    if (habitId || (!privateSave && completedIds.length)) {
+      onClose();
+      return;
+    }
     setSaved({ text: draft.text, create: false });
   };
   if (saved?.create)
@@ -216,27 +226,60 @@ export function JournalEditor({
     );
   if (saved)
     return (
-      <JournalModal title="Mood saved" compact onClose={onClose}>
-        <View style={{ padding: 22, gap: 14 }}>
-          <JListText style={s.heading}>
-            Create a habit from this moment?
-          </JListText>
-          <JListText>
-            Your mood is in your journal. You can turn something you wrote into
-            a small repeatable action.
-          </JListText>
-          <View style={s.pair}>
-            <View style={s.half}>
-              <JAction
-                label="Create habit"
-                onPress={() => setSaved({ ...saved, create: true })}
-              />
-            </View>
-            <View style={s.half}>
-              <JAction secondary label="Done" onPress={onClose} />
+      <JournalModal title="Mood saved" onClose={onClose} busy={busy}>
+        <KeyboardScroll>
+          <View style={{ padding: 22, gap: 14 }}>
+            {availableHabits.length > 0 && (
+              <>
+                <JListText style={s.heading}>
+                  Did this moment complete a habit?
+                </JListText>
+                {availableHabits.map((h) => (
+                  <JAction
+                    secondary
+                    key={h.id}
+                    label={"Mark " + h.title + " done"}
+                    disabled={busy}
+                    onPress={() =>
+                      void task(async () => {
+                        const entry = useJournal
+                          .getState()
+                          .entries.find(
+                            (e) => e.ownerId === owner && e.id === entryId,
+                          );
+                        if (!entry)
+                          throw new Error("Could not find the saved moment.");
+                        await useJournal
+                          .getState()
+                          .save({ ...entry, completedSpaceIds: [h.id] });
+                        onClose();
+                      })
+                    }
+                  />
+                ))}
+              </>
+            )}
+            {!!error && <JListText>{error}</JListText>}
+            <JListText style={s.heading}>
+              Create a habit from this moment?
+            </JListText>
+            <JListText>
+              Your mood is in your journal. You can turn something you wrote
+              into a small repeatable action.
+            </JListText>
+            <View style={s.pair}>
+              <View style={s.half}>
+                <JAction
+                  label="Create habit"
+                  onPress={() => setSaved({ ...saved, create: true })}
+                />
+              </View>
+              <View style={s.half}>
+                <JAction secondary label="Done" onPress={onClose} />
+              </View>
             </View>
           </View>
-        </View>
+        </KeyboardScroll>
       </JournalModal>
     );
   const inputStyle = [s.input, { color: c.ink }];
@@ -245,7 +288,7 @@ export function JournalEditor({
       keyboardFocus
       title={
         sourcePage
-          ? "An earlier page"
+          ? "An earlier moment"
           : review
             ? "Review your mood"
             : "Log your mood"
@@ -379,7 +422,13 @@ export function JournalEditor({
                             setCompanion(next);
 
                             setCompletedIds(
-                              next?.matches.map((match) => match.id) || [],
+                              [
+                                ...new Set([
+                                  ...(linkedHabit ? [linkedHabit.id] : []),
+                                  ...(next?.matches.map((match) => match.id) ||
+                                    []),
+                                ]),
+                              ].slice(0, 5),
                             );
                             setSource("ai");
                             setMoodCheck(result.moodCheck);
@@ -455,23 +504,32 @@ export function JournalEditor({
                     <JListText>{review.summary}</JListText>
                   </View>
                 )}
-                {linkedHabit &&
-                  !companion?.matches.some(
-                    (match) => match.id === linkedHabit.id,
-                  ) && (
+                {availableHabits
+                  .filter((h) => !companion?.matches.some((m) => m.id === h.id))
+                  .map((h) => (
                     <JAction
                       secondary
-                      label={`${completedIds.includes(linkedHabit.id) ? "✓ " : ""}Mark ${linkedHabit.title} done when saved`}
-                      disabled={busy}
+                      key={h.id}
+                      label={
+                        (completedIds.includes(h.id) ? "✓ " : "") +
+                        "Mark " +
+                        h.title +
+                        " done when saved"
+                      }
+                      disabled={
+                        busy ||
+                        (!completedIds.includes(h.id) &&
+                          completedIds.length >= 5)
+                      }
                       onPress={() =>
                         setCompletedIds((ids) =>
-                          ids.includes(linkedHabit.id)
-                            ? ids.filter((id) => id !== linkedHabit.id)
-                            : [linkedHabit.id, ...ids].slice(0, 5),
+                          ids.includes(h.id)
+                            ? ids.filter((id) => id !== h.id)
+                            : [...ids, h.id],
                         )
                       }
                     />
-                  )}
+                  ))}
                 {companion && (
                   <CompanionReview
                     result={companion}
@@ -501,7 +559,7 @@ export function JournalEditor({
                       label={label}
                       help={
                         {
-                          title: "A short name to find this page again.",
+                          title: "A short name to find this moment again.",
                           summary: "What this moment meant to you.",
                           emotions: "Add the feelings you noticed.",
                           events: "Keep the moments you want to remember.",

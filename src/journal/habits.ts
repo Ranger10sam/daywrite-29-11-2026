@@ -16,6 +16,7 @@ export const HabitRecordSchema = z.discriminatedUnion("kind", [
     ownerId: z.uuid(),
     date: z.iso.date(),
     space: HabitDraftSchema,
+    deleted: z.literal(true).optional(),
     archivedOn: z.iso.date().optional(),
     pauses: z
       .array(z.object({ from: z.iso.date(), until: z.iso.date().optional() }))
@@ -61,7 +62,7 @@ export function habitDefinitions(
   for (const record of records)
     if (record.ownerId === owner && record.kind === "definition")
       definitions.set(record.id, record);
-  return [...definitions.values()];
+  return [...definitions.values()].filter((h) => !h.deleted);
 }
 
 export function weekdaysOn(habit: Habit, date: string) {

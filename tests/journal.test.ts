@@ -112,7 +112,7 @@ describe("journal MVP", () => {
     expect(await readSummaries(owner)).toEqual([summary]);
     await writeEntry({ ...e, text: "Something changed." });
     expect(await readSummaries(owner)).toEqual([]);
-    await expect(writeSummary(summary)).rejects.toThrow("pages changed");
+    await expect(writeSummary(summary)).rejects.toThrow("moments changed");
     const updated = {
       ...summary,
       revision: dayRevision(await readEntries(owner)),

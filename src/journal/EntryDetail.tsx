@@ -56,7 +56,7 @@ export function EntryDetail({
   return (
     <JournalModal
       keyboardFocus
-      title={sourcePage ? "An earlier page" : "Your saved page"}
+      title={sourcePage ? "An earlier moment" : "Your saved moment"}
       onBack={sourcePage ? () => setSource(undefined) : onClose}
       onClose={() => {
         setSource(undefined);
@@ -208,7 +208,7 @@ export function EntryDetail({
             </>
           )}
           {onDelete && (
-            <JAction label="Delete page" secondary onPress={onDelete} />
+            <JAction label="Delete moment" secondary onPress={onDelete} />
           )}
         </KeyboardScroll>
       )}
