@@ -260,12 +260,22 @@ export async function readJournalProfile(owner: string) {
   return data;
 }
 
+export async function readDailyReflectionConsent(owner: string) {
+  const client = await clientFor(owner);
+  if (!client) return null;
+  const {data,error} = await client.from("journal_cloud_profile").select("daily_reflection")
+    .eq("owner_id",owner).abortSignal(AbortSignal.timeout(8000)).maybeSingle();
+  if (error) throw error;
+  return typeof data?.daily_reflection === "boolean" ? data.daily_reflection : null;
+}
+
 export async function saveJournalProfile(
   owner: string,
   profile: {
     display_name?: string;
     onboarded?: boolean;
     timezone?: string;
+    daily_reflection?: boolean;
     recap_email?: boolean;
   },
 ) {

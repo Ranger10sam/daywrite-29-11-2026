@@ -1,4 +1,7 @@
 import { useDaywriteStore } from "../store/useDaywriteStore";
+import { sha256 } from "@noble/hashes/sha2.js";
+import { bytesToHex } from "@noble/hashes/utils.js";
+import { DailyReflectionSchema } from "./model";
 import { useJournal } from "./store";
 import { summarizeDay } from "./service";
 import { dayRevision, recapsEnabled, retryDelay } from "./daily";
@@ -68,13 +71,30 @@ export async function generateDailySummary(
           recapsEnabled(state.data.preferences.journalSummaryConsent))
       );
     };
-    const result = await summarizeDay(
-      entries,
-      date,
-      owner,
-      timezone,
-      canContinue,
-    );
+    // Use the scheduled recap only when its source moments still match this device.
+    let prepared;
+    if (await canAutoSummarize(owner)) {
+      const row = await requireSupabase()
+        .from("journal_daily_reflections")
+        .select("source_hash,reflection")
+        .eq("owner_id", owner)
+        .eq("journal_date", date)
+        .eq("timezone", timezone)
+        .abortSignal(AbortSignal.timeout(8000))
+        .maybeSingle();
+      const inputs = [...entries]
+        .sort((a, b) => a.id.localeCompare(b.id))
+        .map((e) => [e.id, e.text, e.mood]);
+      const hash = bytesToHex(
+        sha256(new TextEncoder().encode(JSON.stringify(inputs))),
+      );
+      if (row.data?.source_hash === hash)
+        prepared = DailyReflectionSchema.safeParse(row.data.reflection).data;
+    }
+    if (!canContinue()) return false;
+    const result =
+      prepared ??
+      (await summarizeDay(entries, date, owner, timezone, canContinue));
     const current = useDaywriteStore.getState();
     if (!canContinue()) return false;
     if (

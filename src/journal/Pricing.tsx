@@ -36,7 +36,7 @@ export function ProBanner() {
         See patterns across your moods and habits ›
       </JListText>
       <JListText style={{ color: "#66586A", fontSize: 13 }}>
-        Explore Pro for daily AI recaps, deeper weekly insights and earlier mood logs.
+        Explore Pro for automatic daily reflections and earlier mood logs.
       </JListText>
     </Pressable>
   );
@@ -214,7 +214,6 @@ export function PricingModal() {
           {[
             "A Pro allowance for AI moment reflections",
             "Daily AI recaps with optional recap email",
-            "Weekly AI insights connecting moods and habits",
             "Record moods and moments from earlier dates",
             "Personalize your journal with Pro color themes",
             "See your week in review on your Android home screen",
@@ -225,7 +224,7 @@ export function PricingModal() {
           ))}
         </View>
         <JListText style={{ color: c.muted }}>
-          Free includes unlimited manual moments and habits, full history, charts, reminders, backup and three Android widgets. Sign in for an allowance of AI moment reflections and weekly recaps. See Settings → AI Usage for your current limits, usage and reset times.
+          Free includes unlimited manual moments and habits, full history, charts, reminders, backup and three Android widgets. Sign in for weekly reflections on moods and habits and an allowance of AI moment reflections. See Settings → AI Usage for your current limits, usage and reset times.
         </JListText>
         <JAction
           disabled={busy || loading || !offer}

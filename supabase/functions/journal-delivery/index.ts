@@ -117,6 +117,7 @@ async function reflect(
   date: string,
   entries: { text: string; mood: string | null }[],
   test = false,
+  feature = "journal-email",
 ) {
   if (Deno.env.get("AI_PROVIDER") !== "remote") {
     throw new HttpError(503, "Remote AI is unavailable.");
@@ -128,7 +129,7 @@ async function reflect(
         { date, input, schema: z.toJSONSchema(DailyReflectionSchema) },
         {
           owner,
-          feature: "journal-email",
+          feature,
           validate: DailyReflectionSchema.parse,
           hash: await digest({
             kind: test ? "test-recap-email" : "recap-email",
@@ -153,15 +154,18 @@ async function reflect(
   }
   if (batch.length) batches.push(batch);
   if (batches.length === 1) return summarize(batches[0]);
-  const parts = [];
+  let parts = [];
   for (const item of batches) parts.push(await summarize(item));
-  // Partial recaps can be combined without sending all original pages a second time.
-  return summarize(
-    parts.map(({ summary, suggestion }) => ({
-      summary: summary.slice(0, 600),
-      suggestion: suggestion.slice(0, 120),
-    })).slice(0, 40),
-  );
+  while (parts.length > 1) {
+    const next = [];
+    for (let i=0; i<parts.length; i+=16) {
+      next.push(await summarize(parts.slice(i,i+16).map(({summary,suggestion}) => ({
+        summary: summary.slice(0,600), suggestion: suggestion.slice(0,120),
+      }))));
+    }
+    parts = next;
+  }
+  return parts[0];
 }
 async function email(
   to: string,
@@ -219,6 +223,36 @@ async function email(
       "Brevo did not accept the email. Check the configured sender and provider access.",
     );
   }
+}
+async function prepareDailyReflections() {
+  const db = adminClient();
+  const claims = await db.rpc("claim_daily_reflections");
+  if (claims.error) throw claims.error;
+  const results = await Promise.allSettled((claims.data as {owner_id:string;journal_date:string}[]).map(async (claim) => {
+    const {owner_id:owner,journal_date:date} = claim;
+    const allowed = async () => {
+      const consent = await db.from("journal_cloud_profile").select("daily_reflection").eq("owner_id",owner).single();
+      if (consent.error) throw consent.error;
+      return consent.data.daily_reflection;
+    };
+    if (!(await allowed())) return;
+    const pages = [];
+    for (let offset=0;;offset+=100) {
+      const batch = await db.from("journal_cloud_pages").select("page").eq("owner_id",owner)
+        .eq("journal_date",date).not("page","is",null).order("id").range(offset,offset+99);
+      if (batch.error) throw batch.error;
+      pages.push(...batch.data.map(({page}) => EntrySchema.parse(page)));
+      if (batch.data.length<100) break;
+    }
+    if (!pages.length) return;
+    const reflection = await reflect(owner,date,pages.map(({text,mood})=>({text,mood})),false,"journal-day");
+    if (!(await allowed())) return;
+    const result = await db.from("journal_daily_reflections").update({
+      reflection, source_hash: await digest(pages.map(p=>[p.id,p.text,p.mood])),
+    }).eq("owner_id",owner).eq("journal_date",date);
+    if (result.error) throw result.error;
+  }));
+  return {failed:results.filter(r=>r.status==="rejected").length};
 }
 async function runRecaps() {
   const db = adminClient();
@@ -285,7 +319,8 @@ Deno.serve(handler(async (request) => {
       request.headers.get("Authorization") !==
         `Bearer ${env("JOURNAL_CRON_SECRET")}`
     ) throw new HttpError(401, "Invalid scheduler authorization.");
-    return runRecaps();
+    const [email,daily] = await Promise.all([runRecaps(),prepareDailyReflections()]);
+    return {...email, daily};
   }
   const { user } = await authenticated(request);
   const db = adminClient();

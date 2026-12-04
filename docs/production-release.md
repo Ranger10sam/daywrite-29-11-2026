@@ -29,13 +29,12 @@ access or bypassing the account check.
 ## AI allowances
 
 Settings → **AI Usage** reads authenticated, per-user usage from the database,
-including moment reflections, weekly recaps, daily recap batches and email recap
-requests. It counts provider requests (including in-flight reservations), not
+for moment reflections. Weekly reflections are free for signed-in accounts. Daily and email reflections require Pro. Recaps never debit a personal balance. It counts provider requests (including in-flight reservations), not
 actual tokens. Failed requests refund the personal allowance. Actual token
 diagnostics remain available via `npm run dev:e2e` and the OpenAI usage dashboard.
 
-After applying `202612040002_configurable_journal_allowances.sql` and deploying
-`interpret-journal`, manage allowances in Supabase's SQL Editor or Table Editor:
+After applying migrations through `202612040005_unmeter_journal_recaps.sql` and deploying
+`summarize-journal`, `journal-delivery` and `interpret-journal`, manage allowances in Supabase's SQL Editor or Table Editor:
 
 ```sql
 select * from public.journal_ai_plan_limits order by plan, feature;
@@ -45,16 +44,7 @@ set limit_count = 4, period = 'week'
 where plan = 'free' and feature = 'moment';
 ```
 
-The eight rows cover `free`/`pro` and `moment`/`week`/`day`/`email`.
-`enabled` controls request access; `limit_count = NULL` means no personal cap
-(recaps only). Do not delete rows. The defaults retain Free's 3 moment requests
-per week and 1 weekly recap, and Pro's 5 moment requests per day with uncapped
-recap requests. Counts reset at midnight UTC for daily periods and Monday
-midnight UTC for weekly periods; the app displays the reset in device time.
-Changing a plan or period counts existing requests in the new window rather
-than issuing a fresh balance. Counts for basic and Pro weekly recaps are shared.
-The same configuration is used by atomic server-side enforcement and the usage
-page; ordinary clients cannot edit limits or read another account's usage.
+Configure the moment row for each plan. Defaults are three moment requests per week for Free and five per day for Pro. Older recap rows remain for compatibility. The existing journal-delivery cron also prepares opted-in Pro in-app reflections from the previous local day. Email consent is separate.
 The shared `AI_DAILY_TOKEN_BUDGET` reservation guard still applies separately.
 Email delivery still requires Pro and explicit opt-in.
 
@@ -81,14 +71,14 @@ order by feature;
 ```
 
 The grant function returns the new remaining balance and initializes/renews the
-account first. Use `week`, `day` or `email` for a capped recap allowance. Grants
+account first. Grants
 cannot unlock disabled features, apply to uncapped features or bypass the shared
 provider budget. Do not edit `used` or delete audit rows. Credits are granted by
 trusted administrators/service code only, never by the client.
 
 Bonus credits apply **only to the current allowance window** and expire at its
 next renewal. The usage page includes them in the displayed total. Existing
-plan windows are unchanged: Free moments/weekly recaps renew on Monday at
+plan windows are unchanged: Free moments renew on Monday at
 00:00 UTC; Pro moments renew daily at 00:00 UTC.
 
 Migration `202612040004_schedule_journal_balances.sql` uses Supabase `pg_cron` to

@@ -59,4 +59,7 @@ try {
   console.log('Journal quotas, refunds, expiry and email access passed.');
   await db.exec(await Deno.readTextFile(new URL('./journal-balances.sql',import.meta.url)));
   console.log('Stored account balances, isolated top-ups, renewal and idempotent refunds passed.');
+  await db.exec(await Deno.readTextFile(new URL('../migrations/202612040005_unmeter_journal_recaps.sql',import.meta.url)));
+  await db.exec(await Deno.readTextFile(new URL('./unmetered-reflections.sql',import.meta.url)));
+  console.log('Weekly access, unmetered recaps and end-of-day scheduling passed.');
 } finally { await db.close(); }

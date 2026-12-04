@@ -8,6 +8,7 @@ import {
   queueJournalMutation,
   queueHabitMutation,
   saveJournalProfile,
+  readDailyReflectionConsent,
   syncJournalCloud,
 } from "./cloud";
 import { readSummaries } from "./repository";
@@ -96,6 +97,19 @@ export function useJournalRuntime() {
         display_name: displayName,
       }).catch(() => {});
   }, [ready, owner, onboarded, timezone, displayName, retryTick]);
+  // Cloud scheduling has its own explicit opt-in. Restore it on a second device.
+  useEffect(() => {
+    if (!ready || !onboarded) return;
+    let active = true;
+    const initial = useDaywriteStore.getState().data.preferences.journalSummaryConsent;
+    void readDailyReflectionConsent(owner).then(value => {
+      const app = useDaywriteStore.getState();
+      if (active && value !== null && value !== initial && app.data.ownerId === owner &&
+          app.data.preferences.journalSummaryConsent === initial)
+        return app.updatePreferences({journalSummaryConsent:value});
+    }).catch(() => {});
+    return () => {active = false;};
+  }, [ready, onboarded, owner, retryTick]);
   useEffect(() => {
     if (ready) void useJournal.getState().load(owner);
   }, [ready, owner]);

@@ -5,13 +5,13 @@ import { invokeAuthenticated } from "../services/api";
 import { getAccountGeneration } from "../services/auth/context";
 import { draftStorage } from "../services/drafts";
 import { useDaywriteStore } from "../store/useDaywriteStore";
-import { hasPro } from "../core/engine";
-import { showPricing } from "./Pricing";
+import { CalendarSwipe } from "./CalendarSwipe";
 import { FeedbackToast } from "./FeedbackToast";
 import { dayRevision } from "./daily";
 import {
   habitDefinitions,
   habitWeek,
+  scheduledOn,
   weekStart,
   type HabitRecord,
 } from "./habits";
@@ -48,7 +48,6 @@ export function WeeklyReflection({
   onEdit: (adjustment: NonNullable<Weekly["adjustment"]>) => void;
 }) {
   const c = useJournalColors();
-  const pro = useDaywriteStore((state) => hasPro(state.entitlement));
   const { timezone, journalWeeklyConsent } = useDaywriteStore(
     (state) => state.data.preferences,
   );
@@ -58,7 +57,41 @@ export function WeeklyReflection({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const attempted = useRef<string>(undefined);
-  const end = shiftDay(weekStart(today), -1 - 7 * offset);
+  const latestEnd = shiftDay(weekStart(today), -1);
+  const weeks = useMemo(() => {
+    const ends = new Set<string>();
+    const include = (date: string) => {
+      const weekEnd = shiftDay(weekStart(date), 6);
+      if (weekEnd <= latestEnd) ends.add(weekEnd);
+    };
+    for (const entry of entries)
+      if (entry.ownerId === owner) include(entry.date);
+    for (const habit of habitDefinitions(entries, records, owner)) {
+      if (habit.space.kind !== "habit") continue;
+      const last =
+        habit.archivedOn && habit.archivedOn < latestEnd
+          ? habit.archivedOn
+          : latestEnd;
+      for (
+        let start = weekStart(habit.date);
+        start <= last;
+        start = shiftDay(start, 7)
+      ) {
+        const end = shiftDay(start, 6);
+        if (ends.has(end)) continue;
+        for (let i = 0; i < 7; i++) {
+          if (scheduledOn(habit, shiftDay(start, i))) {
+            ends.add(end);
+            break;
+          }
+        }
+      }
+    }
+    return ends.size ? [...ends].sort().reverse() : [latestEnd];
+  }, [entries, records, owner, latestEnd]);
+  const maxOffset = weeks.length - 1;
+  const page = Math.min(offset, maxOffset);
+  const end = weeks[page]!;
   const start = shiftDay(end, -6);
   const { facts, signals, revision, editableIds } = useMemo(() => {
     const weekEntries = entries.filter(
@@ -129,7 +162,7 @@ export function WeeklyReflection({
         if (!alive || !raw) return;
         const result = savedSchema.safeParse(JSON.parse(raw)[end]);
         if (
-          result.success && (!pro || result.data.pro !== false) &&
+          result.success &&
           result.data.revision === timezone + ":" + revision
         )
           setSaved({ key: identity, reflection: result.data.reflection });
@@ -142,7 +175,7 @@ export function WeeklyReflection({
     return () => {
       alive = false;
     };
-  }, [identity, key, end, revision, timezone, pro]);
+  }, [identity, key, end, revision, timezone]);
   const generate = useCallback(
     async (automatic: boolean) => {
       if (process.env.EXPO_PUBLIC_AI_MODE !== "remote") {
@@ -177,7 +210,7 @@ export function WeeklyReflection({
         if (!canContinue()) return;
         const recent = Object.entries({
           ...cache.data,
-          [end]: { reflection, pro, revision: timezone + ":" + revision },
+          [end]: { reflection, revision: timezone + ":" + revision },
         })
           .sort(([a], [b]) => b.localeCompare(a))
           .slice(0, 12);
@@ -197,7 +230,7 @@ export function WeeklyReflection({
         setBusy(false);
       }
     },
-    [identity, owner, end, timezone, signals, key, revision, pro],
+    [identity, owner, end, timezone, signals, key, revision],
   );
 
   const reflection = saved?.key === identity ? saved.reflection : undefined;
@@ -205,7 +238,7 @@ export function WeeklyReflection({
   useEffect(() => {
     if (
       journalWeeklyConsent !== true ||
-      offset ||
+      end !== latestEnd ||
       loaded !== identity ||
       reflection ||
       busy ||
@@ -224,7 +257,8 @@ export function WeeklyReflection({
     };
   }, [
     journalWeeklyConsent,
-    offset,
+    end,
+    latestEnd,
     loaded,
     identity,
     reflection,
@@ -236,101 +270,104 @@ export function WeeklyReflection({
 
   const adjustment = reflection?.adjustment;
   return (
-    <View
-      style={{
-        padding: 18,
-        borderRadius: 22,
-        backgroundColor: c.soft,
-        gap: 12,
+    <CalendarSwipe
+      onPage={(direction) => {
+        if (!busy)
+          setOffset(Math.max(0, Math.min(maxOffset, page - direction)));
       }}
     >
-      <JListText style={s.heading}>Weekly reflection</JListText>
-      <JListText style={{ color: c.muted }}>
-        {rangeLabel(start)}–{rangeLabel(end)}
-      </JListText>
-      <JListText style={{ color: c.muted }}>
-        {pro ? "Pro · Patterns across moods and habits" : "Free · One in-app AI recap per week"}
-      </JListText>
-      {!pro && <JAction secondary label="Explore Pro mood and habit insights" onPress={showPricing} />}
-      <View style={s.pair}>
-        <View style={s.half}>
-          <JAction
-            secondary
-            label="Earlier week"
-            disabled={busy || offset >= 7}
-            onPress={() => setOffset(offset + 1)}
-          />
-        </View>
-        <View style={s.half}>
-          <JAction
-            secondary
-            label="Later week"
-            disabled={busy || !offset}
-            onPress={() => setOffset(offset - 1)}
-          />
-        </View>
-      </View>
-      {hasData ? (
-        <>
-          <JListText>
-            {facts.dates} {facts.dates === 1 ? "day" : "days"} journaled ·{" "}
-            {facts.completed} habit{" "}
-            {facts.completed === 1 ? "check-in" : "check-ins"}
-          </JListText>
-          {reflection ? (
-            <>
-              <JListText>{reflection.summary}</JListText>
-              <JListText style={{ color: c.muted }}>
-                {reflection.suggestion}
-              </JListText>
-              {adjustment && editableIds.has(adjustment.habitId) && (
-                <>
-                  <JListText>{adjustment.reason}</JListText>
-                  <JAction
-                    secondary
-                    label="Review habit change"
-                    onPress={() => onEdit(adjustment)}
-                  />
-                </>
-              )}
-            </>
-          ) : (
-            <JAction
-              label={busy ? "Reflecting…" : "Reflect on this week with AI"}
-              disabled={busy || loaded !== identity}
-              onPress={() => void generate(false)}
-            />
-          )}
-        </>
-      ) : (
+      <View
+        style={{
+          padding: 18,
+          borderRadius: 22,
+          backgroundColor: c.soft,
+          gap: 12,
+        }}
+      >
+        <JListText style={s.heading}>Weekly reflection</JListText>
         <JListText style={{ color: c.muted }}>
-          Journal moments and habit activity will give this week something to
-          reflect on.
+          {rangeLabel(start)}–{rangeLabel(end)}
         </JListText>
-      )}
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-        <JListText style={{ flex: 1 }}>
-          Automatic weekly AI reflections
+        <View style={s.pair}>
+          <View style={s.half}>
+            <JAction
+              secondary
+              label="Earlier week"
+              disabled={busy || page >= maxOffset}
+              onPress={() => setOffset(page + 1)}
+            />
+          </View>
+          <View style={s.half}>
+            <JAction
+              secondary
+              label="Later week"
+              disabled={busy || !page}
+              onPress={() => setOffset(page - 1)}
+            />
+          </View>
+        </View>
+        {hasData ? (
+          <>
+            <JListText>
+              {facts.dates} {facts.dates === 1 ? "day" : "days"} journaled ·{" "}
+              {facts.completed} habit{" "}
+              {facts.completed === 1 ? "check-in" : "check-ins"}
+            </JListText>
+            {reflection ? (
+              <>
+                <JListText>{reflection.summary}</JListText>
+                <JListText style={{ color: c.muted }}>
+                  {reflection.suggestion}
+                </JListText>
+                {adjustment && editableIds.has(adjustment.habitId) && (
+                  <>
+                    <JListText>{adjustment.reason}</JListText>
+                    <JAction
+                      secondary
+                      label="Review habit change"
+                      onPress={() => onEdit(adjustment)}
+                    />
+                  </>
+                )}
+              </>
+            ) : (
+              <JAction
+                label={busy ? "Reflecting…" : "Reflect on this week with AI"}
+                disabled={busy || loaded !== identity}
+                onPress={() => void generate(false)}
+              />
+            )}
+          </>
+        ) : (
+          <JListText style={{ color: c.muted }}>
+            Journal moments and habit activity will give this week something to
+            reflect on.
+          </JListText>
+        )}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <JListText style={{ flex: 1 }}>
+            Automatic weekly AI reflections
+          </JListText>
+          <Switch
+            accessibilityLabel="Automatic weekly AI reflections"
+            value={journalWeeklyConsent === true}
+            onValueChange={(value) =>
+              void useDaywriteStore
+                .getState()
+                .updatePreferences({ journalWeeklyConsent: value })
+                .catch(() =>
+                  setError("Could not save your reflection preference."),
+                )
+            }
+          />
+        </View>
+        <JListText style={{ fontSize: 12, color: c.muted }}>
+          AI uses short excerpts from that week’s moments, including private
+          saves, plus moods and habit activity. When enabled, the latest
+          completed week is reflected on when you open Insights.
         </JListText>
-        <Switch
-          accessibilityLabel="Automatic weekly AI reflections"
-          value={journalWeeklyConsent === true}
-          onValueChange={(value) =>
-            void useDaywriteStore
-              .getState()
-              .updatePreferences({ journalWeeklyConsent: value })
-              .catch(() =>
-                setError("Could not save your reflection preference."),
-              )
-          }
-        />
+        <FeedbackToast message={error} />
       </View>
-      <JListText style={{ fontSize: 12, color: c.muted }}>
-        AI uses short excerpts from that week’s moments, including private saves,
-        plus moods and habit activity. When enabled, the latest completed week
-        is reflected on when you open Insights.
-      </JListText>
-      <FeedbackToast message={error} />
-    </View>
+    </CalendarSwipe>
   );
 }

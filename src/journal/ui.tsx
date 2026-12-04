@@ -18,6 +18,7 @@ import {
   Animated,
   Platform,
   Modal,
+  PanResponder,
   KeyboardAvoidingView,
 } from "react-native";
 import {
@@ -152,6 +153,7 @@ export function JournalTransition({
     </Animated.View>
   );
 }
+const SheetPanel = Animated.createAnimatedComponent(KeyboardAvoidingView);
 export function JournalModal({
   children,
   visible = true,
@@ -173,6 +175,26 @@ export function JournalModal({
   const c = useJournalColors();
   const motion = useJournalMotion();
   const insets = useSafeAreaInsets();
+  const [drag] = useState(() => new Animated.Value(0));
+  const responder = useMemo(() => {
+    const reset = () =>
+      Animated.spring(drag, { toValue: 0, useNativeDriver: false }).start();
+    return PanResponder.create({
+      onStartShouldSetPanResponder: () => !busy,
+      onPanResponderMove: (_, gesture) =>
+        drag.setValue(Math.max(0, gesture.dy)),
+      onPanResponderRelease: (_, gesture) => {
+        if (
+          !busy &&
+          (gesture.dy >= 48 || (gesture.dy > 14 && gesture.vy > 0.7))
+        ) {
+          drag.setValue(0);
+          onClose();
+        } else reset();
+      },
+      onPanResponderTerminate: reset,
+    });
+  }, [busy, drag, onClose]);
   return (
     <Modal
       visible={visible}
@@ -197,12 +219,19 @@ export function JournalModal({
           alignItems: "center",
         }}
       >
-        <KeyboardAvoidingView
+        <Pressable
+          accessible={false}
+          disabled={busy}
+          onPress={onClose}
+          style={StyleSheet.absoluteFill}
+        />
+        <SheetPanel
           testID="journal-modal-panel"
           behavior={Platform.OS === "ios" ? "padding" : undefined}
           style={{
             width: "100%",
             maxWidth: 600,
+            transform: [{ translateY: drag }],
             maxHeight: "94%",
             minHeight: 0,
             flex: compact ? undefined : 1,
@@ -216,15 +245,20 @@ export function JournalModal({
           }}
         >
           <View
-            style={{
-              alignSelf: "center",
-              width: 44,
-              height: 4,
-              borderRadius: 2,
-              backgroundColor: c.line,
-              marginTop: 10,
-            }}
-          />
+            testID="journal-modal-handle"
+            {...responder.panHandlers}
+            style={{ height: 26, justifyContent: "center" }}
+          >
+            <View
+              style={{
+                alignSelf: "center",
+                width: 44,
+                height: 4,
+                borderRadius: 2,
+                backgroundColor: c.line,
+              }}
+            />
+          </View>
           <View
             style={{
               padding: 16,
@@ -265,7 +299,7 @@ export function JournalModal({
             </Pressable>
           </View>
           {children}
-        </KeyboardAvoidingView>
+        </SheetPanel>
         <ToastViewport />
       </View>
     </Modal>

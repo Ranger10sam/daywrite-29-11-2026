@@ -394,3 +394,29 @@ test("floating tabs stay centered and rapid switching does not hide scenes", asy
   }
   expect(errors).toEqual([]);
 });
+
+test("journal sheet dismisses from the backdrop and handle, and free Insights opens weekly", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", {name:"Begin your journal"}).click();
+  const open = page.getByRole("button", {name:"Write a mood log"});
+  const sheet = page.getByTestId("journal-modal-panel");
+  await open.click();
+  await expect(sheet).toBeVisible();
+  const box = await sheet.boundingBox();
+  if (!box || box.y <= 1) throw new Error("Missing backdrop above sheet");
+  await page.mouse.click(box.x+box.width/2,box.y/2);
+  await expect(sheet).toBeHidden();
+  await open.click();
+  const handle = await page.getByTestId("journal-modal-handle").boundingBox();
+  if (!handle) throw new Error("Missing sheet handle");
+  const x = handle.x+handle.width/2, y = handle.y+handle.height/2;
+  await page.mouse.move(x,y);
+  await page.mouse.down();
+  await page.mouse.move(x,y+90,{steps:8});
+  await page.mouse.up();
+  await expect(sheet).toBeHidden();
+  await page.getByRole("tab",{name:"Insights",exact:true}).click();
+  await expect(page.getByRole("tab",{name:"Weekly",exact:true})).toHaveAttribute("aria-selected","true");
+  await page.getByRole("tab",{name:"Daily · Pro"}).click();
+  await expect(page.getByRole("button",{name:"Explore Daywrite Pro",exact:true})).toBeVisible();
+});
