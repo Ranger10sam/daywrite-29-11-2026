@@ -99,3 +99,9 @@ from cron.job_run_details
 where jobid = (select jobid from cron.job where jobname = 'daywrite-ai-balance-reset')
 order by start_time desc limit 5;
 ```
+
+### Temporary delivery tests
+
+On a linked test project, deploy `journal-delivery` and `summarize-journal` and set the server secret `JOURNAL_TEST_TOOLS=true`. Start the app with `npm run dev:e2e`. Under **Settings → Cloud & subscriptions → Integration tests**, choose **Generate a test week**. The preview shows seven synthetic moments from the last completed calendar week in the journal timezone and two habits with dated check-ins. It stays outside the journal database.
+
+Send a weekly review to the signed-in account’s verified email, send a Pro daily recap for the sample Sunday, or send a daily reminder to registered Android devices. Enable cloud notifications on the device first. Each trigger can run once per minute per account. Test emails include the provider’s model and reported token counts for each analysis call. The notification trigger uses FCM directly and does not call AI. When finished, set `JOURNAL_TEST_TOOLS=false` on the test project.

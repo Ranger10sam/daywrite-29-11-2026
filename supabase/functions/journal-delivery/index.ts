@@ -1,3 +1,5 @@
+import { deliveryTestWeek } from "../../../src/journal/deliveryTestWeek.ts";
+import { weeklyReflection } from "../_shared/weekly-reflection.ts";
 import { z } from "zod";
 import {
   adminClient,
@@ -9,10 +11,11 @@ import {
 } from "../_shared/http.ts";
 import { googleAccessToken } from "../_shared/google-play.ts";
 import { emailIdempotencyKey } from "../_shared/brevo.ts";
-import { digest, providerJson } from "../_shared/planning.ts";
+import { digest, providerJson, providerUsage } from "../_shared/planning.ts";
 import {
   DailyReflectionSchema,
   EntrySchema,
+  JournalRequestSchema,
 } from "../../../src/journal/model.ts";
 
 const requestSchema = z.discriminatedUnion("action", [
@@ -28,10 +31,11 @@ const requestSchema = z.discriminatedUnion("action", [
     action: z.literal("status"),
     token: z.string().min(20).max(4096),
   }),
-  z.object({ action: z.enum(["test-push", "test-email", "run"]) }),
+  z.object({ action: z.literal("run") }),
+  z.object({ action: z.enum(["test-push", "test-email","test-weekly-email"]), localDate:z.iso.date().optional(), timezone:JournalRequestSchema.shape.timezone.optional() }),
 ]);
 
-async function push(owner: string, test: boolean) {
+async function push(owner: string, test: boolean, sampleDate?:string) {
   const db = adminClient();
   const { data, error } = await db.from("journal_push_targets").select("token")
     .eq("owner_id", owner).limit(10);
@@ -64,10 +68,10 @@ async function push(owner: string, test: boolean) {
             token,
             notification: {
               title: test
-                ? "Daywrite · Cloud test"
+                ? "Daywrite · Test daily reminder"
                 : "Your Daywrite reflection",
               body: test
-                ? "This notification was sent from the server."
+                ? `Take a moment to reflect on your sample day, ${sampleDate}.`
                 : "Your daily reflection has been sent.",
             },
             android: {
@@ -118,6 +122,7 @@ async function reflect(
   entries: { text: string; mood: string | null }[],
   test = false,
   feature = "journal-email",
+  reportUsage?: (raw:unknown, model:string)=>void,
 ) {
   if (Deno.env.get("AI_PROVIDER") !== "remote") {
     throw new HttpError(503, "Remote AI is unavailable.");
@@ -130,6 +135,7 @@ async function reflect(
         {
           owner,
           feature,
+          reportUsage,
           validate: DailyReflectionSchema.parse,
           hash: await digest({
             kind: test ? "test-recap-email" : "recap-email",
@@ -172,7 +178,7 @@ async function email(
   owner: string,
   date: string,
   summary: z.infer<typeof DailyReflectionSchema>,
-  test = false,
+  test?: {kind:"daily" | "weekly"; evidence:string; usage:string[]},
 ) {
   const request: RequestInit = {
     method: "POST",
@@ -188,19 +194,19 @@ async function email(
       },
       to: [{ email: to }],
       subject: test
-        ? "Daywrite · Test daily reflection"
+        ? `Daywrite · Test ${test.kind} reflection · ${date}`
         : `Your Daywrite reflection · ${date}`,
       textContent: [
         test
-          ? "This is a test based on a sample journal entry."
+          ? `Sample ${test.kind} review · ${date}\n${test.evidence}`
           : `Your reflection for ${date}`,
         summary.summary,
         summary.suggestion,
-        "You can turn off recap email in Daywrite Settings.",
+        ...(test ? ["AI usage · test diagnostics", ...test.usage] : ["You can turn off recap email in Daywrite Settings."]),
       ].join("\n\n"),
       headers: {
         idempotencyKey: await emailIdempotencyKey(
-          `${owner}:${date}:${test ? Math.floor(Date.now() / 60000) : "recap"}`,
+          `${owner}:${date}:${test ? test.kind + Math.floor(Date.now() / 60000) : "recap"}`,
           0,
         ),
       },
@@ -351,18 +357,30 @@ Deno.serve(handler(async (request) => {
   });
   if (claimed.error) throw claimed.error;
   if (!claimed.data) throw new HttpError(429, "Wait one minute between tests.");
+  const timezone = input.timezone ?? "UTC";
+  const localDate = input.localDate ?? new Intl.DateTimeFormat("en-CA", {timeZone:timezone}).format(new Date());
+  const signals = deliveryTestWeek(localDate);
+  const last = signals.days[6]!;
   if (input.action === "test-push") {
-    await push(user.id, true);
+    await push(user.id, true,last.date);
   } else {
-    if (!user.email || !user.email_confirmed_at) {
-      throw new HttpError(400, "A verified account email is required.");
-    }
-    const date = new Date().toISOString().slice(0, 10);
-    const summary = await reflect(user.id, date, [{
-      text: "I took a quiet walk, noticed the evening light and felt calmer.",
-      mood: "calm",
-    }], true);
-    await email(user.email, user.id, date, summary, true);
+    if (!user.email || !user.email_confirmed_at) throw new HttpError(400,"A verified account email is required.");
+    if (Deno.env.get("AI_PROVIDER") !== "remote") throw new HttpError(503,"Remote AI is unavailable.");
+    const usage:string[] = [];
+    const reportUsage = (raw:unknown,model:string) => {
+      const counts = providerUsage.safeParse(raw).data;
+      usage.push(`Call ${usage.length+1} · ${model} · ${counts
+        ? `input ${counts.prompt_tokens}, output ${counts.completion_tokens}, total ${counts.total_tokens}, cached input ${counts.prompt_tokens_details?.cached_tokens ?? "unreported"}, reasoning ${counts.completion_tokens_details?.reasoning_tokens ?? "unreported"}`
+        : "token counts unavailable"}`);
+    };
+    const weekly = input.action === "test-weekly-email";
+    const summary = weekly
+      ? await weeklyReflection(user.id,{mode:"week",date:last.date,timezone,signals},reportUsage)
+      : await reflect(user.id,last.date,[{text:last.notes[0]!, mood:last.moods[0]!}],true,"journal-email",reportUsage);
+    const evidence = weekly
+      ? [`${signals.days[0]!.date} through ${last.date} · ${signals.days.length} moments`, ...signals.habits.map(h=>`${h.title}: ${h.done.length}/${h.planned.length} completed`)].join("\n")
+      : `${last.moods[0]} · ${last.notes[0]}`;
+    await email(user.email,user.id,last.date,summary,{kind:weekly?"weekly":"daily",evidence,usage});
   }
   return { ok: true };
 }));

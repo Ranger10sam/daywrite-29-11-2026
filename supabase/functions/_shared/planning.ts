@@ -105,7 +105,7 @@ const intakeDraft = z.object({
 });
 
 const tokenCount = z.number().int().nonnegative();
-const providerUsage = z.object({
+export const providerUsage = z.object({
   prompt_tokens: tokenCount,
   completion_tokens: tokenCount,
   total_tokens: tokenCount,

@@ -26,7 +26,9 @@ export async function invokeAuthenticated<T>(
     "rescue-journey",
     "generate-insight",
   ].includes(endpoint);
-  const timer = setTimeout(() => controller.abort(), aiRequest ? 45000 : 20000);
+  const testEmail = endpoint === "journal-delivery" && typeof input === "object" && input !== null &&
+    "action" in input && (input.action === "test-email" || input.action === "test-weekly-email");
+  const timer = setTimeout(() => controller.abort(), testEmail ? 60000 : aiRequest ? 45000 : 20000);
   try {
     const body = z.record(z.string(), z.unknown()).parse(input);
     const debugUsage = typeof __DEV__ !== "undefined" && __DEV__ &&
@@ -91,6 +93,8 @@ export async function invokeAuthenticated<T>(
         } catch {
           /* Gateways may return non-JSON responses. */
         }
+        if (endpoint === "journal-delivery" && context.status === 429)
+          throw new Error("Wait a minute before repeating this delivery test, or retry later if AI capacity is exhausted.");
         if (messages[code]) throw new Error(`${messages[code]} (${code})`);
         throw new Error(
           context.status === 401

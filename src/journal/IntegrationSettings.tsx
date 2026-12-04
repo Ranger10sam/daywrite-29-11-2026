@@ -1,3 +1,4 @@
+import { deliveryTestWeek } from "./deliveryTestWeek";
 import { hasPro } from "../core/engine";
 import { NotificationSettings } from "./NotificationSettings";
 import { JournalToggle } from "./JournalToggle";
@@ -27,6 +28,8 @@ export function IntegrationSettings() {
   const [busy, setBusy] = useState(false);
   const [recap, setRecap] = useState<boolean | null>(null);
   const [push, setPush] = useState<boolean | null>(null);
+  const [sampleDate, setSampleDate] = useState("");
+  const sample = sampleDate ? deliveryTestWeek(sampleDate) : null;
   const diagnostics = process.env.EXPO_PUBLIC_SHOW_TEST_TOOLS === "true";
   useEffect(() => {
     let active = true;
@@ -215,32 +218,29 @@ export function IntegrationSettings() {
               })
             }
           />
-          <JAction
-            disabled={busy}
-            secondary
-            label="Test cloud notification"
-            onPress={() =>
-              void run(async () => {
-                await delivery({ action: "test-push" });
-                toast(
-                  "Firebase accepted the test. Check your notification shade.",
-                );
-              })
-            }
-          />
-          <JAction
-            disabled={busy}
-            secondary
-            label="Test AI recap email · Pro"
-            onPress={() =>
-              !pro ? showPricing() : void run(async () => {
-                await delivery({ action: "test-email" });
-                toast(
-                  "Brevo accepted the sample recap. Check your account inbox.",
-                );
-              })
-            }
-          />
+          <JAction secondary label="Generate a test week" disabled={busy} onPress={() => setSampleDate(today)} />
+          {sample && <>
+            <JListText style={s.heading}>Sample week · {sample.days[0]!.date} – {sample.days[6]!.date}</JListText>
+            <JListText>Temporary sample for delivery tests. Your journal and habit history stay separate.</JListText>
+            {sample.days.map(day => <JListText key={day.date}>{day.date} · {day.moods[0]} · {day.notes[0]}</JListText>)}
+            {sample.habits.map(h => <JListText key={h.id}>{h.title} · {h.done.length} of {h.planned.length} completed</JListText>)}
+            <JAction secondary label="Send test weekly review email" disabled={busy}
+              onPress={() => void run(async () => {
+                await delivery({action:"test-weekly-email",localDate:sampleDate,timezone:preferences.timezone});
+                toast("Brevo accepted your weekly test review.");
+              })} />
+            <JAction secondary label="Send test daily recap email · Pro" disabled={busy}
+              onPress={() => !pro ? showPricing() : void run(async () => {
+                await delivery({action:"test-email",localDate:sampleDate,timezone:preferences.timezone});
+                toast("Brevo accepted your daily test recap.");
+              })} />
+            <JAction secondary label="Send test daily notification now" disabled={busy || !push}
+              onPress={() => void run(async () => {
+                await delivery({action:"test-push",localDate:sampleDate,timezone:preferences.timezone});
+                toast("Firebase accepted your test daily reminder.");
+              })} />
+            {!push && <JListText>Enable cloud notifications on Android to test delivery.</JListText>}
+          </>}
           <JAction
             disabled={busy}
             secondary
