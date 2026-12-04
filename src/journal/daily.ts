@@ -1,6 +1,6 @@
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
-import type { Entry, DaySummary } from "./model";
+import type { Entry, DaySummary } from "./model.ts";
 
 export function dayRevision(entries: Entry[]) {
   return bytesToHex(

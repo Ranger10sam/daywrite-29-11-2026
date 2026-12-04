@@ -1,3 +1,4 @@
+import { DeliveryOpen } from "../src/journal/DeliveryOpen";
 import { PricingModal } from "../src/journal/Pricing";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
@@ -104,6 +105,7 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <ToastProvider key={ownerId}>
           <JournalRuntime />
+          {ready && (fonts || fontError) && <DeliveryOpen key={ownerId} owner={ownerId} />}
           {ready && <PricingModal key={`pricing:${ownerId}`} />}
           <StatusBar style={journalColors.dark ? "light" : "dark"} />
           {!ready || (!fonts && !fontError) ? (

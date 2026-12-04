@@ -1,10 +1,14 @@
 {
   "version": "5",
   "specifiers": {
+    "npm:@noble/hashes@2.4.0": "2.4.0",
     "npm:@supabase/supabase-js@2.119.2": "2.119.2",
     "npm:zod@4.6.7": "4.6.7"
   },
   "npm": {
+    "@noble/hashes@2.4.0": {
+      "integrity": "sha512-X5XaVWZIBCT7HHZGm5I7ZQXDwLG+bGXuSrMQAW+7Zvl87h1kmc1ZB1VSRJcpUfoUrGQp4Fkoxm5kZ+Ms+aW+eA=="
+    },
     "@supabase/auth-js@2.119.2": {
       "integrity": "sha512-zWi7pGT6XIMWG0Ja5Unvsv9ixwgLTq/pnWNzGVwVXlr/onraf3v4VwepCFSlxGrvNyKRmhn7O6e4CHF1TJg73Q==",
       "dependencies": [
@@ -62,6 +66,7 @@
   },
   "workspace": {
     "dependencies": [
+      "npm:@noble/hashes@2.4.0",
       "npm:@supabase/supabase-js@2.119.2",
       "npm:zod@4.6.7"
     ]

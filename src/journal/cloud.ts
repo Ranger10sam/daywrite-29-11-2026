@@ -215,7 +215,7 @@ export async function readJournalProfile(owner: string) {
   if (!client) return null;
   const { data, error } = await client
     .from("journal_cloud_profile")
-    .select("onboarded,display_name,timezone,recap_email")
+    .select("onboarded,display_name,timezone,recap_email,upgrade_reminders")
     .eq("owner_id", owner)
     .abortSignal(AbortSignal.timeout(8000))
     .maybeSingle();
@@ -235,6 +235,7 @@ export async function readJournalProfile(owner: string) {
       onboarded: true,
       display_name: data?.display_name ?? "",
       timezone: data?.timezone ?? null,
+      upgrade_reminders: data?.upgrade_reminders ?? false,
       recap_email: data?.recap_email ?? false,
     };
   }
@@ -254,6 +255,7 @@ export async function readJournalProfile(owner: string) {
           ? prefs.displayName.slice(0, 80)
           : "",
       timezone: typeof prefs.timezone === "string" ? prefs.timezone : null,
+      upgrade_reminders: data?.upgrade_reminders ?? false,
       recap_email: data?.recap_email ?? false,
     };
   }
@@ -277,6 +279,7 @@ export async function saveJournalProfile(
     timezone?: string;
     daily_reflection?: boolean;
     recap_email?: boolean;
+    upgrade_reminders?: boolean;
   },
 ) {
   const client = await clientFor(owner);

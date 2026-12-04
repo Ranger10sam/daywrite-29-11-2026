@@ -62,4 +62,24 @@ try {
   await db.exec(await Deno.readTextFile(new URL('../migrations/202612040005_unmeter_journal_recaps.sql',import.meta.url)));
   await db.exec(await Deno.readTextFile(new URL('./unmetered-reflections.sql',import.meta.url)));
   console.log('Weekly access, unmetered recaps and end-of-day scheduling passed.');
+  await db.exec(await Deno.readTextFile(new URL('../migrations/202612050001_delivery_experience.sql',import.meta.url)));
+  await db.exec(`
+    do $$ declare o uuid:=gen_random_uuid(); st text; n integer; begin
+      insert into auth.users(id) values(o);
+      foreach st in array array['SUBSCRIPTION_STATE_ACTIVE','SUBSCRIPTION_STATE_ACTIVE','SUBSCRIPTION_STATE_CANCELED','SUBSCRIPTION_STATE_CANCELED'] loop
+        perform public.record_verified_play_purchase('test-mail',o,true,now()+interval '1 month','pro','PRODUCTION',now(),null,st);
+      end loop;
+      select count(*) into n from public.claim_play_emails() where owner_id=o;
+      if n<>2 or exists(select from public.claim_play_emails() where owner_id=o) then raise exception 'Unexpected email claims'; end if;
+      perform public.claim_upgrade_reminders();
+      for i in 1..2 loop
+        perform public.seed_journal_week(o,jsonb_build_array(jsonb_build_object('ownerId',o,'date','2026-11-23','id',o)),
+          jsonb_build_array(jsonb_build_object('kind','definition','ownerId',o,'date','2026-11-23','id',o)));
+      end loop;
+      if (select count(*) from public.journal_cloud_pages where owner_id=o)<>1 or
+         (select count(*) from public.journal_habit_records where owner_id=o)<>1 then raise exception 'Duplicate sample data'; end if;
+      delete from auth.users where id=o;
+    end $$;
+  `);
+  console.log('Billing email transitions, retry leases and upgrade claim query passed.');
 } finally { await db.close(); }

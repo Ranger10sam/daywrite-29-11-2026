@@ -32,7 +32,7 @@ export function playEntitlement(raw:unknown,products:string[],plans:string[],now
   if(!items.length)throw new HttpError(400,'This purchase is not a configured Daywrite subscription.');
   const item=items[0]!;
   const active=['SUBSCRIPTION_STATE_ACTIVE','SUBSCRIPTION_STATE_IN_GRACE_PERIOD','SUBSCRIPTION_STATE_CANCELED'].includes(data.subscriptionState)&&Date.parse(item.expiryTime!)>now;
-  return {active,expiresAt:item.expiryTime??null,product:item.productId,basePlan:item.offerDetails!.basePlanId,environment:data.testPurchase!=null?'SANDBOX':'PRODUCTION',accountId:data.externalAccountIdentifiers?.obfuscatedExternalAccountId,acknowledge:active&&data.acknowledgementState==='ACKNOWLEDGEMENT_STATE_PENDING',linkedToken:data.linkedPurchaseToken};
+  return {state:data.subscriptionState,active,expiresAt:item.expiryTime??null,product:item.productId,basePlan:item.offerDetails!.basePlanId,environment:data.testPurchase!=null?'SANDBOX':'PRODUCTION',accountId:data.externalAccountIdentifiers?.obfuscatedExternalAccountId,acknowledge:active&&data.acknowledgementState==='ACKNOWLEDGEMENT_STATE_PENDING',linkedToken:data.linkedPurchaseToken};
 }
 export async function fetchPlayPurchase(token:string){
   const response=await fetch(`https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${encodeURIComponent(env('GOOGLE_PLAY_PACKAGE_NAME'))}/purchases/subscriptionsv2/tokens/${encodeURIComponent(token)}`,{headers:{Authorization:`Bearer ${await googleAccessToken()}`},signal:AbortSignal.timeout(12000)});

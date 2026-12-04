@@ -28,6 +28,7 @@ export function IntegrationSettings() {
   const [busy, setBusy] = useState(false);
   const [recap, setRecap] = useState<boolean | null>(null);
   const [push, setPush] = useState<boolean | null>(null);
+  const [upgrades,setUpgrades] = useState<boolean|null>(null);
   const [sampleDate, setSampleDate] = useState("");
   const sample = sampleDate ? deliveryTestWeek(sampleDate) : null;
   const diagnostics = process.env.EXPO_PUBLIC_SHOW_TEST_TOOLS === "true";
@@ -54,7 +55,7 @@ export function IntegrationSettings() {
       });
     void readJournalProfile(owner)
       .then((profile) => {
-        if (active) setRecap(profile?.recap_email ?? false);
+        if (active) {setRecap(profile?.recap_email ?? false);setUpgrades(profile?.upgrade_reminders ?? false);}
       })
       .catch(() => {
         if (active) toast("Could not read cloud settings.", "error");
@@ -188,6 +189,15 @@ export function IntegrationSettings() {
               onValueChange={(v) => void run(() => setCloudPush(v))}
             />
           </View>
+          {!pro && <View style={{flexDirection:"row",alignItems:"center",gap:12}}>
+            <View style={{flex:1}}><JListText>Daily Pro reminder</JListText>
+              <JListText style={{fontSize:13}}>One reminder around 6 pm in your journal timezone. Requires cloud notifications.</JListText></View>
+            <JournalToggle accessibilityLabel="Daily Pro reminder" value={!!upgrades} disabled={busy || upgrades===null || (!upgrades && !push)}
+              onValueChange={enabled=>void run(async()=>{
+                if(!await saveJournalProfile(owner,{upgrade_reminders:enabled,timezone:preferences.timezone}))throw new Error("Sign in to change reminders.");
+                setUpgrades(enabled);
+              })}/>
+          </View>}
         </>
       )}
       {Platform.OS === "android" && <NotificationSettings />}
@@ -218,10 +228,15 @@ export function IntegrationSettings() {
               })
             }
           />
-          <JAction secondary label="Generate a test week" disabled={busy} onPress={() => setSampleDate(today)} />
+          <JListText>Generate a test week adds sample data to your signed-in journal.</JListText>
+          <JAction secondary label="Generate a test week" disabled={busy} onPress={() => void run(async()=>{
+            await delivery({action:"seed-week",localDate:today,timezone:preferences.timezone});
+            if(!await restoreJournalBackup(owner))throw new Error("Sample saved. Sync your journal to see it here.");
+            setSampleDate(today); toast("Your sample week is saved and synced.");
+          })} />
           {sample && <>
             <JListText style={s.heading}>Sample week · {sample.days[0]!.date} – {sample.days[6]!.date}</JListText>
-            <JListText>Temporary sample for delivery tests. Your journal and habit history stay separate.</JListText>
+            <JListText>These seven sample moments and two archived habits are saved to your account. Test reviews include the other synced moments and habits from this week.</JListText>
             {sample.days.map(day => <JListText key={day.date}>{day.date} · {day.moods[0]} · {day.notes[0]}</JListText>)}
             {sample.habits.map(h => <JListText key={h.id}>{h.title} · {h.done.length} of {h.planned.length} completed</JListText>)}
             <JAction secondary label="Send test weekly review email" disabled={busy}

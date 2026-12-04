@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
-import { SpaceSchema } from "./companionModel";
-import { shiftDay } from "./metrics";
-import type { Entry } from "./model";
+import { SpaceSchema } from "./companionModel.ts";
+import { shiftDay } from "./metrics.ts";
+import type { Entry } from "./model.ts";
 
 const weekdays = z.array(z.number().int().min(0).max(6)).min(1).max(7);
 export const HabitDraftSchema = SpaceSchema;

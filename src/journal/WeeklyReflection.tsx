@@ -7,10 +7,9 @@ import { draftStorage } from "../services/drafts";
 import { useDaywriteStore } from "../store/useDaywriteStore";
 import { CalendarSwipe } from "./CalendarSwipe";
 import { FeedbackToast } from "./FeedbackToast";
-import { dayRevision } from "./daily";
+import { weeklyReview } from "./weeklyReview";
 import {
   habitDefinitions,
-  habitWeek,
   scheduledOn,
   weekStart,
   type HabitRecord,
@@ -94,61 +93,7 @@ export function WeeklyReflection({
   const end = weeks[page]!;
   const start = shiftDay(end, -6);
   const { facts, signals, revision, editableIds } = useMemo(() => {
-    const weekEntries = entries.filter(
-      (entry) =>
-        entry.ownerId === owner && entry.date >= start && entry.date <= end,
-    );
-    const groups = new Map<string, Entry[]>();
-    for (const entry of weekEntries)
-      groups.set(entry.date, [...(groups.get(entry.date) ?? []), entry]);
-    const definitions = habitDefinitions(entries, records, owner).filter(
-      (habit) => habit.space.kind === "habit",
-    );
-    const logged = definitions
-      .map((habit) => {
-        const days = habitWeek(habit, entries, records, start, end);
-        return {
-          id: habit.id,
-          title: habit.space.title,
-          planned: days.filter((day) => day.planned).map((day) => day.date),
-          done: days.filter((day) => day.done).map((day) => day.date),
-        };
-      })
-      .filter((habit) => habit.planned.length)
-      .sort(
-        (a, b) => b.done.length - a.done.length || a.id.localeCompare(b.id),
-      );
-    const signals = {
-      days: [...groups.entries()]
-        .sort(([a], [b]) => a.localeCompare(b))
-        .map(([date, pages]) => ({
-          date,
-          pages: pages.length,
-          moods: [
-            ...new Set(
-              pages.flatMap((entry) => (entry.mood ? [entry.mood] : [])),
-            ),
-          ].sort(),
-          notes: [...pages]
-            .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-            .slice(0, 3)
-            .map((entry) => (entry.summary || entry.text).slice(0, 240)),
-        })),
-      habits: logged.slice(0, 30),
-    };
-    return {
-      facts: {
-        dates: groups.size,
-        completed: logged.reduce((n, habit) => n + habit.done.length, 0),
-      },
-      signals,
-      revision: dayRevision(weekEntries) + JSON.stringify(signals.habits),
-      editableIds: new Set(
-        definitions
-          .filter((habit) => !habit.archivedOn)
-          .map((habit) => habit.id),
-      ),
-    };
+    return weeklyReview(entries, records, owner, start, end);
   }, [entries, records, owner, start, end]);
   const key = "journal-weekly-v1:" + owner;
   const identity = key + ":" + end + ":" + timezone + ":" + revision;

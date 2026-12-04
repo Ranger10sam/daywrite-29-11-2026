@@ -1,4 +1,4 @@
-import type { Entry } from "./model";
+import type { Entry } from "./model.ts";
 export const moodPalette = {
   joyful: "#E8AC46",
   calm: "#7DA896",
