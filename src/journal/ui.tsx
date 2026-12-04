@@ -177,9 +177,12 @@ export function JournalModal({
         style={{
           flex: 1,
           backgroundColor: "rgba(12,14,24,0.76)",
-          paddingHorizontal: 20,
-          paddingTop: keyboardFocus ? 10 : Math.max(insets.top, 24),
-          paddingBottom: keyboardFocus ? 10 : Math.max(insets.bottom, 24),
+          paddingHorizontal: compact ? 20 : 10,
+          paddingTop:
+            Platform.OS === "android" && keyboardFocus
+              ? 12
+              : Math.max(insets.top + 8, 18),
+          paddingBottom: Math.max(insets.bottom, 12),
           justifyContent: "center",
           alignItems: "center",
         }}
@@ -191,6 +194,7 @@ export function JournalModal({
             width: "100%",
             maxWidth: 600,
             maxHeight: "100%",
+            minHeight: 0,
             flex: compact ? undefined : 1,
             backgroundColor: c.bg,
             borderRadius: 28,
@@ -208,16 +212,24 @@ export function JournalModal({
               borderBottomColor: c.line,
             }}
           >
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Back"
-              disabled={busy}
-              onPress={onBack || onClose}
-              style={{ padding: 8 }}
+            {onBack && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Back"
+                disabled={busy}
+                onPress={onBack || onClose}
+                style={{ padding: 8 }}
+              >
+                <AppIcon name="back" color={c.ink} />
+              </Pressable>
+            )}
+            <JListText
+              style={{
+                flex: 1,
+                fontFamily: "Nunito_800ExtraBold",
+                fontSize: 21,
+              }}
             >
-              <AppIcon name="back" color={c.ink} />
-            </Pressable>
-            <JListText style={{ flex: 1, fontFamily: "Nunito_700Bold" }}>
               {title}
             </JListText>
             <Pressable
@@ -439,6 +451,14 @@ export function MoodFace({
     />
   );
 }
+const moodTints = {
+  joyful: "#F8E4AF",
+  calm: "#DFE8C8",
+  neutral: "#EBDFEF",
+  tense: "#F6D8C6",
+  low: "#D8E2F1",
+};
+
 export function MoodPicker({
   value,
   onChange,
@@ -461,14 +481,23 @@ export function MoodPicker({
           onPress={() => onChange(value === m ? null : m)}
           style={{
             alignItems: "center",
-            gap: 7,
-            paddingVertical: 8,
-            borderBottomWidth: 2,
-            borderBottomColor: value === m ? c.ink : "transparent",
+            gap: 6,
+            paddingVertical: 6,
             flex: 1,
           }}
         >
-          <MoodFace mood={m} size={38} animate={value === m} />
+          <View
+            style={{
+              backgroundColor: moodTints[m],
+              padding: 5,
+              borderRadius: 30,
+              borderWidth: 2,
+              borderColor: value === m ? c.lavender : "transparent",
+              transform: [{ scale: value === m ? 1.12 : 1 }],
+            }}
+          >
+            <MoodFace mood={m} size={32} />
+          </View>
           <JListText style={{ fontSize: 11, textTransform: "capitalize" }}>
             {m}
           </JListText>

@@ -32,7 +32,6 @@ import { normalizeTags } from "./tags";
 import { habitsForDate } from "./habits";
 import { RevisitSource } from "./RevisitCard";
 import { HabitsPanel } from "./HabitsPanel";
-import { moodPalette } from "./metrics";
 import { useJournalToday } from "./dates";
 import { FieldHelp, KeyboardScroll } from "./inputUI";
 export function JournalEditor({
@@ -247,12 +246,12 @@ export function JournalEditor({
             ? "Review your mood"
             : "Log your mood"
       }
-      onBack={() =>
+      onBack={
         sourcePage
-          ? setSourcePageId(undefined)
+          ? () => setSourcePageId(undefined)
           : review
-            ? setReview(null)
-            : onClose()
+            ? () => setReview(null)
+            : undefined
       }
       busy={busy}
       onClose={() => {
@@ -274,37 +273,22 @@ export function JournalEditor({
           <JournalTransition changeKey={review ? "review" : "writing"}>
             {!review ? (
               <>
-                <View
-                  style={{
-                    borderRadius: 22,
-                    padding: 18,
-                    backgroundColor: c.soft,
-                    borderLeftWidth: 5,
-                    borderLeftColor: feeling
-                      ? moodPalette[feeling]
-                      : c.lavender,
-                  }}
-                >
-                  <JListText style={s.heading}>
-                    {feeling ? "Feeling " + feeling : "How are you feeling?"}
+                <View style={{ gap: 8 }}>
+                  <FieldHelp
+                    label="Pick a mood"
+                    help="Choose the closest feeling. You can leave this blank."
+                  />
+                  <MoodPicker value={feeling} onChange={setFeeling} />
+                </View>
+                <View>
+                  <FieldHelp
+                    label="What happened?"
+                    help="Write or dictate a moment you want to remember."
+                  />
+                  <JListText style={{ color: c.muted }}>
+                    {prompt || "Start anywhere."}
                   </JListText>
                 </View>
-                {!!starter && (
-                  <JListText style={{ color: c.lavender }}>{starter}</JListText>
-                )}
-                <JListText style={{ color: c.muted }}>
-                  {prompt ||
-                    "What happened? What stayed with you? There’s no right way to begin."}
-                </JListText>
-                <FieldHelp
-                  label="Mood"
-                  help="Choose the feeling closest to this moment. You can leave it open."
-                />
-                <MoodPicker value={feeling} onChange={setFeeling} />
-                <FieldHelp
-                  label="Your words"
-                  help="Write or dictate a moment you want to remember."
-                />
                 <TextInput
                   accessibilityLabel="Your journal entry"
                   multiline

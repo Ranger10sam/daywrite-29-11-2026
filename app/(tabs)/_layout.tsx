@@ -14,7 +14,7 @@ export default function TabsLayout() {
       tabBar={renderTabBar}
       screenOptions={{
         headerShown: false,
-        // Tabs and their static icons switch immediately, without animation work.
+        // Tab scenes switch immediately. Icon motion runs separately.
         animation: "none",
         freezeOnBlur: false,
         // Prepare the four tab scenes once, instead of mounting a scene on its first tap.

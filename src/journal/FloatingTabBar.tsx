@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { BottomTabBarProps } from "expo-router/tabs";
-import { StaticAppIcon } from "./StaticAppIcon";
+import { AnimatedTabIcon } from "./AnimatedTabIcon";
 import type { AppIconName } from "./iconTypes";
 import { JListText, useJournalColors } from "./ui";
 export const journalTabs: Record<string, { label: string; icon: AppIconName }> =
@@ -121,7 +121,7 @@ const FloatingTab = memo(function FloatingTab({
       onLongPress={onLongPress}
       style={styles.tab}
     >
-      <StaticAppIcon name={icon} color={color} size={24} />
+      <AnimatedTabIcon name={icon} color={color} active={focused} />
       <JListText
         style={{
           fontFamily: "Nunito_700Bold",

@@ -43,8 +43,7 @@ async function push(owner: string, test: boolean) {
     "FCM_SERVICE_ACCOUNT_BASE64",
     "https://www.googleapis.com/auth/firebase.messaging",
   );
-  let accepted = 0;
-  for (const { token } of data) {
+  const outcomes = await Promise.allSettled(data.map(async ({ token }) => {
     const response = await fetch(
       `https://fcm.googleapis.com/v1/projects/${
         encodeURIComponent(project)
@@ -68,14 +67,21 @@ async function push(owner: string, test: boolean) {
                 : "Your daily reflection has been sent.",
             },
             android: {
-              notification: { channel_id: "daywrite-gentle", sound: "default" },
+              priority: "HIGH",
+              // FCM can hold the notification until the device reconnects.
+              ttl: test ? "3600s" : "86400s",
+              notification: {
+                channel_id: "daywrite-gentle",
+                sound: "default",
+                tag: test ? "daywrite-cloud-test" : "daywrite-recap",
+              },
             },
           },
         }),
       },
     );
-    if (response.ok) accepted++;
-    else {
+    if (response.ok) return true;
+    {
       const details = await response.json().catch(() => null);
       if (
         details?.error?.details?.some((item: { errorCode?: string }) =>
@@ -88,7 +94,11 @@ async function push(owner: string, test: boolean) {
         );
       }
     }
-  }
+    return false;
+  }));
+  const accepted =
+    outcomes.filter((result) => result.status === "fulfilled" && result.value)
+      .length;
   if (!accepted) {
     throw new HttpError(
       503,
@@ -155,12 +165,12 @@ async function email(
   summary: z.infer<typeof DailyReflectionSchema>,
   test = false,
 ) {
-  const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+  const request: RequestInit = {
     method: "POST",
-    signal: AbortSignal.timeout(8000),
     headers: {
       "api-key": env("BREVO_API_KEY"),
       "Content-Type": "application/json",
+      Accept: "application/json",
     },
     body: JSON.stringify({
       sender: {
@@ -186,10 +196,18 @@ async function email(
         ),
       },
     }),
-  });
+  };
+  // Keep the same idempotency key if the first provider attempt times out.
+  const send = () =>
+    fetch("https://api.brevo.com/v3/smtp/email", {
+      ...request,
+      signal: AbortSignal.timeout(8000),
+    }).catch(() => null);
+  let response = await send();
+  if (!response || response.status >= 500) response = await send();
   if (
-    !response.ok &&
-    (await response.json().catch(() => null))?.code !== "duplicate_parameter"
+    !response?.ok &&
+    (await response?.json().catch(() => null))?.code !== "duplicate_parameter"
   ) {
     throw new HttpError(
       503,
@@ -236,7 +254,12 @@ async function runRecaps() {
           delivered_at: new Date().toISOString(),
         }).eq("owner_id", owner).eq("journal_date", date);
         if (delivery.error) throw delivery.error;
-        await push(owner, false).catch(() => {});
+        await push(owner, false).catch((error) => {
+          console.warn(
+            "Recap push unavailable",
+            error instanceof HttpError ? error.status : "provider_error",
+          );
+        });
         return true;
       },
     ),

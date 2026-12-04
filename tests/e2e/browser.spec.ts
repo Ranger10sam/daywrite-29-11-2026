@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { EntrySchema } from "../../src/journal/model";
 import { dayRevision } from "../../src/journal/daily";
 
-test("mood emoji animate on selection and respect reduced motion", async ({
+test("mood emoji animate before and after selection and respect reduced motion", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -23,13 +23,13 @@ test("mood emoji animate on selection and respect reduced motion", async ({
     .toBe(true);
   const joyful = page.getByRole("button", { name: "joyful", exact: true });
   const calm = page.getByRole("button", { name: "calm", exact: true });
-  await expect(joyful.getByTestId("mood-joyful-still")).toBeVisible();
+  await expect(joyful.getByTestId("mood-joyful-animated")).toBeVisible();
   await joyful.click();
   await expect(joyful.getByTestId("mood-joyful-animated")).toBeVisible();
   await expect(joyful.locator("img")).toHaveAttribute("src", /^blob:/);
-  await expect(calm.getByTestId("mood-calm-still")).toBeVisible();
+  await expect(calm.getByTestId("mood-calm-animated")).toBeVisible();
   await calm.click();
-  await expect(joyful.getByTestId("mood-joyful-still")).toBeVisible();
+  await expect(joyful.getByTestId("mood-joyful-animated")).toBeVisible();
   await expect(calm.getByTestId("mood-calm-animated")).toBeVisible();
   await expect(calm.locator("img")).toHaveAttribute("src", /^blob:/);
   await expect(calm.locator("img")).toHaveJSProperty("naturalWidth", 192);
@@ -121,7 +121,7 @@ test("journal private review, calendar logs, reload and focused settings", async
   await page.getByRole("button", { name: "calm", exact: true }).click();
   await page
     .getByRole("button", {
-      name: "Share a little, feel a little lighter",
+      name: "Write a mood log",
       exact: true,
     })
     .click();
@@ -347,7 +347,7 @@ test("floating tabs stay centered and rapid switching does not hide scenes", asy
     }
   await expect(
     page.getByRole("button", {
-      name: "Share a little, feel a little lighter",
+      name: "Write a mood log",
       exact: true,
     }),
   ).toBeVisible();

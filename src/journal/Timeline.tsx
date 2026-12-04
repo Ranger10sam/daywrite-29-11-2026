@@ -57,9 +57,7 @@ export const JournalTimeline = memo(function JournalTimeline({
             <View
               style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
             >
-              {entry.mood && (
-                <MoodFace mood={entry.mood} size={30} animate={false} />
-              )}
+              {entry.mood && <MoodFace mood={entry.mood} size={30} />}
               <JListText style={{ flex: 1, fontFamily: "Nunito_700Bold" }}>
                 {entry.title}
               </JListText>

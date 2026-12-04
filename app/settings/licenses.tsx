@@ -24,6 +24,17 @@ export default function Licenses() {
       </Card>
       <Card style={{ marginTop: 12 }}>
         <Label>
+          Tab icon motion adapted from Lucide Animated (MIT). Icon artwork from
+          Lucide (ISC).
+        </Label>
+        <Button
+          label="Lucide Animated on GitHub"
+          variant="ghost"
+          onPress={() => Linking.openURL("https://github.com/pqoqubbw/icons")}
+        />
+      </Card>
+      <Card style={{ marginTop: 12 }}>
+        <Label>
           React, React Native, Expo, Expo Router, Zustand, Zod, Supabase,
           Reanimated, React Native SVG, RevenueCat, PostHog and Noble provide
           the foundations. Their package licenses are retained in distributed

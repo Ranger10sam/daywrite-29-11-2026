@@ -104,7 +104,7 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <ToastProvider key={ownerId}>
           <JournalRuntime />
-          {ready && <PricingModal key={ownerId} />}
+          {ready && <PricingModal key={`pricing:${ownerId}`} />}
           <StatusBar style={journalColors.dark ? "light" : "dark"} />
           {!ready || (!fonts && !fontError) ? (
             <View

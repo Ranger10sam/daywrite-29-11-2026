@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Pressable, Switch, TextInput, View } from "react-native";
 import type { HabitDraft } from "./habits";
 import { shiftDay } from "./metrics";
@@ -111,6 +112,7 @@ export function HabitFields({
   lockKind?: boolean;
 }) {
   const c = useJournalColors();
+  const [details, setDetails] = useState(Boolean(value.target || value.cue));
   const change = (patch: Partial<HabitDraft>) =>
     onChange({ ...value, ...patch });
   const fieldStyle = [
@@ -153,7 +155,7 @@ export function HabitFields({
         </View>
       )}
       <View style={{ gap: 5 }}>
-        <JListText>What will you do?</JListText>
+        <JListText>Habit name</JListText>
         <TextInput
           accessibilityLabel="Action"
           value={value.title}
@@ -164,63 +166,64 @@ export function HabitFields({
           style={fieldStyle}
         />
       </View>
-      <View style={{ gap: 6 }}>
-        <JListText>Small goal · optional</JListText>
-        <TextInput
-          accessibilityLabel="Small goal"
-          placeholder="For example, 5 pages or 10 minutes"
-          placeholderTextColor={c.muted}
-          maxLength={80}
-          value={value.target ?? ""}
-          onChangeText={(target) => change({ target })}
-          style={fieldStyle}
-        />
-      </View>
       {value.kind === "habit" ? (
         <>
-          <View style={s.pair}>
-            <View style={s.half}>
-              <HabitChoice
-                label="Daily"
-                selected={!value.weekdays}
-                onPress={() => change({ weekdays: undefined })}
-              />
-            </View>
-            <View style={s.half}>
-              <HabitChoice
-                label="Selected days"
-                selected={!!value.weekdays}
-                onPress={() =>
-                  change({
-                    weekdays: value.weekdays ?? [
-                      new Date(today + "T12:00:00Z").getUTCDay(),
-                    ],
-                  })
-                }
-              />
-            </View>
+          <View
+            style={{
+              flexDirection: "row",
+              justifyContent: "space-between",
+              alignItems: "center",
+            }}
+          >
+            <JListText>Repeat on</JListText>
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={() => change({ weekdays: undefined })}
+            >
+              <JListText style={{ color: c.lavender }}>
+                {value.weekdays ? "Select every day" : "Every day"}
+              </JListText>
+            </Pressable>
           </View>
-          {!!value.weekdays && (
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-              {habitWeekdays.map(([day, label]) => {
-                const selected = value.weekdays!.includes(day);
-                return (
-                  <HabitChoice
-                    key={day}
-                    label={label}
-                    selected={selected}
-                    onPress={() =>
+          <View style={{ flexDirection: "row", gap: 4 }}>
+            {habitWeekdays.map(([day, label]) => {
+              const selectedDays =
+                value.weekdays ?? habitWeekdays.map(([d]) => d);
+              const selected = selectedDays.includes(day);
+              return (
+                <Pressable
+                  key={day}
+                  accessibilityRole="button"
+                  accessibilityLabel={label}
+                  accessibilityState={{ selected }}
+                  onPress={() => {
+                    const next = selected
+                      ? selectedDays.filter((d) => d !== day)
+                      : [...selectedDays, day];
+                    if (next.length)
                       change({
-                        weekdays: selected
-                          ? value.weekdays!.filter((item) => item !== day)
-                          : [...value.weekdays!, day],
-                      })
-                    }
-                  />
-                );
-              })}
-            </View>
-          )}
+                        weekdays: next.length === 7 ? undefined : next.sort(),
+                      });
+                  }}
+                  style={{
+                    flex: 1,
+                    minHeight: 40,
+                    borderRadius: 24,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    backgroundColor: selected ? c.ink : c.surface,
+                  }}
+                >
+                  <JListText
+                    style={{ fontSize: 12, color: selected ? c.bg : c.muted }}
+                  >
+                    {label}
+                  </JListText>
+                </Pressable>
+              );
+            })}
+          </View>
         </>
       ) : (
         <HabitDate
@@ -230,20 +233,44 @@ export function HabitFields({
           onChange={(date) => change({ date })}
         />
       )}
-      <View style={{ gap: 5 }}>
-        <JListText>
-          After what? <JListText style={{ color: c.muted }}>Optional</JListText>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: details }}
+        onPress={() => setDetails(!details)}
+        style={{ paddingVertical: 8 }}
+      >
+        <JListText style={{ color: c.lavender }}>
+          {details ? "−" : "+"} Goal and cue (optional)
         </JListText>
-        <TextInput
-          accessibilityLabel="After what?"
-          value={value.cue}
-          maxLength={250}
-          placeholder="After my first cup of tea"
-          placeholderTextColor={c.muted}
-          onChangeText={(cue) => change({ cue })}
-          style={fieldStyle}
-        />
-      </View>
+      </Pressable>
+      {details && (
+        <View style={{ gap: 12 }}>
+          <View style={{ gap: 6 }}>
+            <JListText>Small goal · optional</JListText>
+            <TextInput
+              accessibilityLabel="Small goal"
+              placeholder="For example, 5 pages or 10 minutes"
+              placeholderTextColor={c.muted}
+              maxLength={80}
+              value={value.target ?? ""}
+              onChangeText={(target) => change({ target })}
+              style={fieldStyle}
+            />
+          </View>
+          <View style={{ gap: 5 }}>
+            <JListText>After what?</JListText>
+            <TextInput
+              accessibilityLabel="After what?"
+              value={value.cue}
+              maxLength={250}
+              placeholder="After my first cup of tea"
+              placeholderTextColor={c.muted}
+              onChangeText={(cue) => change({ cue })}
+              style={fieldStyle}
+            />
+          </View>
+        </View>
+      )}
       <View
         style={{
           flexDirection: "row",

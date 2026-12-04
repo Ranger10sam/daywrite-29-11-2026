@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
 import { normalizeTags } from "./tags";
-import { JListText, useJournalColors } from "./ui";
+import { JListText, useJournalColors, journalStyles as s } from "./ui";
 export function TagPicker({
   value,
   existing,
@@ -58,13 +58,15 @@ export function TagPicker({
         onSubmitEditing={() => {
           if (candidate) add(candidate);
         }}
-        style={{
-          padding: 12,
-          borderRadius: 16,
-          backgroundColor: c.surface,
-          color: c.ink,
-          fontFamily: "Nunito_500Medium",
-        }}
+        style={[
+          s.input,
+          {
+            padding: 12,
+            borderRadius: 16,
+            backgroundColor: c.surface,
+            color: c.ink,
+          },
+        ]}
       />
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7 }}>
         {suggestions.map((tag) => (

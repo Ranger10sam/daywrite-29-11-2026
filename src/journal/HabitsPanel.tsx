@@ -3,6 +3,7 @@ import { invokeAuthenticated } from "../services/api";
 import { HabitEnhancementSchema } from "./model";
 import { useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
+import Animated, { LinearTransition, FadeIn } from "react-native-reanimated";
 import { uuid } from "../core/engine";
 import { notificationService } from "../services/notifications";
 import { FeedbackToast } from "./FeedbackToast";
@@ -33,6 +34,7 @@ import {
   JournalModal,
   journalStyles as s,
   useJournalColors,
+  useJournalMotion,
 } from "./ui";
 
 export function JournalLens({
@@ -86,7 +88,7 @@ export function JournalLens({
 export function HabitsPanel({
   owner,
   today,
-  date = today,
+  date: requestedDate = today,
   mode = "today",
   onLog,
   onEntry,
@@ -107,6 +109,10 @@ export function HabitsPanel({
   onEditClose?: () => void;
 }) {
   const c = useJournalColors();
+  const motion = useJournalMotion();
+  const [previewDate, setPreviewDate] = useState<string>();
+  const date = mode === "today" ? (previewDate ?? today) : requestedDate;
+  const showingToday = mode === "today" && date === today;
   const entries = useJournal((state) => state.entries);
   const records = useJournal((state) => state.habitRecords);
   const ready = useJournal((state) => state.owner === owner);
@@ -173,13 +179,13 @@ export function HabitsPanel({
     setError("");
     onEditClose?.();
   };
-  const edit = (habit?: Habit) => {
+  const edit = (habit?: Habit, reminder = false) => {
     setError("");
     setSelectedId(habit?.id);
     setReturnToAll(panel === "all");
     setDraft(
       habit
-        ? { ...habit.space }
+        ? { ...habit.space, notify: reminder || habit.space.notify }
         : {
             title: "",
             cue: "",
@@ -295,7 +301,7 @@ export function HabitsPanel({
   );
   const due = definitions
     .filter((habit) => {
-      if (mode === "today" && habit.space.kind === "once") {
+      if (showingToday && habit.space.kind === "once") {
         const status = habitCompletion(habit, entries, records, date);
         return (
           (!habit.archivedOn || habit.archivedOn > date) &&
@@ -304,19 +310,22 @@ export function HabitsPanel({
           (!status.done || status.date === date)
         );
       }
-      if (mode === "history")
+      if (!showingToday)
         return (
           habitCompletion(habit, entries, records, date).date === date ||
           scheduledOn(habit, date)
         );
       return scheduledOn(habit, date);
     })
-    .sort(
-      (a, b) =>
-        Number(habitCompletion(a, entries, records, date).done) -
-        Number(habitCompletion(b, entries, records, date).done),
+    .sort((a, b) =>
+      (a.space.notify ? a.space.time : "99:99").localeCompare(
+        b.space.notify ? b.space.time : "99:99",
+      ),
     );
-  const row = (habit: Habit, manage = false) => {
+  const needsReminder = showingToday
+    ? due.find((habit) => habit.space.kind === "habit" && !habit.space.notify)
+    : undefined;
+  const row = (habit: Habit, manage = false, last = false) => {
     const { space } = habit;
     const status = habitCompletion(habit, entries, records, date);
     const source =
@@ -337,127 +346,182 @@ export function HabitsPanel({
       : late
         ? "Overdue · " + space.date
         : "Once · " + space.date;
+    const tint = ["#F9DFCA", "#DEEBBF", "#F1DBEE", "#D9E7F2"][
+      definitions.indexOf(habit) % 4
+    ];
     return (
-      <View
+      <Animated.View
         key={habit.id}
-        style={{
-          gap: 9,
-          paddingVertical: 14,
-          borderBottomWidth: 1,
-          borderColor: c.line,
-        }}
+        entering={motion ? FadeIn.duration(160) : undefined}
+        style={{ flexDirection: "row", gap: 8 }}
       >
-        <View
-          style={{ flexDirection: "row", alignItems: "flex-start", gap: 10 }}
-        >
-          <View
-            style={{
-              width: 38,
-              height: 38,
-              borderRadius: 14,
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: status.done ? "#CFE9D7" : "#F9DFCA",
-            }}
-          >
-            <JListText style={{ color: "#453D44" }}>
-              {status.done ? "✓" : recurring ? "↻" : "◇"}
-            </JListText>
-          </View>
-          <View style={{ flex: 1 }}>
-            <JListText style={{ fontFamily: "Nunito_700Bold" }}>
-              {space.title}
-            </JListText>
-            <JListText style={{ color: c.muted, fontSize: 12 }}>
-              {paused && manage ? "Paused · " : ""}
-              {schedule}
-              {space.target ? " · " + space.target : ""}
-              {space.notify ? " · " + space.time : ""}
-            </JListText>
-          </View>
-          {manage ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={"Edit " + space.title}
-              style={{ padding: 8 }}
-              onPress={() => edit(habit)}
-            >
-              <JListText style={{ color: c.lavender }}>
-                {" "}
-                {late ? "Reschedule" : "Edit"}{" "}
-              </JListText>
-            </Pressable>
-          ) : mode === "today" ? (
-            <HabitChoice
-              label={status.done ? "✓ Done · undo" : "Done"}
-              selected={status.done}
-              onPress={() => !busy && mark(habit, !status.done)}
-            />
-          ) : (
-            <JListText style={{ color: c.muted, fontSize: 12 }}>
-              {status.done ? "Done" : "Planned"}
-            </JListText>
-          )}
-        </View>
-        {!!space.cue && (
-          <JListText style={{ color: c.muted }}>{space.cue}</JListText>
-        )}
-        {!manage && (source || (mode === "today" && !status.done && onLog)) && (
-          <Pressable
-            accessibilityRole="button"
-            style={{ alignSelf: "flex-start", paddingVertical: 6 }}
-            onPress={() => (source ? onEntry?.(source) : onLog?.(habit))}
-          >
-            <JListText style={{ color: c.lavender }}>
-              {source ? "View linked mood log" : "Log a moment"}
-            </JListText>
-          </Pressable>
-        )}
-        {!manage && mode === "today" && late && (
-          <View style={{ flexDirection: "row", gap: 18 }}>
-            <Pressable accessibilityRole="button" onPress={() => edit(habit)}>
-              <JListText style={{ color: c.lavender }}>Reschedule</JListText>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                setSelectedId(habit.id);
-                setPanel("dismiss");
-              }}
-            >
-              <JListText style={{ color: c.muted }}>Dismiss</JListText>
-            </Pressable>
-          </View>
-        )}
-        {manage && (
-          <View style={{ flexDirection: "row", gap: 18 }}>
-            {recurring && (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() =>
-                  paused ? changePause(habit, false) : pause(habit)
-                }
-              >
-                <JListText style={{ color: c.lavender }}>
-                  {paused ? "Resume" : "Pause"}
-                </JListText>
-              </Pressable>
+        {!manage && (
+          <View style={{ width: 32, alignItems: "center" }}>
+            {!last && (
+              <View
+                pointerEvents="none"
+                style={{
+                  position: "absolute",
+                  top: 28,
+                  bottom: -10,
+                  width: 1,
+                  backgroundColor: c.line,
+                }}
+              />
             )}
             <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                setSelectedId(habit.id);
-                setReturnToAll(true);
-                setPanel("dismiss");
+              accessibilityRole={showingToday ? "checkbox" : undefined}
+              accessibilityLabel={
+                space.title + (status.done ? ", completed" : ", planned")
+              }
+              accessibilityState={{
+                checked: status.done,
+                disabled: !showingToday || busy,
+              }}
+              disabled={!showingToday || busy}
+              onPress={() => mark(habit, !status.done)}
+              hitSlop={8}
+              style={{
+                width: 28,
+                height: 42,
+                alignItems: "center",
+                justifyContent: "center",
               }}
             >
-              <JListText style={{ color: c.muted }}>
-                {recurring ? "Archive" : "Dismiss"}
-              </JListText>
+              <View
+                style={{
+                  width: 19,
+                  height: 19,
+                  borderRadius: 10,
+                  backgroundColor: status.done ? c.ink : c.bg,
+                  borderColor: status.done ? c.ink : c.muted,
+                  borderWidth: 1,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                {status.done && (
+                  <JListText
+                    style={{ color: c.bg, fontSize: 12, lineHeight: 16 }}
+                  >
+                    ✓
+                  </JListText>
+                )}
+              </View>
             </Pressable>
           </View>
         )}
-      </View>
+        <View
+          style={{
+            flex: 1,
+            gap: 7,
+            padding: 12,
+            backgroundColor: c.surface,
+            borderRadius: 17,
+          }}
+        >
+          <View
+            style={{ flexDirection: "row", alignItems: "flex-start", gap: 10 }}
+          >
+            <View
+              style={{
+                width: 38,
+                height: 38,
+                borderRadius: 14,
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: tint,
+              }}
+            >
+              <JListText style={{ color: "#453D44" }}>
+                {status.done ? "✓" : recurring ? "↻" : "◇"}
+              </JListText>
+            </View>
+            <View style={{ flex: 1 }}>
+              <JListText style={{ fontFamily: "Nunito_700Bold" }}>
+                {space.title}
+              </JListText>
+              <JListText style={{ color: c.muted, fontSize: 12 }}>
+                {paused && manage ? "Paused · " : ""}
+                {schedule}
+                {space.target ? " · " + space.target : ""}
+                {space.notify ? " · " + space.time : ""}
+              </JListText>
+            </View>
+            {manage ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={"Edit " + space.title}
+                style={{ padding: 8 }}
+                onPress={() => edit(habit)}
+              >
+                <JListText style={{ color: c.lavender }}>
+                  {" "}
+                  {late ? "Reschedule" : "Edit"}{" "}
+                </JListText>
+              </Pressable>
+            ) : null}
+          </View>
+          {!!space.cue && (
+            <JListText style={{ color: c.muted }}>{space.cue}</JListText>
+          )}
+          {!manage && (source || (showingToday && !status.done && onLog)) && (
+            <Pressable
+              accessibilityRole="button"
+              style={{ alignSelf: "flex-start", paddingVertical: 6 }}
+              onPress={() => (source ? onEntry?.(source) : onLog?.(habit))}
+            >
+              <JListText style={{ color: c.lavender }}>
+                {source ? "View linked mood log" : "Log a moment"}
+              </JListText>
+            </Pressable>
+          )}
+          {!manage && showingToday && late && (
+            <View style={{ flexDirection: "row", gap: 18 }}>
+              <Pressable accessibilityRole="button" onPress={() => edit(habit)}>
+                <JListText style={{ color: c.lavender }}>Reschedule</JListText>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  setSelectedId(habit.id);
+                  setPanel("dismiss");
+                }}
+              >
+                <JListText style={{ color: c.muted }}>Dismiss</JListText>
+              </Pressable>
+            </View>
+          )}
+          {manage && (
+            <View style={{ flexDirection: "row", gap: 18 }}>
+              {recurring && (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() =>
+                    paused ? changePause(habit, false) : pause(habit)
+                  }
+                >
+                  <JListText style={{ color: c.lavender }}>
+                    {paused ? "Resume" : "Pause"}
+                  </JListText>
+                </Pressable>
+              )}
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  setSelectedId(habit.id);
+                  setReturnToAll(true);
+                  setPanel("dismiss");
+                }}
+              >
+                <JListText style={{ color: c.muted }}>
+                  {recurring ? "Archive" : "Dismiss"}
+                </JListText>
+              </Pressable>
+            </View>
+          )}
+        </View>
+      </Animated.View>
     );
   };
   if (!ready) return null;
@@ -465,47 +529,87 @@ export function HabitsPanel({
     <View style={{ gap: 12 }}>
       {creationText === undefined && (
         <>
-          {mode === "today" && due.length > 0 && (
-            <View
-              style={{
-                padding: 18,
-                gap: 8,
-                borderRadius: 24,
-                backgroundColor: c.soft,
-              }}
-            >
-              <JListText style={{ fontFamily: "Nunito_700Bold" }}>
-                Your daily routine
-              </JListText>
-              <JListText>
-                {
-                  due.filter(
-                    (h) => habitCompletion(h, entries, records, today).done,
-                  ).length
-                }{" "}
-                of {due.length} actions kept today
-              </JListText>
-              <View style={{ flexDirection: "row", gap: 4 }}>
-                {due.slice(0, 20).map((h) => (
-                  <View
-                    key={h.id}
+          {mode === "today" && (
+            <View style={{ flexDirection: "row", gap: 4 }}>
+              {habitWeekdays.map(([, day], index) => {
+                const dayDate = shiftDay(weekStart(today), index);
+                const isSelected = dayDate === date;
+                return (
+                  <Pressable
+                    key={dayDate}
+                    accessibilityRole="button"
+                    accessibilityLabel={day + " " + dayDate}
+                    accessibilityState={{ selected: isSelected }}
+                    onPress={() =>
+                      setPreviewDate(dayDate === today ? undefined : dayDate)
+                    }
                     style={{
                       flex: 1,
-                      height: 7,
-                      borderRadius: 5,
-                      backgroundColor: habitCompletion(
-                        h,
-                        entries,
-                        records,
-                        today,
-                      ).done
-                        ? c.lavender
-                        : c.surface,
+                      alignItems: "center",
+                      gap: 4,
+                      minHeight: 52,
                     }}
-                  />
-                ))}
-              </View>
+                  >
+                    <JListText style={{ color: c.muted, fontSize: 11 }}>
+                      {day}
+                    </JListText>
+                    <View
+                      style={{
+                        width: 32,
+                        height: 32,
+                        borderRadius: 16,
+                        alignItems: "center",
+                        justifyContent: "center",
+                        backgroundColor: isSelected ? c.ink : c.surface,
+                      }}
+                    >
+                      <JListText
+                        style={{
+                          fontSize: 13,
+                          color: isSelected ? c.bg : c.ink,
+                        }}
+                      >
+                        {Number(dayDate.slice(-2))}
+                      </JListText>
+                    </View>
+                  </Pressable>
+                );
+              })}
             </View>
+          )}
+          {needsReminder && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                "Set a reminder for " + needsReminder.space.title
+              }
+              onPress={() => edit(needsReminder, true)}
+              style={{
+                backgroundColor: "#F7DFC9",
+                borderRadius: 22,
+                padding: 16,
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 12,
+              }}
+            >
+              <View style={{ flex: 1, gap: 4 }}>
+                <JListText
+                  style={{
+                    color: "#462F25",
+                    fontFamily: "Nunito_800ExtraBold",
+                  }}
+                >
+                  Set a reminder
+                </JListText>
+                <JListText style={{ color: "#634B3D", fontSize: 13 }}>
+                  {needsReminder.space.title}
+                </JListText>
+              </View>
+              <JListText style={{ color: "#634B3D", fontSize: 20 }}>
+                ↗
+              </JListText>
+            </Pressable>
           )}
           {mode === "insights" ? (
             <>
@@ -534,21 +638,27 @@ export function HabitsPanel({
                       <View key={habit.id} style={{ width: 78, gap: 5 }}>
                         <View
                           style={{
-                            height: 105,
+                            height: 144,
                             backgroundColor: c.soft,
                             borderRadius: 26,
                             overflow: "hidden",
                             justifyContent: "flex-end",
                           }}
                         >
-                          <View
+                          <Animated.View
+                            layout={
+                              motion
+                                ? LinearTransition.duration(240)
+                                : undefined
+                            }
                             style={{
+                              borderRadius: 26,
                               height: (percent + "%") as `${number}%`,
                               backgroundColor: [
-                                "#BA9372",
-                                "#96A666",
-                                "#B59ACD",
-                                "#DC997A",
+                                "#AC6748",
+                                "#81A347",
+                                "#AC73BE",
+                                "#CC7958",
                               ][index % 4],
                             }}
                           />
@@ -648,15 +758,36 @@ export function HabitsPanel({
             </>
           ) : (
             <>
-              <JListText style={s.heading}>
-                {mode === "today" ? "Today’s habits" : "Habits for this day"}
-              </JListText>
-              {(mode === "today" ? due.slice(0, 3) : due).map((habit) =>
-                row(habit),
-              )}
+              <View
+                style={{
+                  flexDirection: "row",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                }}
+              >
+                <JListText style={s.heading}>
+                  {showingToday ? "Daily routine" : "Habits for this day"}
+                </JListText>
+                {mode === "today" && (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => setPanel("all")}
+                    hitSlop={8}
+                  >
+                    <JListText style={{ color: c.lavender }}>
+                      My habits
+                    </JListText>
+                  </Pressable>
+                )}
+              </View>
+              <View style={{ gap: 10 }}>
+                {due.map((habit, index) =>
+                  row(habit, false, index === due.length - 1),
+                )}
+              </View>
               {!due.length && (
                 <JListText style={{ color: c.muted }}>
-                  {mode === "history"
+                  {!showingToday
                     ? "No habits planned or logged for this day."
                     : visible.length
                       ? "Nothing is due today."
@@ -670,13 +801,15 @@ export function HabitsPanel({
               <View style={s.half}>
                 <JAction label="Add a habit" onPress={() => edit()} />
               </View>
-              <View style={s.half}>
-                <JAction
-                  secondary
-                  label="My habits"
-                  onPress={() => setPanel("all")}
-                />
-              </View>
+              {mode === "insights" && (
+                <View style={s.half}>
+                  <JAction
+                    secondary
+                    label="My habits"
+                    onPress={() => setPanel("all")}
+                  />
+                </View>
+              )}
             </View>
           )}
         </>
@@ -685,7 +818,7 @@ export function HabitsPanel({
         <JournalModal
           keyboardFocus
           busy={busy}
-          onBack={() => close(true)}
+          onBack={returnToAll ? () => close(true) : undefined}
           onClose={() => close()}
           title={
             activePanel === "all"
@@ -695,8 +828,12 @@ export function HabitsPanel({
                 : activePanel === "dismiss"
                   ? "Put this aside"
                   : selected
-                    ? "Edit habit or reminder"
-                    : "Create a habit"
+                    ? selected.space.kind === "habit"
+                      ? "Edit habit"
+                      : "Edit reminder"
+                    : editedSpace?.kind === "once"
+                      ? "New reminder"
+                      : "New habit"
           }
         >
           <KeyboardScroll
@@ -717,23 +854,12 @@ export function HabitsPanel({
             )}
             {activePanel === "edit" && editedSpace && (
               <>
-                <View
-                  style={{
-                    backgroundColor: c.soft,
-                    borderRadius: 24,
-                    padding: 18,
-                    gap: 8,
-                  }}
-                >
-                  <JListText style={{ fontSize: 28 }}>🗓️</JListText>
-                  <JListText style={s.heading}>
-                    {editedSpace.title || "A new routine"}
-                  </JListText>
-                  <JListText style={{ color: c.muted }}>
-                    {creationText
-                      ? "Enhancing shares this saved mood with AI. Review the suggested habit before saving."
-                      : "Give your action a name, then refine it yourself or with AI."}
-                  </JListText>
+                <View style={{ gap: 6, alignItems: "stretch" }}>
+                  {creationText && (
+                    <JListText style={{ color: c.muted, fontSize: 13 }}>
+                      Enhance with AI uses the mood entry you just saved.
+                    </JListText>
+                  )}
                   <JAction
                     secondary
                     label={busy ? "Working…" : "Enhance with AI"}
@@ -778,17 +904,6 @@ export function HabitsPanel({
                     today={today}
                   />
                 </View>
-                <JAction
-                  label={
-                    busy
-                      ? "Saving…"
-                      : editedSpace.kind === "habit"
-                        ? "Save habit"
-                        : "Save reminder"
-                  }
-                  disabled={busy}
-                  onPress={() => void run(save)}
-                />
               </>
             )}
             {activePanel === "pause" && selected && (
@@ -852,6 +967,29 @@ export function HabitsPanel({
               </>
             )}
           </KeyboardScroll>
+          {activePanel === "edit" && editedSpace && (
+            <View
+              style={{
+                paddingHorizontal: 20,
+                paddingVertical: 12,
+                backgroundColor: c.bg,
+                borderTopColor: c.line,
+                borderTopWidth: 1,
+              }}
+            >
+              <JAction
+                label={
+                  busy
+                    ? "Saving…"
+                    : editedSpace.kind === "habit"
+                      ? "Save habit"
+                      : "Save reminder"
+                }
+                disabled={busy}
+                onPress={() => void run(save)}
+              />
+            </View>
+          )}
         </JournalModal>
       )}
       <FeedbackToast message={error || reminderError} />
