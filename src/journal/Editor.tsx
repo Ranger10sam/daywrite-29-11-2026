@@ -1,14 +1,13 @@
 import { FeedbackToast } from "./FeedbackToast";
-import { z, ZodError } from "zod";
+import { ZodError } from "zod";
 import { useEffect, useRef, useState } from "react";
 import { AppState, Pressable, View, TextInput } from "react-native";
 import { hasPro, uuid } from "../core/engine";
 import { startVoice, cancelVoice, stopVoice } from "../services/voice";
 import { usePersistentDraft } from "../hooks/usePersistentDraft";
 import { useDaywriteStore } from "../store/useDaywriteStore";
-import { invokeAuthenticated } from "../services/api";
 import { showPricing } from "./Pricing";
-import { reflect } from "./service";
+import { reflect, readReflectionAllowance } from "./service";
 import { companionContext, groundedCompanion } from "./companion";
 import type { CompanionResponse } from "./companionModel";
 import { CompanionReview } from "./CompanionReview";
@@ -112,9 +111,7 @@ export function JournalEditor({
   useEffect(() => {
     let active = true;
     if (!busy && process.env.EXPO_PUBLIC_AI_MODE === "remote") {
-      void invokeAuthenticated("interpret-journal", { mode: "allowance" }, z.object({
-        paid: z.boolean(), remaining: z.number().int().nonnegative(), resets_at: z.string(),
-      }), owner).then((result) => { if (active) setAllowance({ ...result, owner }); }).catch(() => {});
+      void readReflectionAllowance(owner).then((result) => { if (active) setAllowance({ ...result, owner }); }).catch(() => {});
     }
     return () => { active = false; };
   }, [owner, busy, pro, today]);

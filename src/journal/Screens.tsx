@@ -1,5 +1,6 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { ProBanner, showPricing } from "./Pricing";
+import { ReflectionUsage } from "./ReflectionUsage";
 import { IntegrationSettings } from "./IntegrationSettings";
 import { CalendarSwipe } from "./CalendarSwipe";
 import { shiftDay } from "./metrics";
@@ -742,6 +743,7 @@ export function JournalSettings() {
               </JListText>
             </View>
           </View>
+          <ReflectionUsage key={store.data.ownerId} owner={store.data.ownerId} />
           <JListText style={[s.eyebrow, { color: c.muted }]}>
             PREFERENCES
           </JListText>

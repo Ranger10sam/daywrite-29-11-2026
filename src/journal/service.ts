@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { invokeAuthenticated } from "../services/api";
 import {
   DailyReflectionSchema,
@@ -8,6 +9,16 @@ import { reflectionBatches } from "./daily";
 import { companionContext } from "./companion";
 import { normalizeTags } from "./tags";
 import { useJournal } from "./store";
+const allowanceSchema = z.object({
+  paid: z.boolean(),
+  remaining: z.number().int().nonnegative(),
+  resets_at: z.iso.datetime({ offset: true }),
+});
+
+export function readReflectionAllowance(owner: string) {
+  return invokeAuthenticated("interpret-journal", { mode: "allowance" }, allowanceSchema, owner);
+}
+
 export async function reflect(
   text: string,
   date: string,
