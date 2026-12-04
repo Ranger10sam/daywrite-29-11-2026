@@ -57,6 +57,7 @@ it("replaces only its own reminders and schedules a recurring native trigger", a
   expect(mock.schedule).toHaveBeenCalledWith(
     expect.objectContaining({
       identifier: `space:${owner}:${owner}`,
+      content: expect.objectContaining({ title: "Sing", body: "After tea" }),
       trigger: expect.objectContaining({ type: "daily", hour: 19, minute: 0 }),
     }),
   );
@@ -103,4 +104,24 @@ it("uses weekday reminders and starts dated pauses back up on the planned schedu
   expect(
     mock.schedule.mock.calls.every(([item]) => item.trigger.type === "date"),
   ).toBe(true);
+});
+
+it("uses the one-time action and reminder time when no cue or goal was supplied", async () => {
+  const entry = make();
+  const space = {
+    ...entry.space!,
+    kind: "once" as const,
+    title: "Return my book",
+    cue: "",
+  };
+  await syncSpaceReminders([{ ...entry, space }], owner, entry.date);
+  expect(mock.schedule).toHaveBeenCalledWith(
+    expect.objectContaining({
+      content: expect.objectContaining({
+        title: "Return my book",
+        body: "One-time reminder · 19:00",
+      }),
+      trigger: expect.objectContaining({ type: "date" }),
+    }),
+  );
 });

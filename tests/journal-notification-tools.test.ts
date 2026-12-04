@@ -43,10 +43,9 @@ beforeEach(() => {
   mock.requestPermissions.mockResolvedValue({ granted: true });
 });
 it("uses the system channel sound without treating default as a custom filename", async () => {
-  const { notificationService } =
-    await vi.importActual<typeof import("../src/services/notifications")>(
-      "../src/services/notifications",
-    );
+  const { notificationService } = await vi.importActual<
+    typeof import("../src/services/notifications")
+  >("../src/services/notifications");
   expect(await notificationService.requestPermission()).toBe(true);
   expect(mock.setChannel).toHaveBeenCalledWith(
     "daywrite-gentle",
@@ -77,7 +76,10 @@ it("schedules labelled, non-repeating tests on the real reminder channel", async
     1,
     expect.objectContaining({
       identifier: "journal-test:habit",
-      content: expect.objectContaining({ title: "Test · Your daily habit" }),
+      content: expect.objectContaining({
+        title: "Test · Practice singing",
+        body: "After tea · 10 minutes",
+      }),
       trigger: {
         type: "timeInterval",
         seconds: 5,

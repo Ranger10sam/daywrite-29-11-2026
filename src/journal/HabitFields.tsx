@@ -1,3 +1,4 @@
+import { habitReminderCopy } from "./habitReminderCopy";
 import { HabitArt, habitArt } from "./HabitArt";
 import { useState } from "react";
 import { Pressable, Switch, TextInput, View } from "react-native";
@@ -112,6 +113,7 @@ export function HabitFields({
   today: string;
   lockKind?: boolean;
 }) {
+  const preview = habitReminderCopy(value);
   const c = useJournalColors();
   const [details, setDetails] = useState(Boolean(value.target || value.cue));
   const change = (patch: Partial<HabitDraft>) =>
@@ -307,15 +309,28 @@ export function HabitFields({
         />
       </View>
       {value.notify && (
-        <TextInput
-          accessibilityLabel="Reminder time in 24 hour format"
-          value={value.time}
-          maxLength={5}
-          placeholder="HH:mm"
-          placeholderTextColor={c.muted}
-          onChangeText={(time) => change({ time })}
-          style={fieldStyle}
-        />
+        <>
+          <TextInput
+            accessibilityLabel="Reminder time in 24 hour format"
+            value={value.time}
+            maxLength={5}
+            placeholder="HH:mm"
+            placeholderTextColor={c.muted}
+            onChangeText={(time) => change({ time })}
+            style={fieldStyle}
+          />
+          {!!preview.title && (
+            <View style={{ gap: 3 }}>
+              <JListText style={{ color: c.muted, fontSize: 12 }}>
+                Notification preview
+              </JListText>
+              <JListText style={{ fontFamily: "Nunito_700Bold" }}>
+                {preview.title}
+              </JListText>
+              <JListText style={{ color: c.muted }}>{preview.body}</JListText>
+            </View>
+          )}
+        </>
       )}
     </View>
   );

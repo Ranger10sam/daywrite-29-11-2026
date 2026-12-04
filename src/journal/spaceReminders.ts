@@ -1,3 +1,4 @@
+import { habitReminderCopy } from "./habitReminderCopy";
 import { Platform } from "react-native";
 import type { Entry } from "./model";
 import {
@@ -50,8 +51,7 @@ export function syncSpaceReminders(
           await n.scheduleNotificationAsync({
             identifier: id + suffix,
             content: {
-              title: "A little space for you",
-              body: "A moment for something that matters to you.",
+              ...habitReminderCopy(space),
               data: { kind: "journal-space", owner, entryId: habit.id },
             },
             trigger,

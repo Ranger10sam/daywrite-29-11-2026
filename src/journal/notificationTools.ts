@@ -1,14 +1,21 @@
+import { habitReminderCopy } from "./habitReminderCopy";
+import type { Space } from "./companionModel";
 import { Linking, Platform } from "react-native";
 import { notificationService } from "../services/notifications";
 
 export const notificationExamples = {
   habit: {
-    title: "Test · Your daily habit",
-    body: "A little space for something that matters to you.",
+    title: "Practice singing",
+    cue: "After tea",
+    target: "10 minutes",
+    kind: "habit",
+    time: "19:00",
   },
   once: {
-    title: "Test · Your one-time reminder",
-    body: "A gentle reminder to revisit the moment you planned.",
+    title: "Return the library book",
+    cue: "On the way home",
+    kind: "once",
+    time: "17:30",
   },
 } as const;
 
@@ -58,6 +65,7 @@ export async function presentForegroundNotifications() {
 export async function scheduleNotificationTest(
   kind: keyof typeof notificationExamples,
   seconds: number,
+  space?: Space,
 ) {
   if (![5, 15].includes(seconds))
     throw new Error("Choose a supported test delay.");
@@ -71,10 +79,12 @@ export async function scheduleNotificationTest(
   const n = await import("expo-notifications");
   const identifier = `journal-test:${kind}`;
   await n.cancelScheduledNotificationAsync(identifier);
+  const copy = habitReminderCopy(space ?? notificationExamples[kind]);
   await n.scheduleNotificationAsync({
     identifier,
     content: {
-      ...notificationExamples[kind],
+      ...copy,
+      title: "Test · " + copy.title,
       sound: "default",
       data: { kind: "journal-notification-test" },
     },

@@ -1,3 +1,6 @@
+import { habitDefinitions } from "./habits";
+import { useJournal } from "./store";
+import { useDaywriteStore } from "../store/useDaywriteStore";
 import { useToast } from "../components/Toast";
 import { useCallback, useEffect, useState } from "react";
 import { AppState, View } from "react-native";
@@ -12,6 +15,17 @@ import {
 // Manual diagnostics never create journal entries, habits, or repeating test notifications.
 export function NotificationSettings() {
   const toast = useToast();
+  const exampleFor = (kind: "habit" | "once") => {
+    const { entries, habitRecords } = useJournal.getState();
+    const owner = useDaywriteStore.getState().data.ownerId;
+    return habitDefinitions(entries, habitRecords, owner).find(
+      (h) =>
+        !h.archivedOn &&
+        h.space.active &&
+        h.space.kind === kind &&
+        h.space.notify,
+    )?.space;
+  };
   const [status, setStatus] = useState("Checking notification access…");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -85,7 +99,7 @@ export function NotificationSettings() {
         <>
           <JListText style={s.heading}>Try a gentle reminder.</JListText>
           <JListText>
-            These are test versions of the two notifications Daywrite sends.
+            Tests use one of your saved reminders when available, or a sample.
             Keep the app open for the 5-second test, or press Home after the
             15-second test to check background delivery.
           </JListText>
@@ -105,7 +119,12 @@ export function NotificationSettings() {
                       disabled={busy}
                       onPress={() => {
                         void run(
-                          () => scheduleNotificationTest(kind, delay),
+                          () =>
+                            scheduleNotificationTest(
+                              kind,
+                              delay,
+                              exampleFor(kind),
+                            ),
                           `Test scheduled in ${delay} seconds. Check your notification shade; sound and banners follow device settings.`,
                         );
                       }}
