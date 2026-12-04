@@ -91,6 +91,7 @@ export function HabitsPanel({
   date: requestedDate = today,
   mode = "today",
   onLog,
+  momentPicker,
   onEntry,
   creationText,
   sourceEntryId,
@@ -102,6 +103,7 @@ export function HabitsPanel({
   date?: string;
   mode?: "today" | "history" | "insights";
   onLog?: (habit: Habit) => void;
+  momentPicker?: { busy: boolean; onLink: (habit: Habit) => void };
   onEntry?: (entry: Entry) => void;
   creationText?: string;
   sourceEntryId?: string;
@@ -357,7 +359,7 @@ export function HabitsPanel({
         entering={motion ? FadeIn.duration(160) : undefined}
         style={{ flexDirection: "row", gap: 8 }}
       >
-        {!manage && (
+        {!manage && !momentPicker && (
           <View style={{ width: 32, alignItems: "center" }}>
             {!last && (
               <View
@@ -440,8 +442,11 @@ export function HabitsPanel({
           />
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={"Open " + space.title}
-            onPress={() => edit(habit)}
+            accessibilityLabel={momentPicker
+              ? space.title + (status.done ? ", already completed" : ", link moment and mark done")
+              : "Open " + space.title}
+            disabled={!!momentPicker && (momentPicker.busy || status.done)}
+            onPress={() => momentPicker ? momentPicker.onLink(habit) : edit(habit)}
             style={{ flexDirection: "row", alignItems: "flex-start", gap: 10 }}
           >
             <View
@@ -475,11 +480,16 @@ export function HabitsPanel({
                 {space.notify ? " · " + space.time : ""}
               </JListText>
             </View>
+            {momentPicker && (
+              <JListText style={{ color: status.done ? c.muted : c.lavender, fontSize: 13 }}>
+                {status.done ? "Completed" : "Link & finish"}
+              </JListText>
+            )}
           </Pressable>
           {!!space.cue && (
             <JListText style={{ color: c.muted }}>{space.cue}</JListText>
           )}
-          {!manage && (
+          {!manage && !momentPicker && (
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 16 }}>
               {source && onEntry && (
                 <Pressable
@@ -505,7 +515,7 @@ export function HabitsPanel({
               )}
             </View>
           )}
-          {!manage && showingToday && late && (
+          {!manage && !momentPicker && showingToday && late && (
             <View style={{ flexDirection: "row", gap: 18 }}>
               <Pressable accessibilityRole="button" onPress={() => edit(habit)}>
                 <JListText style={{ color: c.lavender }}>Reschedule</JListText>
@@ -566,6 +576,15 @@ export function HabitsPanel({
     );
   };
   if (!ready) return null;
+  if (momentPicker) {
+    return (
+      <View style={{ gap: 10 }}>
+        {due.length ? due.map((habit) => row(habit)) : (
+          <JListText style={{ color: c.muted }}>No habits scheduled for this day.</JListText>
+        )}
+      </View>
+    );
+  }
   return (
     <View style={{ gap: 12 }}>
       {creationText === undefined && (

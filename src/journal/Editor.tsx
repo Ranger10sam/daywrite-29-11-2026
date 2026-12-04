@@ -59,12 +59,6 @@ export function JournalEditor({
   const preferences = useDaywriteStore((state) => state.data.preferences);
   const entries = useJournal((s) => s.entries);
   const habitRecords = useJournal((s) => s.habitRecords);
-  const availableHabits = habitsForDate(
-    entries,
-    habitRecords,
-    owner,
-    date,
-  ).filter((h) => !h.done);
   const linkedHabit =
     habitId &&
     habitsForDate(entries, habitRecords, owner, date).find(
@@ -247,37 +241,6 @@ export function JournalEditor({
       <JournalModal title="Mood saved" onClose={onClose} busy={busy}>
         <KeyboardScroll>
           <View style={{ padding: 22, gap: 14 }}>
-            {availableHabits.length > 0 && (
-              <>
-                <JListText style={s.heading}>
-                  Did this moment complete a habit?
-                </JListText>
-                {availableHabits.map((h) => (
-                  <JAction
-                    secondary
-                    key={h.id}
-                    label={"Mark " + h.title + " done"}
-                    disabled={busy}
-                    onPress={() =>
-                      void task(async () => {
-                        const entry = useJournal
-                          .getState()
-                          .entries.find(
-                            (e) => e.ownerId === owner && e.id === entryId,
-                          );
-                        if (!entry)
-                          throw new Error("Could not find the saved moment.");
-                        await useJournal
-                          .getState()
-                          .save({ ...entry, completedSpaceIds: [h.id] });
-                        onClose();
-                      })
-                    }
-                  />
-                ))}
-              </>
-            )}
-            {!!error && <JListText>{error}</JListText>}
             <JListText style={s.heading}>
               Create a habit from this moment?
             </JListText>
@@ -288,14 +251,38 @@ export function JournalEditor({
             <View style={s.pair}>
               <View style={s.half}>
                 <JAction
+                  disabled={busy}
                   label="Create habit"
                   onPress={() => setSaved({ ...saved, create: true })}
                 />
               </View>
               <View style={s.half}>
-                <JAction secondary label="Done" onPress={onClose} />
+                <JAction secondary disabled={busy} label="Done" onPress={onClose} />
               </View>
             </View>
+            <JListText style={s.heading}>
+              {today === date ? "Today’s habits" : "Habits for " + date}
+            </JListText>
+            <JListText style={{ color: c.muted }}>
+              If this moment belongs to a habit, tap its card to link it and mark it complete.
+            </JListText>
+            <HabitsPanel
+              owner={owner}
+              today={today}
+              date={date}
+              mode={today === date ? "today" : "history"}
+              momentPicker={{
+                busy,
+                onLink: (habit) => void task(async () => {
+                  const journal = useJournal.getState();
+                  const entry = journal.entries.find((item) => item.ownerId === owner && item.id === entryId);
+                  if (!entry) throw new Error("Could not find the saved moment.");
+                  await journal.save({ ...entry, completedSpaceIds: [...new Set([...(entry.completedSpaceIds ?? []), habit.id])] });
+                  onClose();
+                }),
+              }}
+            />
+            <FeedbackToast message={error} />
           </View>
         </KeyboardScroll>
       </JournalModal>
@@ -439,15 +426,8 @@ export function JournalEditor({
                             );
                             setCompanion(next);
 
-                            setCompletedIds(
-                              [
-                                ...new Set([
-                                  ...(linkedHabit ? [linkedHabit.id] : []),
-                                  ...(next?.matches.map((match) => match.id) ||
-                                    []),
-                                ]),
-                              ].slice(0, 5),
-                            );
+                            // A habit-card launch is intentional. Other matches require the user's choice.
+                            setCompletedIds(linkedHabit ? [linkedHabit.id] : []);
                             setSource("ai");
                             setMoodCheck(result.moodCheck);
                           }
@@ -522,32 +502,6 @@ export function JournalEditor({
                     <JListText>{review.summary}</JListText>
                   </View>
                 )}
-                {availableHabits
-                  .filter((h) => !companion?.matches.some((m) => m.id === h.id))
-                  .map((h) => (
-                    <JAction
-                      secondary
-                      key={h.id}
-                      label={
-                        (completedIds.includes(h.id) ? "✓ " : "") +
-                        "Mark " +
-                        h.title +
-                        " done when saved"
-                      }
-                      disabled={
-                        busy ||
-                        (!completedIds.includes(h.id) &&
-                          completedIds.length >= 5)
-                      }
-                      onPress={() =>
-                        setCompletedIds((ids) =>
-                          ids.includes(h.id)
-                            ? ids.filter((id) => id !== h.id)
-                            : [...ids, h.id],
-                        )
-                      }
-                    />
-                  ))}
                 {companion && (
                   <CompanionReview
                     result={companion}
