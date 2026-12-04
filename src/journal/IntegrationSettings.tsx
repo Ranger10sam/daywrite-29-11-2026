@@ -1,6 +1,6 @@
 import { showPricing } from "./Pricing";
 import { useEffect, useState } from "react";
-import { Platform, Switch, View } from "react-native";
+import { Platform, Pressable, View } from "react-native";
 import { z } from "zod";
 import { useToast } from "../components/Toast";
 import { useDaywriteStore } from "../store/useDaywriteStore";
@@ -12,8 +12,55 @@ import { readJournalProfile, saveJournalProfile } from "./cloud";
 import { useJournalToday } from "./dates";
 import { restoreJournalBackup } from "./runtime";
 import { useJournal } from "./store";
-import { JAction, JListText, journalStyles as s } from "./ui";
+import { JAction, JListText, useJournalColors, journalStyles as s } from "./ui";
 
+function DeliveryToggle({
+  accessibilityLabel,
+  value,
+  disabled,
+  onValueChange,
+}: {
+  accessibilityLabel: string;
+  value: boolean;
+  disabled: boolean;
+  onValueChange: (enabled: boolean) => void;
+}) {
+  const c = useJournalColors();
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ checked: value, disabled }}
+      disabled={disabled}
+      onPress={() => onValueChange(!value)}
+      style={{
+        minHeight: 44,
+        justifyContent: "center",
+        opacity: disabled ? 0.55 : 1,
+      }}
+    >
+      <View
+        style={{
+          width: 48,
+          height: 28,
+          borderRadius: 16,
+          padding: 3,
+          backgroundColor: value ? c.lavender : c.line,
+          alignItems: value ? "flex-end" : "flex-start",
+        }}
+      >
+        <View
+          style={{
+            width: 22,
+            height: 22,
+            borderRadius: 12,
+            backgroundColor: c.surface,
+          }}
+        />
+      </View>
+    </Pressable>
+  );
+}
 export function IntegrationSettings() {
   const { ownerId: owner, preferences } = useDaywriteStore(
     (state) => state.data,
@@ -23,9 +70,29 @@ export function IntegrationSettings() {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [recap, setRecap] = useState<boolean | null>(null);
+  const [push, setPush] = useState<boolean | null>(null);
   const diagnostics = process.env.EXPO_PUBLIC_SHOW_TEST_TOOLS === "true";
   useEffect(() => {
     let active = true;
+    if (Platform.OS === "android")
+      void (async () => {
+        if ((await notificationService.permission()) !== "granted") {
+          if (active) setPush(false);
+          return;
+        }
+        const n = await import("expo-notifications");
+        const { data: token } = await n.getDevicePushTokenAsync();
+        const result = await invokeAuthenticated(
+          "journal-delivery",
+          { action: "status", token },
+          z.object({ enabled: z.boolean() }),
+          owner,
+        );
+        if (active) setPush(result.enabled);
+      })().catch(() => {
+        if (active)
+          toast("Could not read this device’s notification settings.", "error");
+      });
     void readJournalProfile(owner)
       .then((profile) => {
         if (active) setRecap(profile?.recap_email ?? false);
@@ -88,6 +155,7 @@ export function IntegrationSettings() {
       action: enabled ? "register" : "unregister",
       token: data,
     });
+    setPush(enabled);
     toast(
       enabled
         ? "Cloud notifications enabled on this device."
@@ -122,7 +190,7 @@ export function IntegrationSettings() {
         }}
       >
         <JListText style={{ flex: 1 }}>Email my daily AI reflection</JListText>
-        <Switch
+        <DeliveryToggle
           accessibilityLabel="Email my daily AI reflection"
           value={recap ?? false}
           disabled={busy || recap === null}
@@ -147,57 +215,22 @@ export function IntegrationSettings() {
       </View>
       {Platform.OS === "android" && (
         <>
-          <JListText style={s.heading}>Cloud notifications</JListText>
-          <JListText>
-            Receive an Android notification when your emailed reflection is
-            ready.
-          </JListText>
-          <View style={s.pair}>
-            <View style={s.half}>
-              <JAction
-                disabled={busy}
-                label="Enable on this device"
-                onPress={() => void run(() => setCloudPush(true))}
-              />
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <View style={{ flex: 1 }}>
+              <JListText>Cloud notifications</JListText>
+              <JListText style={{ fontSize: 13 }}>
+                Notify this device when a recap is ready.
+              </JListText>
             </View>
-            <View style={s.half}>
-              <JAction
-                disabled={busy}
-                secondary
-                label="Turn off on this device"
-                onPress={() => void run(() => setCloudPush(false))}
-              />
-            </View>
+            <DeliveryToggle
+              accessibilityLabel="Cloud notifications"
+              disabled={busy || push === null}
+              value={push ?? false}
+              onValueChange={(v) => void run(() => setCloudPush(v))}
+            />
           </View>
         </>
       )}
-      <JListText style={s.heading}>Google Play subscription</JListText>
-      <JListText>
-        {pro ? "Daywrite Pro is active." : "You’re on the free plan."}
-      </JListText>
-      {!pro && <JAction label="Explore Daywrite Pro" onPress={showPricing} />}
-      <View style={s.pair}>
-        <View style={s.half}>
-          <JAction
-            disabled={busy}
-            secondary
-            label="Restore purchases"
-            onPress={() =>
-              void run(async () =>
-                applyEntitlement(await billingService.restore()),
-              )
-            }
-          />
-        </View>
-        <View style={s.half}>
-          <JAction
-            disabled={busy}
-            secondary
-            label="Manage in Google Play"
-            onPress={() => void run(() => billingService.manageSubscription())}
-          />
-        </View>
-      </View>
       {diagnostics && (
         <>
           <JListText style={s.heading}>Integration tests</JListText>
@@ -266,6 +299,28 @@ export function IntegrationSettings() {
           />
         </>
       )}
+      <JListText style={s.heading}>Google Play subscription</JListText>
+      <JListText>
+        {pro ? "Daywrite Pro is active." : "You’re on the free plan."}
+      </JListText>
+      <JAction
+        label={pro ? "Manage subscription" : "Explore Daywrite Pro"}
+        onPress={showPricing}
+      />
+      <View style={s.pair}>
+        <View style={s.half}>
+          <JAction
+            disabled={busy}
+            secondary
+            label="Restore purchases"
+            onPress={() =>
+              void run(async () =>
+                applyEntitlement(await billingService.restore()),
+              )
+            }
+          />
+        </View>
+      </View>
     </View>
   );
 }

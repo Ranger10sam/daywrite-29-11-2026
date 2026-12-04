@@ -177,13 +177,13 @@ export function JournalModal({
         style={{
           flex: 1,
           backgroundColor: "rgba(12,14,24,0.76)",
-          paddingHorizontal: compact ? 20 : 10,
+          paddingHorizontal: 0,
           paddingTop:
             Platform.OS === "android" && keyboardFocus
               ? 12
               : Math.max(insets.top + 8, 18),
-          paddingBottom: Math.max(insets.bottom, 12),
-          justifyContent: "center",
+          paddingBottom: 0,
+          justifyContent: "flex-end",
           alignItems: "center",
         }}
       >
@@ -193,16 +193,28 @@ export function JournalModal({
           style={{
             width: "100%",
             maxWidth: 600,
-            maxHeight: "100%",
+            maxHeight: "94%",
             minHeight: 0,
             flex: compact ? undefined : 1,
             backgroundColor: c.bg,
-            borderRadius: 28,
+            paddingBottom: Math.max(insets.bottom, 8),
+            borderTopLeftRadius: 28,
+            borderTopRightRadius: 28,
             overflow: "hidden",
             borderWidth: 1,
             borderColor: c.line,
           }}
         >
+          <View
+            style={{
+              alignSelf: "center",
+              width: 44,
+              height: 4,
+              borderRadius: 2,
+              backgroundColor: c.line,
+              marginTop: 10,
+            }}
+          />
           <View
             style={{
               padding: 16,
@@ -451,13 +463,6 @@ export function MoodFace({
     />
   );
 }
-const moodTints = {
-  joyful: "#F8E4AF",
-  calm: "#DFE8C8",
-  neutral: "#EBDFEF",
-  tense: "#F6D8C6",
-  low: "#D8E2F1",
-};
 
 export function MoodPicker({
   value,
@@ -488,11 +493,9 @@ export function MoodPicker({
         >
           <View
             style={{
-              backgroundColor: moodTints[m],
               padding: 5,
               borderRadius: 30,
-              borderWidth: 2,
-              borderColor: value === m ? c.lavender : "transparent",
+
               transform: [{ scale: value === m ? 1.12 : 1 }],
             }}
           >

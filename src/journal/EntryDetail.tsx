@@ -43,7 +43,9 @@ export function EntryDetail({
     entries.find((e) => e.id === entry.id && e.ownerId === entry.ownerId) ||
     entry;
   const linked = habitDefinitions(entries, records, current.ownerId).filter(
-    (habit) => current.completedSpaceIds?.includes(habit.id),
+    (habit) =>
+      current.completedSpaceIds?.includes(habit.id) ||
+      habit.sourceEntryId === current.id,
   );
   const sourcePage =
     source?.from === current.id

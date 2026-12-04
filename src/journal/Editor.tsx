@@ -192,7 +192,11 @@ export function JournalEditor({
       source: privateSave ? "manual" : source,
       tags: normalizeTags(draft.tags || []),
 
-      completedSpaceIds: privateSave ? [] : completedIds.slice(0, 5),
+      completedSpaceIds: privateSave
+        ? linkedHabit
+          ? [linkedHabit.id]
+          : []
+        : completedIds.slice(0, 5),
       ...(!privateSave && companion?.revisit
         ? { revisit: companion.revisit }
         : {}),
@@ -386,7 +390,9 @@ export function JournalEditor({
                   </View>
                   <View style={s.half}>
                     <JAction
-                      label="Save privately"
+                      label={
+                        linkedHabit ? "Save & mark done" : "Save privately"
+                      }
                       secondary
                       disabled={busy || listening || !draft.text.trim()}
                       onPress={() => {

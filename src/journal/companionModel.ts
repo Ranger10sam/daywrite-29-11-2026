@@ -9,6 +9,7 @@ export const SpaceSchema = z.object({
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
   notify: z.boolean(),
   active: z.boolean(),
+  icon: z.enum(["walk", "book", "water", "music", "plant", "sun"]).optional(),
   target: z.string().trim().max(80).optional(),
   weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7).optional(),
 });

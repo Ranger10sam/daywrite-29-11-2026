@@ -1,3 +1,4 @@
+import { HabitArt } from "./HabitArt";
 import { KeyboardScroll } from "./inputUI";
 import { invokeAuthenticated } from "../services/api";
 import { HabitEnhancementSchema } from "./model";
@@ -12,6 +13,7 @@ import {
   habitCompletion,
   habitDefinitions,
   habitWeek,
+  habitStreak,
   HabitDraftSchema,
   isPaused,
   scheduledOn,
@@ -420,7 +422,10 @@ export function HabitsPanel({
             borderRadius: 17,
           }}
         >
-          <View
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={"Open " + space.title}
+            onPress={() => edit(habit)}
             style={{ flexDirection: "row", alignItems: "flex-start", gap: 10 }}
           >
             <View
@@ -433,9 +438,7 @@ export function HabitsPanel({
                 backgroundColor: tint,
               }}
             >
-              <JListText style={{ color: "#453D44" }}>
-                {status.done ? "✓" : recurring ? "↻" : "◇"}
-              </JListText>
+              <HabitArt icon={space.icon} />
             </View>
             <View style={{ flex: 1 }}>
               <JListText style={{ fontFamily: "Nunito_700Bold" }}>
@@ -443,38 +446,45 @@ export function HabitsPanel({
               </JListText>
               <JListText style={{ color: c.muted, fontSize: 12 }}>
                 {paused && manage ? "Paused · " : ""}
+                {recurring
+                  ? "Streak " +
+                    habitStreak(habit, entries, records, date) +
+                    " days · "
+                  : ""}
                 {schedule}
                 {space.target ? " · " + space.target : ""}
                 {space.notify ? " · " + space.time : ""}
               </JListText>
             </View>
-            {manage ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={"Edit " + space.title}
-                style={{ padding: 8 }}
-                onPress={() => edit(habit)}
-              >
-                <JListText style={{ color: c.lavender }}>
-                  {" "}
-                  {late ? "Reschedule" : "Edit"}{" "}
-                </JListText>
-              </Pressable>
-            ) : null}
-          </View>
+          </Pressable>
           {!!space.cue && (
             <JListText style={{ color: c.muted }}>{space.cue}</JListText>
           )}
-          {!manage && (source || (showingToday && !status.done && onLog)) && (
-            <Pressable
-              accessibilityRole="button"
-              style={{ alignSelf: "flex-start", paddingVertical: 6 }}
-              onPress={() => (source ? onEntry?.(source) : onLog?.(habit))}
-            >
-              <JListText style={{ color: c.lavender }}>
-                {source ? "View linked mood log" : "Log a moment"}
-              </JListText>
-            </Pressable>
+          {!manage && (
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 16 }}>
+              {source && onEntry && (
+                <Pressable
+                  accessibilityRole="button"
+                  hitSlop={5}
+                  onPress={() => onEntry(source)}
+                >
+                  <JListText style={{ color: c.lavender }}>
+                    View linked mood log
+                  </JListText>
+                </Pressable>
+              )}
+              {showingToday && !status.done && onLog && (
+                <Pressable
+                  accessibilityRole="button"
+                  hitSlop={5}
+                  onPress={() => onLog(habit)}
+                >
+                  <JListText style={{ color: c.lavender }}>
+                    Log a moment
+                  </JListText>
+                </Pressable>
+              )}
+            </View>
           )}
           {!manage && showingToday && late && (
             <View style={{ flexDirection: "row", gap: 18 }}>
@@ -606,14 +616,27 @@ export function HabitsPanel({
                   {needsReminder.space.title}
                 </JListText>
               </View>
-              <JListText style={{ color: "#634B3D", fontSize: 20 }}>
-                ↗
-              </JListText>
+              <HabitArt icon="sun" size={36} />
             </Pressable>
           )}
           {mode === "insights" ? (
             <>
               <JListText style={s.heading}>Habits this week</JListText>
+              <JListText>
+                {definitions.reduce(
+                  (total, h) =>
+                    total +
+                    habitWeek(
+                      h,
+                      entries,
+                      records,
+                      weekStart(today),
+                      today,
+                    ).filter((d) => d.done).length,
+                  0,
+                )}{" "}
+                check-ins this week
+              </JListText>
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -630,12 +653,20 @@ export function HabitsPanel({
                       today,
                     );
                     const total = week.filter((d) => d.planned).length;
-                    const done = week.filter((d) => d.done).length;
+                    const done = week.filter((d) => d.planned && d.done).length;
                     const percent = total
                       ? Math.round((100 * done) / total)
                       : 0;
                     return (
-                      <View key={habit.id} style={{ width: 78, gap: 5 }}>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={
+                          "Open " + habit.space.title + " progress"
+                        }
+                        onPress={() => edit(habit)}
+                        key={habit.id}
+                        style={{ width: 78, gap: 5 }}
+                      >
                         <View
                           style={{
                             height: 144,
@@ -663,11 +694,12 @@ export function HabitsPanel({
                             }}
                           />
                         </View>
+                        <HabitArt icon={habit.space.icon} size={20} />
                         <JListText>{percent}%</JListText>
                         <JListText numberOfLines={2} style={{ fontSize: 12 }}>
                           {habit.space.title}
                         </JListText>
-                      </View>
+                      </Pressable>
                     );
                   })}
               </ScrollView>
@@ -843,7 +875,68 @@ export function HabitsPanel({
           >
             {activePanel === "all" && (
               <>
+                <View
+                  style={{
+                    backgroundColor: "#E2EACF",
+                    borderRadius: 22,
+                    padding: 16,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 12,
+                  }}
+                >
+                  <HabitArt size={38} />
+                  <JListText
+                    style={{
+                      color: "#34412E",
+                      fontFamily: "Nunito_800ExtraBold",
+                    }}
+                  >
+                    {visible.length} in your routine
+                  </JListText>
+                </View>
                 {visible.map((habit) => row(habit, true))}
+                <JListText style={s.heading}>Try a small habit</JListText>
+                <View style={s.pair}>
+                  {(
+                    [
+                      {
+                        title: "Read one page",
+                        icon: "book",
+                        color: "#F9DBCA",
+                      },
+                      {
+                        title: "Take a short walk",
+                        icon: "walk",
+                        color: "#DEE7F6",
+                      },
+                    ] as const
+                  ).map((item) => (
+                    <Pressable
+                      key={item.icon}
+                      accessibilityRole="button"
+                      onPress={() => {
+                        edit();
+                        setDraft(
+                          (d) =>
+                            d && { ...d, title: item.title, icon: item.icon },
+                        );
+                      }}
+                      style={{
+                        flex: 1,
+                        backgroundColor: item.color,
+                        borderRadius: 20,
+                        padding: 16,
+                        gap: 8,
+                      }}
+                    >
+                      <HabitArt icon={item.icon} />
+                      <JListText style={{ color: "#35313C" }}>
+                        {item.title}
+                      </JListText>
+                    </Pressable>
+                  ))}
+                </View>
                 {!visible.length && (
                   <JListText style={{ color: c.muted }}>
                     Start with something small that matters to you.

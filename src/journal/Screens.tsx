@@ -1,3 +1,5 @@
+import { LinearGradient } from "expo-linear-gradient";
+import { MoodFace } from "./ui";
 import { ProBanner, showPricing } from "./Pricing";
 import { IntegrationSettings } from "./IntegrationSettings";
 import { CalendarSwipe } from "./CalendarSwipe";
@@ -193,79 +195,118 @@ const JournalHomeContent = memo(function JournalHomeContent({
           “You don’t have to make sense of everything to make space for it.”
         </JListText>
       </View>
-      <JournalLens value={lens} onChange={setLens} />
-      {lens === "moods" && (
-        <>
-          <View
-            style={{
-              backgroundColor: c.surface,
-              borderRadius: 26,
-              padding: 16,
-              gap: 12,
-            }}
-          >
-            <JListText style={s.heading}>How are you feeling?</JListText>
-            <MoodPicker value={mood} onChange={setMood} />
-            <JAction
-              label="Write a mood log"
-              onPress={() => onWrite({ owner, date: today, mood })}
-            />
-          </View>
-          <View style={{ gap: 12 }}>
-            <JListText style={s.heading}>A moment for yourself</JListText>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={{ flexGrow: 0 }}
-              contentContainerStyle={{ gap: 12, paddingRight: 28 }}
+      <View
+        style={{
+          backgroundColor: c.lavender,
+          borderRadius: 32,
+          padding: 23,
+          gap: 18,
+          overflow: "hidden",
+        }}
+      >
+        <LinearGradient
+          pointerEvents="none"
+          colors={[c.lavender, "#647F88"]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0 }}
+        />
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            width: 190,
+            height: 190,
+            borderRadius: 100,
+            backgroundColor: "#F8CF84",
+            opacity: 0.16,
+            right: -60,
+            top: -65,
+          }}
+        />
+        <JListText style={[s.eyebrow, { color: "#FFFFFF" }]}>
+          TODAY’S CHECK-IN
+        </JListText>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 18 }}>
+          <MoodFace mood={mood || "calm"} size={96} />
+          <View style={{ flex: 1 }}>
+            <JListText
+              style={{
+                color: "#FFFFFF",
+                fontSize: 25,
+                lineHeight: 32,
+                fontFamily: "Nunito_700Bold",
+              }}
             >
-              {journalTemplates.map((template, i) => (
-                <Pressable
-                  key={template.title}
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    i === 0
-                      ? "Write about a moment"
-                      : i === 1
-                        ? "Write about a learning"
-                        : template.title
-                  }
-                  onPress={() =>
-                    onWrite({
-                      owner,
-                      date: today,
-                      mood,
-                      starter: template.starter,
-                      prompt: template.prompt,
-                    })
-                  }
-                  style={{
-                    width: 220,
-                    padding: 20,
-                    borderRadius: 24,
-                    backgroundColor: template.color,
-                    gap: 12,
-                  }}
-                >
-                  <AppIcon
-                    name={i === 1 ? "learning" : "insights"}
-                    size={22}
-                    color="#4A4657"
-                  />
-                  <JListText
-                    style={{ fontFamily: "Nunito_700Bold", color: "#292B38" }}
-                  >
-                    {template.title}
-                  </JListText>
-                  <JListText style={{ fontSize: 12, color: "#575364" }}>
-                    {template.prompt}
-                  </JListText>
-                </Pressable>
-              ))}
-            </ScrollView>
+              How does your{`\n`}heart feel?
+            </JListText>
+            <JListText style={{ color: "#F4F0FA", fontSize: 12, marginTop: 7 }}>
+              No judgment. No perfect words.
+            </JListText>
           </View>
-        </>
-      )}
+        </View>
+        <View style={{ backgroundColor: c.bg, borderRadius: 22, padding: 10 }}>
+          <MoodPicker value={mood} onChange={setMood} />
+        </View>
+        <JAction
+          label="Write a mood log"
+          onPress={() => onWrite({ owner, date: today, mood })}
+        />
+      </View>
+      <View style={{ gap: 12 }}>
+        <JListText style={s.heading}>A moment for yourself</JListText>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ flexGrow: 0 }}
+          contentContainerStyle={{ gap: 12, paddingRight: 28 }}
+        >
+          {journalTemplates.map((template, i) => (
+            <Pressable
+              key={template.title}
+              accessibilityRole="button"
+              accessibilityLabel={
+                i === 0
+                  ? "Write about a moment"
+                  : i === 1
+                    ? "Write about a learning"
+                    : template.title
+              }
+              onPress={() =>
+                onWrite({
+                  owner,
+                  date: today,
+                  mood,
+                  starter: template.starter,
+                  prompt: template.prompt,
+                })
+              }
+              style={{
+                width: 220,
+                padding: 20,
+                borderRadius: 24,
+                backgroundColor: template.color,
+                gap: 12,
+              }}
+            >
+              <AppIcon
+                name={i === 1 ? "learning" : "insights"}
+                size={22}
+                color="#4A4657"
+              />
+              <JListText
+                style={{ fontFamily: "Nunito_700Bold", color: "#292B38" }}
+              >
+                {template.title}
+              </JListText>
+              <JListText style={{ fontSize: 12, color: "#575364" }}>
+                {template.prompt}
+              </JListText>
+            </Pressable>
+          ))}
+        </ScrollView>
+      </View>
+      <JournalLens value={lens} onChange={setLens} />
       {lens === "moods" ? (
         <View>
           <View

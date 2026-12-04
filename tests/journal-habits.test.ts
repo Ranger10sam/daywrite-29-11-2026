@@ -5,6 +5,7 @@ import {
   habitCompletion,
   habitDefinitions,
   habitWeek,
+  habitStreak,
   scheduledOn,
   type Habit,
   type HabitCompletion,
@@ -132,4 +133,16 @@ describe("journal habit history", () => {
       revisit: null,
     });
   });
+});
+
+it("keeps a streak across rest days, pauses and the open day, and breaks on a missed scheduled day", () => {
+  const paused = {
+    ...habit,
+    pauses: [{ from: "2026-12-02", until: "2026-12-04" }],
+  };
+  expect(habitStreak(paused, [page()], [mark], "2026-12-04")).toBe(1);
+  expect(habitStreak(paused, [page()], [mark], "2026-12-05")).toBe(0);
+  expect(
+    habitStreak(paused, [page()], [{ ...mark, done: false }], "2026-12-04"),
+  ).toBe(0);
 });

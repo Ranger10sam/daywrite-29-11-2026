@@ -43,6 +43,8 @@ export function ProBanner() {
 }
 export function PricingModal() {
   const owner = useDaywriteStore((state) => state.data.ownerId);
+  const pro = useDaywriteStore((state) => hasPro(state.entitlement));
+  const expires = useDaywriteStore((state) => state.entitlement.expiresAt);
   const opened = usePricing((state) => state.owner === owner);
   const [offers, setOffers] = useState<SubscriptionOffer[]>([]);
   const [period, setPeriod] = useState<SubscriptionOffer["period"]>("monthly");
@@ -99,6 +101,28 @@ export function PricingModal() {
   const close = () => {
     if (!purchaseLock.current) usePricing.setState({ owner: null });
   };
+  if (pro)
+    return (
+      <JournalModal title="Your subscription" compact onClose={close}>
+        <View style={{ padding: 22, gap: 14 }}>
+          <JListText style={s.heading}>Daywrite Pro is active</JListText>
+          {expires && (
+            <JListText>
+              Access through {new Date(expires).toLocaleDateString()}
+            </JListText>
+          )}
+          <JAction
+            label="Manage or cancel in Google Play"
+            onPress={() =>
+              void billingService
+                .manageSubscription()
+                .catch(() => toast("Could not open Google Play.", "error"))
+            }
+          />
+          <JAction secondary label="Close" onPress={close} />
+        </View>
+      </JournalModal>
+    );
   const buy = async () => {
     if (!offer || purchaseLock.current) return;
     purchaseLock.current = true;

@@ -165,11 +165,60 @@ export function habitWeek(
   return Array.from({ length: 7 }, (_, index) => {
     const date = shiftDay(start, index);
     const planned = date <= through && scheduledOn(habit, date);
+    const completion =
+      date <= through
+        ? habitCompletion(habit, entries, records, date)
+        : undefined;
     return {
       date,
       planned,
-      done: planned && habitCompletion(habit, entries, records, date).done,
+      done: completion?.date === date,
       paused: date <= through && isPaused(habit, date),
     };
   });
+}
+
+// Count consecutive scheduled check-ins. An unfinished current day stays open.
+export function habitStreak(
+  habit: Habit,
+  entries: Entry[],
+  records: HabitRecord[],
+  through: string,
+) {
+  if (habit.space.kind !== "habit") return 0;
+  const completed = new Set([
+    ...entries
+      .filter(
+        (e) =>
+          e.ownerId === habit.ownerId &&
+          e.completedSpaceIds?.includes(habit.id),
+      )
+      .map((e) => e.date),
+    ...records
+      .filter(
+        (r) =>
+          r.kind === "completion" &&
+          r.ownerId === habit.ownerId &&
+          r.habitId === habit.id &&
+          r.done,
+      )
+      .map((r) => r.date),
+  ]);
+  if (!completed.size) return 0;
+  const earliest = [...completed].sort()[0]!;
+  let streak = 0;
+  for (
+    let day = through;
+    day >= habit.date && day >= earliest;
+    day = shiftDay(day, -1)
+  ) {
+    if (!scheduledOn(habit, day)) continue;
+    if (
+      completed.has(day) &&
+      habitCompletion(habit, entries, records, day).done
+    )
+      streak++;
+    else if (day !== through) break;
+  }
+  return streak;
 }

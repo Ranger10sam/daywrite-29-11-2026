@@ -24,6 +24,10 @@ const requestSchema = z.discriminatedUnion("action", [
     action: z.literal("unregister"),
     token: z.string().min(20).max(4096),
   }),
+  z.object({
+    action: z.literal("status"),
+    token: z.string().min(20).max(4096),
+  }),
   z.object({ action: z.enum(["test-push", "test-email", "run"]) }),
 ]);
 
@@ -281,6 +285,13 @@ Deno.serve(handler(async (request) => {
   }
   const { user } = await authenticated(request);
   const db = adminClient();
+  if (input.action === "status") {
+    const { data, error } = await db.from("journal_push_targets").select(
+      "owner_id",
+    ).eq("owner_id", user.id).eq("token", input.token).maybeSingle();
+    if (error) throw error;
+    return { enabled: !!data };
+  }
   if (input.action === "register" || input.action === "unregister") {
     const { error } = input.action === "register"
       ? await db.from("journal_push_targets").upsert({

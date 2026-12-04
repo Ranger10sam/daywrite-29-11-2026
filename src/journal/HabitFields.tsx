@@ -1,3 +1,4 @@
+import { HabitArt, habitArt } from "./HabitArt";
 import { useState } from "react";
 import { Pressable, Switch, TextInput, View } from "react-native";
 import type { HabitDraft } from "./habits";
@@ -128,6 +129,26 @@ export function HabitFields({
   ];
   return (
     <View style={{ gap: 14 }}>
+      <JListText>Habit icon</JListText>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+        {(Object.keys(habitArt) as (keyof typeof habitArt)[]).map((icon) => (
+          <Pressable
+            key={icon}
+            accessibilityRole="button"
+            accessibilityLabel={icon + " icon"}
+            accessibilityState={{ selected: (value.icon ?? "plant") === icon }}
+            onPress={() => change({ icon })}
+            style={{
+              padding: 6,
+              borderRadius: 14,
+              backgroundColor:
+                (value.icon ?? "plant") === icon ? c.soft : c.surface,
+            }}
+          >
+            <HabitArt icon={icon} />
+          </Pressable>
+        ))}
+      </View>
       {!lockKind && (
         <View style={s.pair}>
           <View style={s.half}>
