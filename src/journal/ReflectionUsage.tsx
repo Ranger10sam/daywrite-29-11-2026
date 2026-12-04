@@ -68,6 +68,7 @@ export function ReflectionUsage({ owner }: { owner: string }) {
       </JListText>
       <JListText style={{ color: c.muted }}>
         These are AI request allowances, not token balances. Private saves do not use AI credits.
+        {" "}Extra account credits are included in your total and expire at the next renewal.
       </JListText>
       {(["moment", "week", "day", "email"] as const).map((feature) => {
         const usage = state.allowances.find((item) => item.feature === feature)!;

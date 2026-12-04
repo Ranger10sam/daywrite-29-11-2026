@@ -42,6 +42,21 @@ try {
   for (const file of ['202612020001_journal_cloud','202612020002_bound_journal_payload','202612020003_journal_habits','202612040001_journal_plan_access','202612040002_configurable_journal_allowances']) {
     await db.exec(await Deno.readTextFile(new URL('../migrations/'+file+'.sql',import.meta.url)));
   }
+  await db.exec(`
+    insert into auth.users(id) values ('88888888-8888-4888-8888-888888888888');
+    select public.reserve_journal_ai('88888888-8888-4888-8888-888888888888','journal-moment','before-upgrade',100,100000);
+  `);
+  await db.exec(await Deno.readTextFile(new URL('../migrations/202612040003_journal_account_balances.sql',import.meta.url)));
+  const carried = await db.query<{used:number;remaining:number}>(`
+    select used,remaining from public.journal_ai_balances
+    where owner_id='88888888-8888-4888-8888-888888888888' and feature='moment'
+  `);
+  if (carried.rows[0]?.used!==1 || carried.rows[0]?.remaining!==2)
+    throw new Error('Balance migration did not preserve existing usage.');
+  await db.exec("delete from auth.users where id='88888888-8888-4888-8888-888888888888'");
+  console.log('Balance migration preserved pre-existing account usage.');
   await db.exec(await Deno.readTextFile(new URL('./journal-plans.sql',import.meta.url)));
   console.log('Journal quotas, refunds, expiry and email access passed.');
+  await db.exec(await Deno.readTextFile(new URL('./journal-balances.sql',import.meta.url)));
+  console.log('Stored account balances, isolated top-ups, renewal and idempotent refunds passed.');
 } finally { await db.close(); }

@@ -57,3 +57,55 @@ The same configuration is used by atomic server-side enforcement and the usage
 page; ordinary clients cannot edit limits or read another account's usage.
 The shared `AI_DAILY_TOKEN_BUDGET` reservation guard still applies separately.
 Email delivery still requires Pro and explicit opt-in.
+
+### Per-account credits and automatic renewal
+
+Migration `202612040003_journal_account_balances.sql` adds
+`public.journal_ai_balances`: one persistent row per account and AI feature, with
+`used`, `base_limit`, `bonus_credits`, generated `remaining`, and `resets_at`.
+Each reservation increments that row's usage and reduces its remaining balance
+atomically. `ai_usage` remains the request audit trail, not the mutable balance.
+Existing usage is carried over when creating balances or changing plan windows.
+
+To add **10 extra moment credits to just one account**, use the user's Auth UUID
+in Supabase's SQL Editor:
+
+```sql
+select public.grant_journal_ai_credits(
+  'USER_AUTH_UUID'::uuid, 'moment', 10
+);
+select feature, used, base_limit, bonus_credits, remaining, resets_at
+from public.journal_ai_balances
+where owner_id = 'USER_AUTH_UUID'::uuid
+order by feature;
+```
+
+The grant function returns the new remaining balance and initializes/renews the
+account first. Use `week`, `day` or `email` for a capped recap allowance. Grants
+cannot unlock disabled features, apply to uncapped features or bypass the shared
+provider budget. Do not edit `used` or delete audit rows. Credits are granted by
+trusted administrators/service code only, never by the client.
+
+Bonus credits apply **only to the current allowance window** and expire at its
+next renewal. The usage page includes them in the displayed total. Existing
+plan windows are unchanged: Free moments/weekly recaps renew on Monday at
+00:00 UTC; Pro moments renew daily at 00:00 UTC.
+
+Migration `202612040004_schedule_journal_balances.sql` uses Supabase `pg_cron` to
+run `public.reset_journal_ai_balances()` at midnight UTC daily. It renews only
+expired balances, leaving weekly credits intact until Monday. Reads and
+reservations also renew expired balances, so missed/delayed cron runs cannot
+block credits. New accounts get rows on their first usage read or AI request.
+The SQL smoke suite tests the reset function; the scheduler itself requires
+Supabase's `pg_cron` extension.
+
+Check the installed schedule and recent execution status in Supabase:
+
+```sql
+select jobid, schedule, command, active
+from cron.job where jobname = 'daywrite-ai-balance-reset';
+select status, return_message, start_time
+from cron.job_run_details
+where jobid = (select jobid from cron.job where jobname = 'daywrite-ai-balance-reset')
+order by start_time desc limit 5;
+```
