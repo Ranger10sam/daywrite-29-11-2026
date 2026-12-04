@@ -84,7 +84,14 @@ export function HabitDate({
         maxLength={10}
         style={[
           s.input,
-          { color: c.ink, borderBottomWidth: 1, borderColor: c.line },
+          {
+            color: c.ink,
+            backgroundColor: c.surface,
+            paddingHorizontal: 14,
+            borderRadius: 16,
+            borderWidth: 1,
+            borderColor: c.line,
+          },
         ]}
       />
     </View>
@@ -108,7 +115,14 @@ export function HabitFields({
     onChange({ ...value, ...patch });
   const fieldStyle = [
     s.input,
-    { color: c.ink, borderBottomWidth: 1, borderColor: c.line },
+    {
+      color: c.ink,
+      backgroundColor: c.surface,
+      paddingHorizontal: 14,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: c.line,
+    },
   ];
   return (
     <View style={{ gap: 14 }}>
@@ -147,6 +161,18 @@ export function HabitFields({
           placeholder="Read one page"
           placeholderTextColor={c.muted}
           onChangeText={(title) => change({ title })}
+          style={fieldStyle}
+        />
+      </View>
+      <View style={{ gap: 6 }}>
+        <JListText>Small goal · optional</JListText>
+        <TextInput
+          accessibilityLabel="Small goal"
+          placeholder="For example, 5 pages or 10 minutes"
+          placeholderTextColor={c.muted}
+          maxLength={80}
+          value={value.target ?? ""}
+          onChangeText={(target) => change({ target })}
           style={fieldStyle}
         />
       </View>

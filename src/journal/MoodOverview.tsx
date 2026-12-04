@@ -24,7 +24,7 @@ export const MoodOverview = memo(function MoodOverview({
   onDay: (date: string) => void;
 }) {
   const c = useJournalColors();
-  const [range, setRange] = useState(7);
+  const [range, setRange] = useState(1);
   const [selectedDate, selectDate] = useState(today);
   const [selectedMood, selectMood] = useState<Entry["mood"]>(null);
   const [tag, setTag] = useState<string | null>(null);
@@ -54,7 +54,7 @@ export const MoodOverview = memo(function MoodOverview({
     return [...counts].sort((a, b) => b[1] - a[1]).slice(0, 12);
   }, [entries, today, range]);
   const y = (mood: NonNullable<Entry["mood"]>) => 22 + moods.indexOf(mood) * 29;
-  const x = (i: number) => 16 + (i * 268) / (range - 1);
+  const x = (i: number) => (range === 1 ? 150 : 16 + (i * 268) / (range - 1));
   const dayMoods = days.map((day) => [
     ...new Set(
       withMood
@@ -63,17 +63,32 @@ export const MoodOverview = memo(function MoodOverview({
         .map((entry) => entry.mood!),
     ),
   ]);
-  const points = dayMoods.map((items, i) =>
-    items.map((mood, j) => ({
-      mood,
-      date: days[i]!.date,
-      x:
-        x(i) +
-        (items.length === 1
-          ? 0
-          : (j / (items.length - 1) - 0.5) * Math.min(23, 200 / range)),
-    })),
-  );
+  const points =
+    range === 1
+      ? [
+          withMood
+            .slice()
+            .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+            .map((entry, index) => ({
+              date: entry.date,
+              mood: entry.mood!,
+              x:
+                withMood.length === 1
+                  ? 150
+                  : 16 + (268 * index) / (withMood.length - 1),
+            })),
+        ]
+      : dayMoods.map((items, i) =>
+          items.map((mood, j) => ({
+            mood,
+            date: days[i]!.date,
+            x:
+              x(i) +
+              (items.length === 1
+                ? 0
+                : (j / (items.length - 1) - 0.5) * Math.min(23, 200 / range)),
+          })),
+        );
   // Empty days split the curve. Every dot represents a recorded mood on that day.
   const runs: (typeof points)[number][] = [];
   let run: (typeof points)[number] = [];
@@ -115,7 +130,7 @@ export const MoodOverview = memo(function MoodOverview({
     <View style={{ gap: 18 }}>
       <JListText style={s.heading}>Your mood, in moments.</JListText>
       <View style={{ flexDirection: "row", gap: 8 }}>
-        {[7, 30].map((n) => (
+        {[1, 7, 30].map((n) => (
           <Pressable
             key={n}
             accessibilityRole="button"
@@ -130,7 +145,9 @@ export const MoodOverview = memo(function MoodOverview({
               alignItems: "center",
             }}
           >
-            <JListText>{n === 7 ? "This week" : "30 days"}</JListText>
+            <JListText>
+              {n === 1 ? "Today" : n === 7 ? "This week" : "30 days"}
+            </JListText>
           </Pressable>
         ))}
       </View>
@@ -188,7 +205,7 @@ export const MoodOverview = memo(function MoodOverview({
                 const active =
                   point.date === selected.date && point.mood === chosenMood;
                 return (
-                  <ReactFragment key={point.date + point.mood}>
+                  <ReactFragment key={point.date + point.mood + point.x}>
                     <Circle
                       cx={point.x}
                       cy={y(point.mood)}

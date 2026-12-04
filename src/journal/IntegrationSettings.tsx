@@ -1,3 +1,4 @@
+import { showPricing } from "./Pricing";
 import { useEffect, useState } from "react";
 import { Platform, Switch, View } from "react-native";
 import { z } from "zod";
@@ -5,11 +6,7 @@ import { useToast } from "../components/Toast";
 import { useDaywriteStore } from "../store/useDaywriteStore";
 import { invokeAuthenticated } from "../services/api";
 import { notificationService } from "../services/notifications";
-import {
-  billingService,
-  type SubscriptionOffer,
-  type VerifiedEntitlement,
-} from "../services/billing";
+import { billingService, type VerifiedEntitlement } from "../services/billing";
 import { buildJournalWidget, updateWidgetSnapshot } from "../services/widgets";
 import { readJournalProfile, saveJournalProfile } from "./cloud";
 import { useJournalToday } from "./dates";
@@ -25,7 +22,6 @@ export function IntegrationSettings() {
   const today = useJournalToday(preferences.timezone);
   const toast = useToast();
   const [busy, setBusy] = useState(false);
-  const [offers, setOffers] = useState<SubscriptionOffer[]>([]);
   const [recap, setRecap] = useState<boolean | null>(null);
   const diagnostics = process.env.EXPO_PUBLIC_SHOW_TEST_TOOLS === "true";
   useEffect(() => {
@@ -179,37 +175,7 @@ export function IntegrationSettings() {
       <JListText>
         {pro ? "Daywrite Pro is active." : "You’re on the free plan."}
       </JListText>
-      <JAction
-        disabled={busy}
-        label="Show subscription options"
-        onPress={() =>
-          void run(async () => {
-            const next = await billingService.getOffers();
-            setOffers(next);
-            if (!next.length)
-              toast(
-                "Google Play returned no available plans for this install.",
-                "error",
-              );
-          })
-        }
-      />
-      {offers.map((offer) => (
-        <View key={offer.id} style={{ gap: 6 }}>
-          <JAction
-            disabled={busy}
-            label={`Subscribe · ${offer.price} ${offer.period}`}
-            onPress={() =>
-              void run(async () =>
-                applyEntitlement(await billingService.purchase(offer.id)),
-              )
-            }
-          />
-          {!!offer.trialDescription && (
-            <JListText>{offer.trialDescription}</JListText>
-          )}
-        </View>
-      ))}
+      {!pro && <JAction label="Explore Daywrite Pro" onPress={showPricing} />}
       <View style={s.pair}>
         <View style={s.half}>
           <JAction

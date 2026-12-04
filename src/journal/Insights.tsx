@@ -39,6 +39,7 @@ export function JournalInsights() {
     journal.owner === owner ? journal.habitRecords : noHabitRecords;
   const [date, setDate] = useState<string | null>(null);
   const [entry, setEntry] = useState<Entry | null>(null);
+  const [expanded, setExpanded] = useState(false);
   const [lens, setLens] = useState<"moods" | "habits">("moods");
   const [proposedSchedule, setProposedSchedule] = useState<{
     habitId: string;
@@ -90,130 +91,147 @@ export function JournalInsights() {
       ) : (
         <MoodOverview entries={entries} today={today} onDay={setDate} />
       )}
-      {journal.owner === owner && (
-        <WeeklyReflection
-          key={owner}
-          owner={owner}
-          today={today}
-          entries={entries}
-          records={records}
-          onEdit={(adjustment) => {
-            setProposedSchedule(adjustment);
-            setLens("habits");
-          }}
-        />
-      )}
-      {lens === "moods" && (
-        <>
-          <JListText style={{ color: c.muted }}>
-            Your pages stay yours. Revisit a whole day, then open any page for
-            its full details.
-          </JListText>
-          <View
-            style={{
-              backgroundColor: c.soft,
-              borderRadius: 22,
-              padding: 18,
-              gap: 12,
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded }}
+        onPress={() => setExpanded(!expanded)}
+        style={{
+          flexDirection: "row",
+          justifyContent: "space-between",
+          padding: 16,
+          borderRadius: 18,
+          backgroundColor: c.soft,
+        }}
+      >
+        <JListText>Daily & weekly reflections</JListText>
+        <JListText>{expanded ? "−" : "＋"}</JListText>
+      </Pressable>
+      <View style={{ display: expanded ? "flex" : "none", gap: 14 }}>
+        {journal.owner === owner && (
+          <WeeklyReflection
+            key={owner}
+            owner={owner}
+            today={today}
+            entries={entries}
+            records={records}
+            onEdit={(adjustment) => {
+              setProposedSchedule(adjustment);
+              setLens("habits");
             }}
-          >
-            <View
-              style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
-            >
-              <JListText style={{ flex: 1, fontFamily: "Nunito_700Bold" }}>
-                Automatic daily AI reflections
-              </JListText>
-              <Switch
-                accessibilityLabel="Automatic daily AI reflections"
-                value={recapsEnabled(preferences.journalSummaryConsent)}
-                onValueChange={(value) => {
-                  void useDaywriteStore
-                    .getState()
-                    .updatePreferences({ journalSummaryConsent: value })
-                    .then(() => useJournal.setState({ summaryError: "" }))
-                    .catch(() =>
-                      setError("This sharing preference could not be saved."),
-                    );
-                }}
-              />
-            </View>
-            <JListText style={{ fontSize: 12, color: c.muted }}>
-              When enabled, after midnight in {preferences.timezone}, Daywrite
-              sends that day&apos;s pages and moods (including privately saved
-              pages) to your AI provider for a recap and one hopeful thought for
-              tomorrow. If the app is closed then, recaps for the last{" "}
-              {AUTO_RECAP_DAYS} days are created the next time you open it.
-              Requires sign-in; no audio is sent. Turn this off to stop
-              automatic recaps in the app. Cloud backup and email delivery are
-              managed in Settings.
-            </JListText>
-          </View>
-          {!!journal.summarizing && (
-            <JListText accessibilityLiveRegion="polite">
-              Reflecting on {journal.summarizing}…
-            </JListText>
-          )}
-          <FeedbackToast
-            message={error || journal.error || journal.summaryError}
           />
-          {entries
-            .filter((e) => e.revisit)
-            .slice(0, 1)
-            .map((e) => (
-              <RevisitCard
-                key={e.id}
-                owner={owner}
-                revisit={e.revisit!}
-                onOpen={(id) =>
-                  setEntry(entries.find((page) => page.id === id) ?? null)
-                }
-                onHide={() =>
-                  void useJournal
-                    .getState()
-                    .hideRevisit(owner, e.id)
-                    .catch(() =>
-                      setError("Could not hide this suggestion. Try again."),
-                    )
-                }
-              />
-            ))}
-          {!days.length && (
-            <JListText>
-              Save your first page to begin. A daily recap becomes available
-              after that day ends.
+        )}
+        {lens === "moods" && (
+          <>
+            <JListText style={{ color: c.muted }}>
+              Your pages stay yours. Revisit a whole day, then open any page for
+              its full details.
             </JListText>
-          )}
-          {days.map(({ day, daily, summary }) => {
-            return (
-              <Pressable
-                android_ripple={{ color: "#858BB025" }}
-                key={day}
-                accessibilityRole="button"
-                accessibilityLabel={`Open insights for ${day}`}
-                disabled={day === today}
-                onPress={() => setDate(day)}
-                style={{
-                  backgroundColor: c.surface,
-                  padding: 20,
-                  borderRadius: 22,
-                  gap: 10,
-                }}
+            <View
+              style={{
+                backgroundColor: c.soft,
+                borderRadius: 22,
+                padding: 18,
+                gap: 12,
+              }}
+            >
+              <View
+                style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
               >
-                <JListText style={{ fontFamily: "Nunito_700Bold" }}>
-                  {day === today ? "Today · still unfolding" : day} ·{" "}
-                  {daily.length} {daily.length === 1 ? "page" : "pages"}
+                <JListText style={{ flex: 1, fontFamily: "Nunito_700Bold" }}>
+                  Automatic daily AI reflections
                 </JListText>
-                <JListText numberOfLines={3} style={{ color: c.muted }}>
-                  {summary?.summary ||
-                    (day === today
-                      ? "Keep writing. Your day-end reflection will wait until the day is complete."
-                      : "Open to revisit your pages or create an AI recap.")}
-                </JListText>
-              </Pressable>
-            );
-          })}
-        </>
-      )}
+                <Switch
+                  accessibilityLabel="Automatic daily AI reflections"
+                  value={recapsEnabled(preferences.journalSummaryConsent)}
+                  onValueChange={(value) => {
+                    void useDaywriteStore
+                      .getState()
+                      .updatePreferences({ journalSummaryConsent: value })
+                      .then(() => useJournal.setState({ summaryError: "" }))
+                      .catch(() =>
+                        setError("This sharing preference could not be saved."),
+                      );
+                  }}
+                />
+              </View>
+              <JListText style={{ fontSize: 12, color: c.muted }}>
+                When enabled, after midnight in {preferences.timezone}, Daywrite
+                sends that day&apos;s pages and moods (including privately saved
+                pages) to your AI provider for a recap and one hopeful thought
+                for tomorrow. If the app is closed then, recaps for the last{" "}
+                {AUTO_RECAP_DAYS} days are created the next time you open it.
+                Requires sign-in; no audio is sent. Turn this off to stop
+                automatic recaps in the app. Cloud backup and email delivery are
+                managed in Settings.
+              </JListText>
+            </View>
+            {!!journal.summarizing && (
+              <JListText accessibilityLiveRegion="polite">
+                Reflecting on {journal.summarizing}…
+              </JListText>
+            )}
+            <FeedbackToast
+              message={error || journal.error || journal.summaryError}
+            />
+            {entries
+              .filter((e) => e.revisit)
+              .slice(0, 1)
+              .map((e) => (
+                <RevisitCard
+                  key={e.id}
+                  owner={owner}
+                  revisit={e.revisit!}
+                  onOpen={(id) =>
+                    setEntry(entries.find((page) => page.id === id) ?? null)
+                  }
+                  onHide={() =>
+                    void useJournal
+                      .getState()
+                      .hideRevisit(owner, e.id)
+                      .catch(() =>
+                        setError("Could not hide this suggestion. Try again."),
+                      )
+                  }
+                />
+              ))}
+            {!days.length && (
+              <JListText>
+                Save your first page to begin. A daily recap becomes available
+                after that day ends.
+              </JListText>
+            )}
+            {days.map(({ day, daily, summary }) => {
+              return (
+                <Pressable
+                  android_ripple={{ color: "#858BB025" }}
+                  key={day}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Open insights for ${day}`}
+                  disabled={day === today}
+                  onPress={() => setDate(day)}
+                  style={{
+                    backgroundColor: c.surface,
+                    padding: 20,
+                    borderRadius: 22,
+                    gap: 10,
+                  }}
+                >
+                  <JListText style={{ fontFamily: "Nunito_700Bold" }}>
+                    {day === today ? "Today · still unfolding" : day} ·{" "}
+                    {daily.length} {daily.length === 1 ? "page" : "pages"}
+                  </JListText>
+                  <JListText numberOfLines={3} style={{ color: c.muted }}>
+                    {summary?.summary ||
+                      (day === today
+                        ? "Keep writing. Your day-end reflection will wait until the day is complete."
+                        : "Open to revisit your pages or create an AI recap.")}
+                  </JListText>
+                </Pressable>
+              );
+            })}
+          </>
+        )}
+      </View>
       {!!date && !entry && (
         <JournalModal title={date || "Your day"} onClose={() => setDate(null)}>
           <ScrollView contentContainerStyle={{ padding: 24, gap: 20 }}>

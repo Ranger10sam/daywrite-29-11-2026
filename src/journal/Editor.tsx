@@ -1,14 +1,14 @@
 import { FeedbackToast } from "./FeedbackToast";
 import { ZodError } from "zod";
 import { useEffect, useRef, useState } from "react";
-import { AppState, View, ScrollView, TextInput } from "react-native";
+import { AppState, Pressable, View, TextInput } from "react-native";
 import { uuid } from "../core/engine";
 import { startVoice, cancelVoice, stopVoice } from "../services/voice";
 import { usePersistentDraft } from "../hooks/usePersistentDraft";
 import { useDaywriteStore } from "../store/useDaywriteStore";
 import { reflect } from "./service";
 import { companionContext, groundedCompanion } from "./companion";
-import type { Space, CompanionResponse } from "./companionModel";
+import type { CompanionResponse } from "./companionModel";
 import { CompanionReview } from "./CompanionReview";
 import {
   privateReflection,
@@ -31,7 +31,10 @@ import { TagPicker } from "./TagPicker";
 import { normalizeTags } from "./tags";
 import { habitsForDate } from "./habits";
 import { RevisitSource } from "./RevisitCard";
-import { useToast } from "../components/Toast";
+import { HabitsPanel } from "./HabitsPanel";
+import { moodPalette } from "./metrics";
+import { useJournalToday } from "./dates";
+import { FieldHelp, KeyboardScroll } from "./inputUI";
 export function JournalEditor({
   owner,
   date,
@@ -51,7 +54,7 @@ export function JournalEditor({
 }) {
   const [entryId] = useState(() => uuid());
   const c = useJournalColors();
-  const toast = useToast();
+
   const preferences = useDaywriteStore((state) => state.data.preferences);
   const entries = useJournal((s) => s.entries);
   const habitRecords = useJournal((s) => s.habitRecords);
@@ -88,7 +91,10 @@ export function JournalEditor({
   const sourcePage = entries.find(
     (item) => item.id === sourcePageId && item.ownerId === owner,
   );
-  const [space, setSpace] = useState<Space | null>(null);
+  const [saved, setSaved] = useState<{ text: string; create: boolean } | null>(
+    null,
+  );
+  const today = useJournalToday(preferences.timezone);
   const [completedIds, setCompletedIds] = useState<string[]>([]);
   const [source, setSource] = useState<Entry["source"]>("manual");
   const [busy, setBusy] = useState(false);
@@ -166,13 +172,16 @@ export function JournalEditor({
       }
     }
   };
-  const saveReview = async (acceptedSpace = space) => {
-    if (!review) return;
+  const saveReview = async (privateSave = false) => {
+    const content = privateSave
+      ? privateReflection(draft.text, feeling)
+      : review;
+    if (!content) return;
     const valid = ReflectionSchema.parse({
-      ...review,
-      emotions: review.emotions.filter(Boolean),
-      events: review.events.filter(Boolean),
-      learnings: review.learnings.filter(Boolean),
+      ...content,
+      emotions: content.emotions.filter(Boolean),
+      events: content.events.filter(Boolean),
+      learnings: content.learnings.filter(Boolean),
     });
     await useJournal.getState().save({
       ...valid,
@@ -181,21 +190,52 @@ export function JournalEditor({
       date,
       createdAt: new Date().toISOString(),
       text: draft.text,
-      source,
+      source: privateSave ? "manual" : source,
       tags: normalizeTags(draft.tags || []),
-      ...(acceptedSpace ? { space: acceptedSpace } : {}),
-      completedSpaceIds: completedIds.slice(0, 5),
-      ...(companion?.revisit ? { revisit: companion.revisit } : {}),
+
+      completedSpaceIds: privateSave ? [] : completedIds.slice(0, 5),
+      ...(!privateSave && companion?.revisit
+        ? { revisit: companion.revisit }
+        : {}),
     });
     await clearDraft().catch(() => {});
-    onClose();
-    if (acceptedSpace)
-      toast(
-        acceptedSpace.kind === "habit"
-          ? "Habit saved to Today → Habits."
-          : "One-time action saved.",
-      );
+    setSaved({ text: draft.text, create: false });
   };
+  if (saved?.create)
+    return (
+      <HabitsPanel
+        owner={owner}
+        today={today}
+        creationText={saved.text}
+        sourceEntryId={entryId}
+        onEditClose={onClose}
+      />
+    );
+  if (saved)
+    return (
+      <JournalModal title="Mood saved" compact onClose={onClose}>
+        <View style={{ padding: 22, gap: 14 }}>
+          <JListText style={s.heading}>
+            Create a habit from this moment?
+          </JListText>
+          <JListText>
+            Your mood is in your journal. You can turn something you wrote into
+            a small repeatable action.
+          </JListText>
+          <View style={s.pair}>
+            <View style={s.half}>
+              <JAction
+                label="Create habit"
+                onPress={() => setSaved({ ...saved, create: true })}
+              />
+            </View>
+            <View style={s.half}>
+              <JAction secondary label="Done" onPress={onClose} />
+            </View>
+          </View>
+        </View>
+      </JournalModal>
+    );
   const inputStyle = [s.input, { color: c.ink }];
   return (
     <JournalModal
@@ -204,8 +244,8 @@ export function JournalEditor({
         sourcePage
           ? "An earlier page"
           : review
-            ? "Make it yours"
-            : "A page for your day"
+            ? "Review your mood"
+            : "Log your mood"
       }
       onBack={() =>
         sourcePage
@@ -222,7 +262,7 @@ export function JournalEditor({
       {sourcePage ? (
         <RevisitSource entry={sourcePage} />
       ) : (
-        <ScrollView
+        <KeyboardScroll
           style={{ flex: 1 }}
           keyboardDismissMode="interactive"
           keyboardShouldPersistTaps="handled"
@@ -234,9 +274,21 @@ export function JournalEditor({
           <JournalTransition changeKey={review ? "review" : "writing"}>
             {!review ? (
               <>
-                <JListText style={s.heading}>
-                  {starter ? "A place to begin." : "Let the day unfold."}
-                </JListText>
+                <View
+                  style={{
+                    borderRadius: 22,
+                    padding: 18,
+                    backgroundColor: c.soft,
+                    borderLeftWidth: 5,
+                    borderLeftColor: feeling
+                      ? moodPalette[feeling]
+                      : c.lavender,
+                  }}
+                >
+                  <JListText style={s.heading}>
+                    {feeling ? "Feeling " + feeling : "How are you feeling?"}
+                  </JListText>
+                </View>
                 {!!starter && (
                   <JListText style={{ color: c.lavender }}>{starter}</JListText>
                 )}
@@ -244,7 +296,15 @@ export function JournalEditor({
                   {prompt ||
                     "What happened? What stayed with you? There’s no right way to begin."}
                 </JListText>
+                <FieldHelp
+                  label="Mood"
+                  help="Choose the feeling closest to this moment. You can leave it open."
+                />
                 <MoodPicker value={feeling} onChange={setFeeling} />
+                <FieldHelp
+                  label="Your words"
+                  help="Write or dictate a moment you want to remember."
+                />
                 <TextInput
                   accessibilityLabel="Your journal entry"
                   multiline
@@ -329,7 +389,7 @@ export function JournalEditor({
                               draft.text,
                             );
                             setCompanion(next);
-                            setSpace(null);
+
                             setCompletedIds(
                               next?.matches.map((match) => match.id) || [],
                             );
@@ -342,16 +402,11 @@ export function JournalEditor({
                   </View>
                   <View style={s.half}>
                     <JAction
-                      label="Keep it private"
+                      label="Save privately"
                       secondary
                       disabled={busy || listening || !draft.text.trim()}
                       onPress={() => {
-                        setReview(privateReflection(draft.text, feeling));
-                        setCompanion(null);
-                        setSpace(null);
-                        setCompletedIds([]);
-                        setSource("manual");
-                        setMoodCheck(null);
+                        void task(() => saveReview(true));
                       }}
                     />
                   </View>
@@ -366,9 +421,17 @@ export function JournalEditor({
                   These are suggestions, not labels. Change anything that
                   doesn’t feel right.
                 </JListText>
+                <FieldHelp
+                  label="Selected mood"
+                  help="You can change your mood before saving."
+                />
                 <MoodPicker
                   value={review.mood}
                   onChange={(m) => setReview({ ...review, mood: m })}
+                />
+                <FieldHelp
+                  label="Journal tags"
+                  help="Group similar moments so you can find them again."
                 />
                 <TagPicker
                   value={normalizeTags(draft.tags || [])}
@@ -423,8 +486,7 @@ export function JournalEditor({
                   <CompanionReview
                     result={companion}
                     owner={owner}
-                    space={space}
-                    onSpace={setSpace}
+
                     completedIds={completedIds}
                     onCompleted={setCompletedIds}
                     disabled={busy}
@@ -433,52 +495,121 @@ export function JournalEditor({
                         ? setSourcePageId(id)
                         : setCompanion({ ...companion, revisit: null })
                     }
-                    onJustLog={() => {
-                      void task(() => saveReview(null));
-                    }}
                   />
                 )}
                 {(
                   [
                     ["title", "A title"],
                     ["summary", "Reflection"],
-                    ["emotions", "Emotions · one per line"],
-                    ["events", "What happened · one per line"],
-                    ["learnings", "What you learned · one per line"],
+                    ["emotions", "Emotions"],
+                    ["events", "What happened"],
+                    ["learnings", "What you learned"],
                   ] as const
                 ).map(([key, label]) => (
                   <View key={key} style={{ gap: 8 }}>
-                    <JListText style={{ fontSize: 12, color: c.muted }}>
-                      {label}
-                    </JListText>
-                    <TextInput
-                      accessibilityLabel={label}
-                      multiline
-                      value={
-                        Array.isArray(review[key])
-                          ? (review[key] as string[]).join("\n")
-                          : (review[key] as string)
-                      }
-                      onChangeText={(text) =>
-                        setReview({
-                          ...review,
-                          [key]: ["emotions", "events", "learnings"].includes(
-                            key,
-                          )
-                            ? text.split("\n")
-                            : text,
-                        })
-                      }
-                      style={[
-                        inputStyle,
+                    <FieldHelp
+                      label={label}
+                      help={
                         {
-                          minHeight: key === "title" ? 40 : 65,
-                          borderBottomWidth: 1,
-                          borderBottomColor: c.line,
-                          paddingBottom: 12,
-                        },
-                      ]}
+                          title: "A short name to find this page again.",
+                          summary: "What this moment meant to you.",
+                          emotions: "Add the feelings you noticed.",
+                          events: "Keep the moments you want to remember.",
+                          learnings: "Capture something you discovered.",
+                        }[key]
+                      }
                     />
+                    {key === "title" || key === "summary" ? (
+                      <TextInput
+                        accessibilityLabel={label}
+                        multiline
+                        value={review[key]}
+                        onChangeText={(value) =>
+                          setReview({ ...review, [key]: value })
+                        }
+                        style={[
+                          inputStyle,
+                          {
+                            backgroundColor: c.surface,
+                            borderRadius: 14,
+                            padding: 12,
+                          },
+                        ]}
+                      />
+                    ) : (
+                      <View style={{ gap: 6 }}>
+                        {review[key].map((item, index) => (
+                          <View
+                            key={index}
+                            style={{
+                              flexDirection: "row",
+                              alignItems: "center",
+                              gap: 8,
+                            }}
+                          >
+                            <TextInput
+                              multiline
+                              accessibilityLabel={label + " " + (index + 1)}
+                              value={item}
+                              style={[
+                                inputStyle,
+                                {
+                                  flex: 1,
+                                  backgroundColor: c.surface,
+                                  borderRadius: 14,
+                                  padding: 10,
+                                },
+                              ]}
+                              onChangeText={(value) =>
+                                setReview({
+                                  ...review,
+                                  [key]: review[key].map((old, i) =>
+                                    i === index ? value : old,
+                                  ),
+                                })
+                              }
+                            />
+                            <Pressable
+                              accessibilityRole="button"
+                              accessibilityLabel={
+                                "Remove " + label + " " + (index + 1)
+                              }
+                              onPress={() =>
+                                setReview({
+                                  ...review,
+                                  [key]: review[key].filter(
+                                    (_, i) => i !== index,
+                                  ),
+                                })
+                              }
+                            >
+                              <JListText>×</JListText>
+                            </Pressable>
+                          </View>
+                        ))}
+                        <Pressable
+                          accessibilityRole="button"
+                          disabled={
+                            review[key].length >= (key === "events" ? 10 : 8)
+                          }
+                          onPress={() =>
+                            setReview({
+                              ...review,
+                              [key]: [...review[key], ""],
+                            })
+                          }
+                        >
+                          <JListText style={{ color: c.lavender }}>
+                            ＋{" "}
+                            {key === "events"
+                              ? "Add moment"
+                              : key === "learnings"
+                                ? "Add learning"
+                                : "Add feeling"}
+                          </JListText>
+                        </Pressable>
+                      </View>
+                    )}
                   </View>
                 ))}
                 <View
@@ -501,11 +632,9 @@ export function JournalEditor({
                       label={
                         busy
                           ? "Saving…"
-                          : space
-                            ? "Save & make space"
-                            : completedIds.length
-                              ? "Save & complete"
-                              : "Save to journal"
+                          : completedIds.length
+                            ? "Save & complete"
+                            : "Save to journal"
                       }
                       disabled={busy}
                       onPress={() => {
@@ -528,7 +657,7 @@ export function JournalEditor({
             )}
           </JournalTransition>
           <FeedbackToast message={error || draftError} />
-        </ScrollView>
+        </KeyboardScroll>
       )}
     </JournalModal>
   );

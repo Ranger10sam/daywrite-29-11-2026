@@ -1,3 +1,6 @@
+import { KeyboardScroll } from "./inputUI";
+import { invokeAuthenticated } from "../services/api";
+import { HabitEnhancementSchema } from "./model";
 import { useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { uuid } from "../core/engine";
@@ -87,6 +90,8 @@ export function HabitsPanel({
   mode = "today",
   onLog,
   onEntry,
+  creationText,
+  sourceEntryId,
   proposedSchedule,
   onEditClose,
 }: {
@@ -96,6 +101,8 @@ export function HabitsPanel({
   mode?: "today" | "history" | "insights";
   onLog?: (habit: Habit) => void;
   onEntry?: (entry: Entry) => void;
+  creationText?: string;
+  sourceEntryId?: string;
   proposedSchedule?: { habitId: string; weekdays: number[] };
   onEditClose?: () => void;
 }) {
@@ -110,10 +117,22 @@ export function HabitsPanel({
   );
   const [panel, setPanel] = useState<
     "all" | "edit" | "pause" | "dismiss" | null
-  >(null);
+  >(creationText !== undefined ? "edit" : null);
   const [returnToAll, setReturnToAll] = useState(false);
   const [selectedId, setSelectedId] = useState<string>();
-  const [draft, setDraft] = useState<HabitDraft>();
+  const [draft, setDraft] = useState<HabitDraft | undefined>(() =>
+    creationText === undefined
+      ? undefined
+      : {
+          title: "",
+          cue: "",
+          kind: "habit",
+          date: today,
+          time: "19:00",
+          notify: false,
+          active: true,
+        },
+  );
   const [resume, setResume] = useState(shiftDay(today, 1));
   const [pauseType, setPauseType] = useState<"date" | "forever">("date");
   const [busy, setBusy] = useState(false);
@@ -206,6 +225,7 @@ export function HabitsPanel({
       id: selected?.id ?? uuid(),
       ownerId: owner,
       kind: "definition",
+      sourceEntryId: selected?.sourceEntryId ?? sourceEntryId,
       date: selected?.date ?? space.date,
       space,
       pauses: selected?.pauses ?? [],
@@ -299,7 +319,11 @@ export function HabitsPanel({
   const row = (habit: Habit, manage = false) => {
     const { space } = habit;
     const status = habitCompletion(habit, entries, records, date);
-    const source = status.linked[0];
+    const source =
+      status.linked[0] ??
+      entries.find(
+        (page) => page.id === habit.sourceEntryId && page.ownerId === owner,
+      );
     const paused = isPaused(habit, today);
     const recurring = space.kind === "habit";
     const late = !recurring && space.date < today && !status.done;
@@ -326,6 +350,20 @@ export function HabitsPanel({
         <View
           style={{ flexDirection: "row", alignItems: "flex-start", gap: 10 }}
         >
+          <View
+            style={{
+              width: 38,
+              height: 38,
+              borderRadius: 14,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: status.done ? "#CFE9D7" : "#F9DFCA",
+            }}
+          >
+            <JListText style={{ color: "#453D44" }}>
+              {status.done ? "✓" : recurring ? "↻" : "◇"}
+            </JListText>
+          </View>
           <View style={{ flex: 1 }}>
             <JListText style={{ fontFamily: "Nunito_700Bold" }}>
               {space.title}
@@ -333,6 +371,7 @@ export function HabitsPanel({
             <JListText style={{ color: c.muted, fontSize: 12 }}>
               {paused && manage ? "Paused · " : ""}
               {schedule}
+              {space.target ? " · " + space.target : ""}
               {space.notify ? " · " + space.time : ""}
             </JListText>
           </View>
@@ -424,125 +463,223 @@ export function HabitsPanel({
   if (!ready) return null;
   return (
     <View style={{ gap: 12 }}>
-      {mode === "insights" ? (
+      {creationText === undefined && (
         <>
-          <JListText style={s.heading}>Habits this week</JListText>
-          {definitions
-            .filter(
-              (habit) =>
-                habit.space.kind === "habit" &&
-                (!habit.archivedOn || habit.archivedOn > weekStart(today)),
-            )
-            .map((habit) => {
-              const week = habitWeek(
-                habit,
-                entries,
-                records,
-                weekStart(today),
-                today,
-              );
-              return (
-                <View
-                  key={habit.id}
-                  style={{
-                    borderBottomWidth: 1,
-                    borderColor: c.line,
-                    paddingBottom: 14,
-                    gap: 8,
-                  }}
-                >
-                  <JListText style={{ fontFamily: "Nunito_700Bold" }}>
-                    {habit.space.title}
-                  </JListText>
-                  <JListText style={{ color: c.muted }}>
-                    {week.filter((item) => item.done).length} of{" "}
-                    {week.filter((item) => item.planned).length} planned days
-                  </JListText>
-                  <View style={{ flexDirection: "row", gap: 5 }}>
-                    {week.map((item, index) => (
-                      <View
-                        key={item.date}
-                        accessible
-                        accessibilityLabel={
-                          habitWeekdays[index]![1] +
-                          ": " +
-                          (item.done
-                            ? "done"
-                            : item.paused
-                              ? "paused"
-                              : item.planned
-                                ? "planned"
-                                : "unscheduled")
-                        }
-                        style={{
-                          flex: 1,
-                          borderRadius: 12,
-                          backgroundColor: item.done ? c.soft : c.surface,
-                          paddingVertical: 8,
-                          alignItems: "center",
-                        }}
-                      >
-                        <JListText
+          {mode === "today" && due.length > 0 && (
+            <View
+              style={{
+                padding: 18,
+                gap: 8,
+                borderRadius: 24,
+                backgroundColor: c.soft,
+              }}
+            >
+              <JListText style={{ fontFamily: "Nunito_700Bold" }}>
+                Your daily routine
+              </JListText>
+              <JListText>
+                {
+                  due.filter(
+                    (h) => habitCompletion(h, entries, records, today).done,
+                  ).length
+                }{" "}
+                of {due.length} actions kept today
+              </JListText>
+              <View style={{ flexDirection: "row", gap: 4 }}>
+                {due.slice(0, 20).map((h) => (
+                  <View
+                    key={h.id}
+                    style={{
+                      flex: 1,
+                      height: 7,
+                      borderRadius: 5,
+                      backgroundColor: habitCompletion(
+                        h,
+                        entries,
+                        records,
+                        today,
+                      ).done
+                        ? c.lavender
+                        : c.surface,
+                    }}
+                  />
+                ))}
+              </View>
+            </View>
+          )}
+          {mode === "insights" ? (
+            <>
+              <JListText style={s.heading}>Habits this week</JListText>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 10 }}
+              >
+                {visible
+                  .filter((h) => h.space.kind === "habit")
+                  .map((habit, index) => {
+                    const week = habitWeek(
+                      habit,
+                      entries,
+                      records,
+                      weekStart(today),
+                      today,
+                    );
+                    const total = week.filter((d) => d.planned).length;
+                    const done = week.filter((d) => d.done).length;
+                    const percent = total
+                      ? Math.round((100 * done) / total)
+                      : 0;
+                    return (
+                      <View key={habit.id} style={{ width: 78, gap: 5 }}>
+                        <View
                           style={{
-                            fontSize: 11,
-                            color: item.done ? c.ink : c.muted,
+                            height: 105,
+                            backgroundColor: c.soft,
+                            borderRadius: 26,
+                            overflow: "hidden",
+                            justifyContent: "flex-end",
                           }}
                         >
-                          {habitWeekdays[index]![1]}
-                        </JListText>
-                        <JListText>
-                          {item.done
-                            ? "✓"
-                            : item.paused
-                              ? "Ⅱ"
-                              : item.planned
-                                ? "○"
-                                : "·"}
+                          <View
+                            style={{
+                              height: (percent + "%") as `${number}%`,
+                              backgroundColor: [
+                                "#BA9372",
+                                "#96A666",
+                                "#B59ACD",
+                                "#DC997A",
+                              ][index % 4],
+                            }}
+                          />
+                        </View>
+                        <JListText>{percent}%</JListText>
+                        <JListText numberOfLines={2} style={{ fontSize: 12 }}>
+                          {habit.space.title}
                         </JListText>
                       </View>
-                    ))}
-                  </View>
-                </View>
-              );
-            })}
-          {!visible.some((habit) => habit.space.kind === "habit") && (
-            <JListText style={{ color: c.muted }}>
-              Your weekly progress will appear here after you add a habit.
-            </JListText>
+                    );
+                  })}
+              </ScrollView>
+              {definitions
+                .filter(
+                  (habit) =>
+                    habit.space.kind === "habit" &&
+                    (!habit.archivedOn || habit.archivedOn > weekStart(today)),
+                )
+                .map((habit) => {
+                  const week = habitWeek(
+                    habit,
+                    entries,
+                    records,
+                    weekStart(today),
+                    today,
+                  );
+                  return (
+                    <View
+                      key={habit.id}
+                      style={{
+                        borderBottomWidth: 1,
+                        borderColor: c.line,
+                        paddingBottom: 14,
+                        gap: 8,
+                      }}
+                    >
+                      <JListText style={{ fontFamily: "Nunito_700Bold" }}>
+                        {habit.space.title}
+                      </JListText>
+                      <JListText style={{ color: c.muted }}>
+                        {week.filter((item) => item.done).length} of{" "}
+                        {week.filter((item) => item.planned).length} planned
+                        days
+                      </JListText>
+                      <View style={{ flexDirection: "row", gap: 5 }}>
+                        {week.map((item, index) => (
+                          <View
+                            key={item.date}
+                            accessible
+                            accessibilityLabel={
+                              habitWeekdays[index]![1] +
+                              ": " +
+                              (item.done
+                                ? "done"
+                                : item.paused
+                                  ? "paused"
+                                  : item.planned
+                                    ? "planned"
+                                    : "unscheduled")
+                            }
+                            style={{
+                              flex: 1,
+                              borderRadius: 12,
+                              backgroundColor: item.done ? c.soft : c.surface,
+                              paddingVertical: 8,
+                              alignItems: "center",
+                            }}
+                          >
+                            <JListText
+                              style={{
+                                fontSize: 11,
+                                color: item.done ? c.ink : c.muted,
+                              }}
+                            >
+                              {habitWeekdays[index]![1]}
+                            </JListText>
+                            <JListText>
+                              {item.done
+                                ? "✓"
+                                : item.paused
+                                  ? "Ⅱ"
+                                  : item.planned
+                                    ? "○"
+                                    : "·"}
+                            </JListText>
+                          </View>
+                        ))}
+                      </View>
+                    </View>
+                  );
+                })}
+              {!visible.some((habit) => habit.space.kind === "habit") && (
+                <JListText style={{ color: c.muted }}>
+                  Your weekly progress will appear here after you add a habit.
+                </JListText>
+              )}
+            </>
+          ) : (
+            <>
+              <JListText style={s.heading}>
+                {mode === "today" ? "Today’s habits" : "Habits for this day"}
+              </JListText>
+              {(mode === "today" ? due.slice(0, 3) : due).map((habit) =>
+                row(habit),
+              )}
+              {!due.length && (
+                <JListText style={{ color: c.muted }}>
+                  {mode === "history"
+                    ? "No habits planned or logged for this day."
+                    : visible.length
+                      ? "Nothing is due today."
+                      : "Add a habit to start your routine."}
+                </JListText>
+              )}
+            </>
+          )}
+          {mode !== "history" && (
+            <View style={s.pair}>
+              <View style={s.half}>
+                <JAction label="Add a habit" onPress={() => edit()} />
+              </View>
+              <View style={s.half}>
+                <JAction
+                  secondary
+                  label="My habits"
+                  onPress={() => setPanel("all")}
+                />
+              </View>
+            </View>
           )}
         </>
-      ) : (
-        <>
-          <JListText style={s.heading}>
-            {mode === "today" ? "Today’s habits" : "Habits for this day"}
-          </JListText>
-          {(mode === "today" ? due.slice(0, 3) : due).map((habit) =>
-            row(habit),
-          )}
-          {!due.length && (
-            <JListText style={{ color: c.muted }}>
-              {mode === "history"
-                ? "No habits planned or logged for this day."
-                : visible.length
-                  ? "Nothing is due today."
-                  : "Make space for one small thing you’d like to repeat."}
-            </JListText>
-          )}
-        </>
-      )}
-      {mode !== "history" && (
-        <View style={s.pair}>
-          <View style={s.half}>
-            <JAction label="Add a habit" onPress={() => edit()} />
-          </View>
-          <View style={s.half}>
-            <JAction
-              secondary
-              label="My habits"
-              onPress={() => setPanel("all")}
-            />
-          </View>
-        </View>
       )}
       {!!activePanel && (
         <JournalModal
@@ -558,11 +695,11 @@ export function HabitsPanel({
                 : activePanel === "dismiss"
                   ? "Put this aside"
                   : selected
-                    ? "Edit action"
-                    : "Make space"
+                    ? "Edit habit or reminder"
+                    : "Create a habit"
           }
         >
-          <ScrollView
+          <KeyboardScroll
             style={{ flex: 1 }}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ padding: 22, gap: 16 }}
@@ -580,14 +717,75 @@ export function HabitsPanel({
             )}
             {activePanel === "edit" && editedSpace && (
               <>
-                <HabitFields
-                  lockKind={!!selected}
-                  value={editedSpace}
-                  onChange={setDraft}
-                  today={today}
-                />
+                <View
+                  style={{
+                    backgroundColor: c.soft,
+                    borderRadius: 24,
+                    padding: 18,
+                    gap: 8,
+                  }}
+                >
+                  <JListText style={{ fontSize: 28 }}>🗓️</JListText>
+                  <JListText style={s.heading}>
+                    {editedSpace.title || "A new routine"}
+                  </JListText>
+                  <JListText style={{ color: c.muted }}>
+                    {creationText
+                      ? "Enhancing shares this saved mood with AI. Review the suggested habit before saving."
+                      : "Give your action a name, then refine it yourself or with AI."}
+                  </JListText>
+                  <JAction
+                    secondary
+                    label={busy ? "Working…" : "Enhance with AI"}
+                    disabled={
+                      busy || !(creationText || editedSpace.title.trim())
+                    }
+                    onPress={() =>
+                      void run(async () => {
+                        const next = await invokeAuthenticated(
+                          "interpret-journal",
+                          {
+                            mode: "enhance-habit",
+                            text: creationText || editedSpace.title,
+                            title: editedSpace.title,
+                            cue: editedSpace.cue,
+                          },
+                          HabitEnhancementSchema,
+                          owner,
+                        );
+                        if (!next.relevant)
+                          throw new Error(
+                            "No clear habit emerged. You can still create one manually.",
+                          );
+                        setDraft({
+                          ...editedSpace,
+                          title: next.title,
+                          cue: next.cue,
+                          weekdays:
+                            editedSpace.kind === "habit"
+                              ? (next.weekdays ?? editedSpace.weekdays)
+                              : undefined,
+                        });
+                      })
+                    }
+                  />
+                </View>
+                <View pointerEvents={busy ? "none" : "auto"}>
+                  <HabitFields
+                    lockKind={!!selected}
+                    value={editedSpace}
+                    onChange={setDraft}
+                    today={today}
+                  />
+                </View>
                 <JAction
-                  label={busy ? "Saving…" : "Save action"}
+                  label={
+                    busy
+                      ? "Saving…"
+                      : editedSpace.kind === "habit"
+                        ? "Save habit"
+                        : "Save reminder"
+                  }
                   disabled={busy}
                   onPress={() => void run(save)}
                 />
@@ -653,7 +851,7 @@ export function HabitsPanel({
                 />
               </>
             )}
-          </ScrollView>
+          </KeyboardScroll>
         </JournalModal>
       )}
       <FeedbackToast message={error || reminderError} />

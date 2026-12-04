@@ -1,9 +1,10 @@
+import { KeyboardScroll } from "./inputUI";
 import { useState } from "react";
 import { useToast } from "../components/Toast";
 import { TagPicker } from "./TagPicker";
 import { useJournal } from "./store";
 import { useJournalToday } from "./dates";
-import { ScrollView, View } from "react-native";
+import { View } from "react-native";
 import {
   JAction,
   JListText,
@@ -63,7 +64,7 @@ export function EntryDetail({
       {sourcePage ? (
         <RevisitSource entry={sourcePage} />
       ) : (
-        <ScrollView
+        <KeyboardScroll
           style={{ flex: 1 }}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ padding: 24, gap: 20 }}
@@ -207,7 +208,7 @@ export function EntryDetail({
           {onDelete && (
             <JAction label="Delete page" secondary onPress={onDelete} />
           )}
-        </ScrollView>
+        </KeyboardScroll>
       )}
     </JournalModal>
   );

@@ -143,3 +143,10 @@ export function shiftMonth(month: string, delta: number) {
   d.setUTCMonth(d.getUTCMonth() + delta);
   return d.toISOString().slice(0, 7);
 }
+
+export const HabitEnhancementSchema = z.object({
+  relevant: z.boolean(),
+  title: z.string().max(120),
+  cue: z.string().max(250),
+  weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7).nullable(),
+});

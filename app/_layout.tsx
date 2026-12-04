@@ -1,3 +1,4 @@
+import { PricingModal } from "../src/journal/Pricing";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { Stack } from "expo-router";
@@ -103,6 +104,7 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <ToastProvider key={ownerId}>
           <JournalRuntime />
+          {ready && <PricingModal key={ownerId} />}
           <StatusBar style={journalColors.dark ? "light" : "dark"} />
           {!ready || (!fonts && !fontError) ? (
             <View

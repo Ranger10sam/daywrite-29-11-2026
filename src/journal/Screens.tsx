@@ -1,3 +1,4 @@
+import { ProBanner, showPricing } from "./Pricing";
 import { IntegrationSettings } from "./IntegrationSettings";
 import { CalendarSwipe } from "./CalendarSwipe";
 import { shiftDay } from "./metrics";
@@ -363,6 +364,7 @@ const JournalHomeContent = memo(function JournalHomeContent({
           }
         />
       )}
+      <ProBanner />
       <FeedbackToast message={error} />
     </JournalScreen>
   );
@@ -621,8 +623,7 @@ export function JournalLogs() {
             <View style={s.half}>
               <JAction
                 label={canWrite ? "Add a page" : "Past pages · Pro"}
-                disabled={!canWrite}
-                onPress={() => setWriting(true)}
+                onPress={() => (canWrite ? setWriting(true) : showPricing())}
               />
             </View>
           </View>
@@ -907,11 +908,13 @@ export function JournalSettings() {
                 accessibilityRole="button"
                 accessibilityLabel={label}
                 accessibilityState={{
-                  disabled: locked,
                   selected: store.data.preferences.theme === theme,
                 }}
-                disabled={locked}
                 onPress={() => {
+                  if (locked) {
+                    showPricing();
+                    return;
+                  }
                   void update({ theme });
                 }}
                 style={{

@@ -11,6 +11,7 @@ export type HabitDraft = z.infer<typeof HabitDraftSchema>;
 export const HabitRecordSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("definition"),
+    sourceEntryId: z.uuid().optional(),
     id: z.uuid(),
     ownerId: z.uuid(),
     date: z.iso.date(),
