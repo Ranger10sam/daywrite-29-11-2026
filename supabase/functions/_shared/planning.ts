@@ -104,7 +104,26 @@ const intakeDraft = z.object({
   time: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
 });
 
-export async function providerJson(system: string, input: unknown, billing?:{owner:string;feature:string;hash:string;validate?:(value:unknown)=>unknown}): Promise<unknown> {
+const tokenCount = z.number().int().nonnegative();
+const providerUsage = z.object({
+  prompt_tokens: tokenCount,
+  completion_tokens: tokenCount,
+  total_tokens: tokenCount,
+  prompt_tokens_details: z.object({ cached_tokens: tokenCount.optional() }).nullish(),
+  completion_tokens_details: z.object({ reasoning_tokens: tokenCount.optional() }).nullish(),
+});
+
+export function usageReporter(request: Request, headers: Headers) {
+  if (request.headers.get("x-daywrite-usage") !== "1") return undefined;
+  return (raw: unknown, model: string) => {
+    const result = providerUsage.safeParse(raw);
+    if (!result.success) return;
+    // Only provider-reported counts leave this request, including when the draft is rejected later.
+    headers.set("x-daywrite-usage", JSON.stringify({ ...result.data, model: /^[a-zA-Z0-9._:-]{1,100}$/.test(model) ? model : undefined }));
+  };
+}
+
+export async function providerJson(system: string, input: unknown, billing?:{owner:string;feature:string;hash:string;validate?:(value:unknown)=>unknown; reportUsage?:(raw:unknown, model:string)=>void}): Promise<unknown> {
   const base = new URL(Deno.env.get('AI_API_BASE_URL')||'https://api.openai.com/v1');
   if (base.protocol !== 'https:') throw new HttpError(503, 'The AI provider requires HTTPS.');
   const apiKey = Deno.env.get('OPENAI_API_KEY') || Deno.env.get('AI_API_KEY');
@@ -149,8 +168,9 @@ export async function providerJson(system: string, input: unknown, billing?:{own
       throw new HttpError(502,reason);
     }
     // Bound response bytes before parsing, even when a provider ignores token limits.
-    const envelope = z.object({ choices: z.array(z.object({ message: z.object({ content: z.string().max(20000) }) })).min(1).max(4) })
+    const envelope = z.object({ model: z.unknown().optional(), usage: z.unknown().optional(), choices: z.array(z.object({ message: z.object({ content: z.string().max(20000) }) })).min(1).max(4) })
       .parse(await readJson(new Request('https://internal.invalid', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: response.body }), 65536));
+    billing?.reportUsage?.(envelope.usage, typeof envelope.model === "string" ? envelope.model : model);
     const value = JSON.parse(envelope.choices[0].message.content);
     return billing?.validate ? billing.validate(value) : value;
   } catch (error) {

@@ -29,11 +29,35 @@ export async function invokeAuthenticated<T>(
   const timer = setTimeout(() => controller.abort(), aiRequest ? 45000 : 20000);
   try {
     const body = z.record(z.string(), z.unknown()).parse(input);
-    const { data, error } = await client.functions.invoke(endpoint, {
+    const debugUsage = typeof __DEV__ !== "undefined" && __DEV__ &&
+      process.env.EXPO_PUBLIC_E2E_TOKEN_USAGE === "true" &&
+      (endpoint === "summarize-journal" || (endpoint === "interpret-journal" && body.mode !== "allowance"));
+    const { data, error, response } = await client.functions.invoke(endpoint, {
       body,
-      headers: { Authorization: `Bearer ${sessionData.session.access_token}` },
+      headers: { Authorization: `Bearer ${sessionData.session.access_token}`, ...(debugUsage ? { "x-daywrite-usage": "1" } : {}) },
       signal: controller.signal,
     });
+    if (debugUsage) {
+      const raw = response?.headers.get("x-daywrite-usage");
+      let model: string | undefined;
+      const counts: Record<string, number> = {};
+      try {
+        const usage = JSON.parse(raw ?? "null");
+        if (typeof usage?.model === "string" && /^[a-zA-Z0-9._:-]{1,100}$/.test(usage.model)) model = usage.model;
+        for (const [name, count] of Object.entries({
+          input: usage?.prompt_tokens, output: usage?.completion_tokens, total: usage?.total_tokens,
+          cachedInput: usage?.prompt_tokens_details?.cached_tokens,
+          reasoning: usage?.completion_tokens_details?.reasoning_tokens,
+        })) {
+          if (typeof count === "number" && Number.isSafeInteger(count) && count >= 0) counts[name] = count;
+        }
+      } catch { /* Diagnostics must never interrupt a reflection. */ }
+      console.info("[Daywrite AI usage]", JSON.stringify({
+        feature: endpoint === "interpret-journal" ? "moment" : body.mode === "week" ? "weekly recap" :
+          body.mode === "combine" ? "daily recap merge" : "daily recap batch",
+        status: response?.status, model, tokens: Object.keys(counts).length ? counts : "unavailable",
+      }));
+    }
     if (error) {
       const context = (error as { context?: Response }).context;
       if (context && typeof context.clone === "function") {

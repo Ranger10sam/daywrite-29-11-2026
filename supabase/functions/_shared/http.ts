@@ -55,16 +55,17 @@ function headers(request: Request): Headers {
   const origin = request.headers.get('Origin');
   const allowed = (Deno.env.get('ALLOWED_ORIGINS') ?? 'https://formabit.in').split(',').map(x => x.trim());
   if (origin && allowed.includes(origin)) result.set('Access-Control-Allow-Origin', origin);
-  result.set('Access-Control-Allow-Headers', 'authorization, apikey, content-type, x-client-info');
+  result.set('Access-Control-Allow-Headers', 'authorization, apikey, content-type, x-client-info, x-daywrite-usage');
+  result.set('Access-Control-Expose-Headers', 'x-daywrite-usage');
   result.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
   return result;
 }
-export function handler(action: (request: Request) => Promise<unknown>) {
+export function handler(action: (request: Request, responseHeaders: Headers) => Promise<unknown>) {
   return async (request: Request): Promise<Response> => {
     const h = headers(request);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: h });
     if (request.method !== 'POST') return Response.json({ error: 'Method not allowed.' }, { status: 405, headers: h });
-    try { return Response.json(await action(request), { headers: h }); }
+    try { return Response.json(await action(request, h), { headers: h }); }
     catch (error) {
       if (error instanceof HttpError) return Response.json({ error: error.message }, { status: error.status, headers: h });
       if (error instanceof z.ZodError) return Response.json({ error: 'The supplied data is invalid.' }, { status: 400, headers: h });

@@ -24,6 +24,7 @@ const child = spawn(
     env: {
       ...process.env,
       EXPO_PUBLIC_DEV_AUTH_ENABLED: local ? "false" : "true",
+      EXPO_PUBLIC_E2E_TOKEN_USAGE: local ? "false" : "true",
       EXPO_PUBLIC_AI_MODE: local ? "mock" : "remote",
       ...(mode === "e2e-web"
         ? {

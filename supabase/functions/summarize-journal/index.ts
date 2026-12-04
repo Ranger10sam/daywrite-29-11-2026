@@ -6,7 +6,7 @@ import {
   HttpError,
   readJson,
 } from "../_shared/http.ts";
-import { digest, providerJson } from "../_shared/planning.ts";
+import { digest, providerJson, usageReporter } from "../_shared/planning.ts";
 import {
   DailyReflectionSchema,
   JournalRequestSchema,
@@ -49,7 +49,8 @@ const inputSchema = z.discriminatedUnion("mode", [
     .strict(),
 ]);
 Deno.serve(
-  handler(async (request) => {
+  handler(async (request, headers) => {
+    const reportUsage = usageReporter(request, headers);
     const { user } = await authenticated(request);
     const input = inputSchema.parse(await readJson(request, 90000));
     const parts = new Intl.DateTimeFormat("en-CA", {
@@ -106,6 +107,7 @@ Deno.serve(
           },
           {
             owner: user.id,
+          reportUsage,
             feature: paid ? "journal-week-pro" : "journal-week",
             validate: WeeklyReflectionSchema.parse,
             hash: await digest({ kind: "weekly-journal-v1", ...input }),
@@ -135,6 +137,7 @@ Deno.serve(
         { ...input, schema: z.toJSONSchema(DailyReflectionSchema) },
         {
           owner: user.id,
+          reportUsage,
           feature: "journal-day",
           validate: DailyReflectionSchema.parse,
           hash: await digest({ kind: "daily-journal", ...input }),
