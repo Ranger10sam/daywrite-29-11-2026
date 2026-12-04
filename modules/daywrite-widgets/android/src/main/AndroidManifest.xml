@@ -3,19 +3,19 @@
   <uses-permission android:name="android.permission.RECORD_AUDIO"/>
   <queries><intent><action android:name="android.speech.RecognitionService"/></intent></queries>
   <application>
-    <receiver android:name=".TodayMissionWidget" android:exported="true" android:label="Today's Mission">
+    <receiver android:name=".TodayMissionWidget" android:exported="true" android:label="Today’s Moments">
       <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="android.intent.action.DATE_CHANGED"/><action android:name="android.intent.action.TIME_SET"/><action android:name="android.intent.action.TIMEZONE_CHANGED"/></intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/daywrite_today"/>
     </receiver>
-    <receiver android:name=".JourneyProgressWidget" android:exported="true" android:label="Journey Progress">
+    <receiver android:name=".JourneyProgressWidget" android:exported="true" android:label="Daily Routine">
       <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="android.intent.action.DATE_CHANGED"/><action android:name="android.intent.action.TIMEZONE_CHANGED"/></intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/daywrite_journey"/>
     </receiver>
-    <receiver android:name=".DailyOverviewWidget" android:exported="true" android:label="Daily Overview">
+    <receiver android:name=".DailyOverviewWidget" android:exported="true" android:label="Today at a Glance">
       <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="android.intent.action.DATE_CHANGED"/><action android:name="android.intent.action.TIMEZONE_CHANGED"/></intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/daywrite_overview"/>
     </receiver>
-    <receiver android:name=".ProCompactWidget" android:exported="true" android:label="Daywrite Pro Compact">
+    <receiver android:name=".ProCompactWidget" android:exported="true" android:label="Week in Review · Pro">
       <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="android.intent.action.DATE_CHANGED"/><action android:name="android.intent.action.TIMEZONE_CHANGED"/></intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/daywrite_pro"/>
     </receiver>

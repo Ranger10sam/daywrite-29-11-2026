@@ -96,7 +96,17 @@ export function useJournalColors() {
                 bg: dark ? "#262334" : "#F6F1FC",
               }
             : {};
-    return { ...base, ...accents, dark };
+    return {
+      ...base,
+      ...accents,
+      dark,
+      primaryButton:
+        selected === "sage"
+          ? "#506D42"
+          : selected === "aurora"
+            ? "#68538C"
+            : "#AD4C20",
+    };
   }, [mode, system, theme, entitlement]);
 }
 export function JournalTransition({
@@ -416,7 +426,7 @@ export function JAction({
         minHeight: 48,
         borderRadius: 24,
         padding: 13,
-        backgroundColor: secondary ? c.soft : c.orange,
+        backgroundColor: secondary ? c.soft : c.primaryButton,
         opacity: disabled ? 0.45 : 1,
         alignItems: "center",
         justifyContent: "center",
@@ -424,7 +434,7 @@ export function JAction({
     >
       <JListText
         style={{
-          color: secondary ? c.ink : "#271E19",
+          color: secondary ? c.ink : "#FFFFFF",
           fontFamily: "Nunito_700Bold",
           textAlign: "center",
         }}
@@ -471,7 +481,6 @@ export function MoodPicker({
   value: Entry["mood"];
   onChange: (mood: Entry["mood"]) => void;
 }) {
-  const c = useJournalColors();
   return (
     <View
       style={{ flexDirection: "row", justifyContent: "space-between", gap: 3 }}

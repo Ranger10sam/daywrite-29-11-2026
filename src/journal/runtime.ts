@@ -75,6 +75,7 @@ export async function restoreJournalBackup(owner: string) {
   return true;
 }
 export function useJournalRuntime() {
+  const entitlement = useDaywriteStore((state) => state.entitlement);
   const ready = useDaywriteStore((state) => state.ready);
   const owner = useDaywriteStore((state) => state.data.ownerId);
   const { timezone, onboarded, displayName } = useDaywriteStore(
@@ -236,7 +237,23 @@ export function useJournalRuntime() {
       return;
     }
     void updateWidgetSnapshot(
-      buildJournalWidget(today, timezone, journal.entries),
+      buildJournalWidget(
+        today,
+        timezone,
+        journal.entries,
+        journal.habitRecords,
+        owner,
+        entitlement,
+      ),
     ).catch(() => {});
-  }, [ready, owner, today, timezone, journal.owner, journal.entries]);
+  }, [
+    ready,
+    owner,
+    today,
+    timezone,
+    journal.owner,
+    journal.entries,
+    journal.habitRecords,
+    entitlement,
+  ]);
 }

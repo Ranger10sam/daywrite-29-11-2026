@@ -1,3 +1,4 @@
+import { NotificationSettings } from "./NotificationSettings";
 import { JournalToggle } from "./JournalToggle";
 import { showPricing } from "./Pricing";
 import { useEffect, useState } from "react";
@@ -185,6 +186,7 @@ export function IntegrationSettings() {
           </View>
         </>
       )}
+      {Platform.OS === "android" && <NotificationSettings />}
       {diagnostics && (
         <>
           <JListText style={s.heading}>Integration tests</JListText>
@@ -200,6 +202,9 @@ export function IntegrationSettings() {
                   useJournal
                     .getState()
                     .entries.filter((entry) => entry.ownerId === owner),
+                  useJournal.getState().habitRecords,
+                  owner,
+                  useDaywriteStore.getState().entitlement,
                 );
                 if (!(await updateWidgetSnapshot(snapshot)))
                   throw new Error(

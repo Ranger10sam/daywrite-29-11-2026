@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { buildJournalWidget } from "../src/services/widgets";
+import { describe, expect, it, vi } from "vitest";
 import { companionContext, groundedCompanion } from "../src/journal/companion";
 import {
   completionId,
@@ -153,3 +154,28 @@ it("keeps a deleted legacy habit out of the library after sync", () => {
     habitDefinitions([legacy], [{ ...habit, deleted: true }], owner),
   ).toEqual([]);
 });
+
+it("syncs widget counts with the same linked completions and undo rules as the timeline", () => {
+  const day = habit.date;
+  const entitlement = {
+    pro: false,
+    source: "none" as const,
+    verifiedAt: null,
+    expiresAt: null,
+  };
+  const build = (records: Parameters<typeof buildJournalWidget>[3]) =>
+    buildJournalWidget(day, "UTC", [page()], records, owner, entitlement)
+      .journal!;
+  expect(build([habit, mark]).routine[day]).toEqual({ planned: 1, done: 1 });
+  expect(build([habit, { ...mark, done: false }]).routine[day]).toEqual({
+    planned: 1,
+    done: 0,
+  });
+  expect(build([habit]).routine["2026-12-01"]).toEqual({ planned: 0, done: 0 });
+  expect(build([{ ...habit, deleted: true }]).routine[day]).toEqual({
+    planned: 0,
+    done: 0,
+  });
+});
+
+vi.mock("react-native", () => ({ Platform: { OS: "android" } }));

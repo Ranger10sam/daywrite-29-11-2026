@@ -42,14 +42,14 @@ export const themes = {
   sunrise: {
     background: "#FFF6EE",
     surface: "#FFFFFF",
-    primary: "#FFD3B6",
+    primary: "#AD4C20",
     secondary: "#FFF0E4",
     accent: "#C8B8F3",
     text: "#4C3D3B",
     muted: "#79655F",
     border: "#EADCD4",
     strong: "#7B4733",
-    onPrimary: "#7B4733",
+    onPrimary: "#FFFFFF",
     error: "#B33D48",
   },
   sage: {

@@ -3,5 +3,14 @@
   <TextView android:id="@+id/eyebrow" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:textSize="10sp" android:textColor="@color/daywrite_widget_muted"/>
   <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:textSize="20sp" android:textStyle="bold" android:maxLines="2" android:ellipsize="end" android:textColor="@color/daywrite_widget_text"/>
   <TextView android:id="@+id/detail" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:textSize="12sp" android:maxLines="3" android:ellipsize="end" android:textColor="@color/daywrite_widget_muted"/>
+  <LinearLayout android:id="@+id/week_activity" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal" android:visibility="gone">
+    <TextView android:id="@+id/activity_day_0" android:layout_width="0dp" android:layout_weight="1" android:layout_height="8dp" android:layout_marginEnd="2dp" />
+    <TextView android:id="@+id/activity_day_1" android:layout_width="0dp" android:layout_weight="1" android:layout_height="8dp" android:layout_marginEnd="2dp" />
+    <TextView android:id="@+id/activity_day_2" android:layout_width="0dp" android:layout_weight="1" android:layout_height="8dp" android:layout_marginEnd="2dp" />
+    <TextView android:id="@+id/activity_day_3" android:layout_width="0dp" android:layout_weight="1" android:layout_height="8dp" android:layout_marginEnd="2dp" />
+    <TextView android:id="@+id/activity_day_4" android:layout_width="0dp" android:layout_weight="1" android:layout_height="8dp" android:layout_marginEnd="2dp" />
+    <TextView android:id="@+id/activity_day_5" android:layout_width="0dp" android:layout_weight="1" android:layout_height="8dp" android:layout_marginEnd="2dp" />
+    <TextView android:id="@+id/activity_day_6" android:layout_width="0dp" android:layout_weight="1" android:layout_height="8dp" android:layout_marginEnd="2dp" />
+  </LinearLayout>
   <ProgressBar android:id="@+id/progress" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="6dp" android:layout_marginTop="12dp" android:max="100" android:progressTint="@color/daywrite_widget_progress" android:progressBackgroundTint="@color/daywrite_widget_track"/>
 </LinearLayout>

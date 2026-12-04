@@ -604,9 +604,7 @@ export function HabitsPanel({
           )}
           {mode === "insights" ? (
             <>
-              <JListText style={[s.heading, { textAlign: "center" }]}>
-                Habits this week
-              </JListText>
+              <JListText style={s.heading}>Habits this week</JListText>
               <JListText>
                 {definitions.reduce(
                   (total, h) =>
@@ -683,9 +681,16 @@ export function HabitsPanel({
                             }}
                           />
                         </View>
-                        <HabitArt icon={habit.space.icon} size={20} />
-                        <JListText>{percent}%</JListText>
-                        <JListText numberOfLines={2} style={{ fontSize: 12 }}>
+                        <View style={{ alignSelf: "center" }}>
+                          <HabitArt icon={habit.space.icon} size={20} />
+                        </View>
+                        <JListText style={{ textAlign: "center" }}>
+                          {percent}%
+                        </JListText>
+                        <JListText
+                          numberOfLines={2}
+                          style={{ fontSize: 12, textAlign: "center" }}
+                        >
                           {habit.space.title}
                         </JListText>
                       </Pressable>
@@ -696,88 +701,175 @@ export function HabitsPanel({
                 .filter(
                   (habit) =>
                     habit.space.kind === "habit" &&
-                    (!habit.archivedOn || habit.archivedOn > weekStart(today)),
+                    (!habit.archivedOn ||
+                      habit.archivedOn >= today.slice(0, 8) + "01"),
                 )
                 .map((habit) => {
-                  const week = habitWeek(
-                    habit,
-                    entries,
-                    records,
-                    weekStart(today),
-                    today,
-                  );
+                  const first = today.slice(0, 7) + "-01";
+                  const start = weekStart(first);
+                  const end = new Date(
+                    Date.UTC(
+                      Number(first.slice(0, 4)),
+                      Number(first.slice(5, 7)),
+                      0,
+                    ),
+                  ).getUTCDate();
+                  const columns = Array.from({ length: 6 }, (_, i) =>
+                    shiftDay(start, i * 7),
+                  ).filter((d) => d <= first.slice(0, 8) + end);
+                  const month = new Intl.DateTimeFormat(undefined, {
+                    month: "long",
+                    year: "numeric",
+                    timeZone: "UTC",
+                  }).format(new Date(first + "T12:00:00Z"));
                   return (
                     <View
                       key={habit.id}
                       style={{
+                        gap: 8,
+                        paddingVertical: 12,
                         borderBottomWidth: 1,
                         borderColor: c.line,
-                        paddingBottom: 14,
-                        gap: 8,
                       }}
                     >
-                      <JListText style={{ fontFamily: "Nunito_700Bold" }}>
-                        {habit.space.title}
-                      </JListText>
-                      <JListText style={{ color: c.muted }}>
-                        {week.filter((item) => item.done).length} of{" "}
-                        {week.filter((item) => item.planned).length} planned
-                        days
-                      </JListText>
                       <View
                         style={{
                           flexDirection: "row",
-                          gap: 3,
-                          justifyContent: "center",
+                          alignItems: "center",
+                          gap: 6,
+                          flexWrap: "wrap",
                         }}
                       >
-                        {Array.from({ length: 16 }, (_, i) =>
-                          shiftDay(weekStart(today), (i - 15) * 7),
-                        ).map((start) => (
-                          <View key={start} style={{ gap: 3 }}>
-                            {habitWeek(
-                              habit,
-                              entries,
-                              records,
-                              start,
-                              today,
-                            ).map((day) => (
-                              <View
-                                key={day.date}
-                                accessible
-                                accessibilityLabel={
-                                  day.date +
-                                  " " +
-                                  (day.done
-                                    ? "completed"
-                                    : day.planned && day.date < today
-                                      ? "missed"
-                                      : "no completion")
-                                }
-                                style={{
-                                  width: 11,
-                                  height: 11,
-                                  borderRadius: 2,
-                                  backgroundColor: day.done
-                                    ? "#478762"
-                                    : day.planned && day.date < today
-                                      ? "#DEAB89"
-                                      : c.line,
-                                }}
-                              />
-                            ))}
+                        <JListText
+                          style={{ flex: 1, fontFamily: "Nunito_700Bold" }}
+                        >
+                          {habit.space.title}
+                        </JListText>
+                        {(
+                          [
+                            ["#478762", "Done"],
+                            ["#DEAB89", "Missed"],
+                          ] as const
+                        ).map(([color, label]) => (
+                          <View
+                            key={label}
+                            style={{
+                              flexDirection: "row",
+                              alignItems: "center",
+                              gap: 4,
+                            }}
+                          >
+                            <View
+                              style={{
+                                width: 9,
+                                height: 9,
+                                borderRadius: 2,
+                                backgroundColor: color,
+                              }}
+                            />
+                            <JListText style={{ fontSize: 11, color: c.muted }}>
+                              {label}
+                            </JListText>
                           </View>
                         ))}
                       </View>
-                      <JListText
-                        style={{
-                          color: c.muted,
-                          fontSize: 12,
-                          textAlign: "center",
-                        }}
-                      >
-                        16 weeks · Green completed · Apricot missed
+                      <JListText style={{ fontSize: 12, color: c.muted }}>
+                        {month}
                       </JListText>
+                      <View style={{ flexDirection: "row", gap: 4 }}>
+                        <View style={{ gap: 3, paddingTop: 19 }}>
+                          {habitWeekdays.map(([, d]) => (
+                            <JListText
+                              key={d}
+                              style={{
+                                height: 20,
+                                lineHeight: 20,
+                                fontSize: 10,
+                                color: c.muted,
+                              }}
+                            >
+                              {d}
+                            </JListText>
+                          ))}
+                        </View>
+                        {columns.map((week) => {
+                          const weekEnd = shiftDay(week, 6);
+                          return (
+                            <View key={week} style={{ flex: 1, gap: 3 }}>
+                              <JListText
+                                style={{
+                                  height: 16,
+                                  lineHeight: 16,
+                                  fontSize: 10,
+                                  color: c.muted,
+                                  textAlign: "center",
+                                }}
+                              >
+                                {week < first ? 1 : Number(week.slice(-2))}–
+                                {weekEnd.slice(0, 7) === first.slice(0, 7)
+                                  ? Number(weekEnd.slice(-2))
+                                  : end}
+                              </JListText>
+                              {habitWeek(
+                                habit,
+                                entries,
+                                records,
+                                week,
+                                today,
+                              ).map((d) => {
+                                const inside =
+                                  d.date.slice(0, 7) === today.slice(0, 7);
+                                const missed =
+                                  d.planned && d.date < today && !d.done;
+                                return (
+                                  <View
+                                    key={d.date}
+                                    accessible={inside}
+                                    accessibilityLabel={
+                                      d.date +
+                                      " " +
+                                      (d.done
+                                        ? "completed"
+                                        : missed
+                                          ? "missed"
+                                          : "no completion")
+                                    }
+                                    style={{
+                                      height: 20,
+                                      borderRadius: 3,
+                                      justifyContent: "center",
+                                      backgroundColor: !inside
+                                        ? "transparent"
+                                        : d.done
+                                          ? "#478762"
+                                          : missed
+                                            ? "#DEAB89"
+                                            : c.line,
+                                    }}
+                                  >
+                                    {inside && (
+                                      <JListText
+                                        style={{
+                                          textAlign: "center",
+                                          fontSize: 10,
+                                          lineHeight: 14,
+                                          color: d.done
+                                            ? "white"
+                                            : missed
+                                              ? "#483023"
+                                              : c.ink,
+                                        }}
+                                      >
+                                        {Number(d.date.slice(-2))}
+                                      </JListText>
+                                    )}
+                                  </View>
+                                );
+                              })}
+                            </View>
+                          );
+                        })}
+                      </View>
                     </View>
                   );
                 })}

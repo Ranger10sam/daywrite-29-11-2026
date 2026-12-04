@@ -3,6 +3,7 @@ import { describe, it, expect, vi } from "vitest";
 import { notificationService } from "../src/services/notifications";
 import {
   buildWidgetSnapshot,
+  buildJournalWidget,
   updateWidgetSnapshot,
   clearWidgetSnapshot,
 } from "../src/services/widgets";
@@ -129,4 +130,32 @@ describe("native adapter integration with mocked platform SDKs", () => {
     };
     expect(last.journeys).toEqual([]);
   });
+});
+
+it("projects only owner-scoped widget counts and keeps expired Pro locked", () => {
+  const entry = {
+    date: "2026-12-04",
+    ownerId: "owner",
+    text: "private words",
+  } as import("../src/journal/model").Entry;
+  const snapshot = buildJournalWidget(
+    "2026-12-04",
+    "UTC",
+    [entry, { ...entry, ownerId: "other" }],
+    [],
+    "owner",
+    {
+      pro: true,
+      source: "server",
+      verifiedAt: "2020-01-01T00:00:00Z",
+      expiresAt: "2020-02-01T00:00:00Z",
+    },
+  );
+  expect(snapshot.journal?.moments).toEqual({ "2026-12-04": 1 });
+  expect(snapshot.journal?.routine["2026-12-05"]).toEqual({
+    planned: 0,
+    done: 0,
+  });
+  expect(snapshot.pro).toBe(false);
+  expect(JSON.stringify(snapshot)).not.toContain("private words");
 });

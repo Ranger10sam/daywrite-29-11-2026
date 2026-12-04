@@ -1,3 +1,13 @@
+import { hasPro } from "../../core/engine";
+import {
+  habitDefinitions,
+  habitCompletion,
+  scheduledOn,
+  isPaused,
+  type HabitRecord,
+} from "../../journal/habits";
+import { shiftDay } from "../../journal/metrics";
+import type { Entry } from "../../journal/model";
 import { Platform } from "react-native";
 import type { Companion } from "../../core/companion-schema";
 import {
@@ -14,7 +24,12 @@ let snapshotQueue: Promise<unknown> = Promise.resolve();
 let snapshotRevision = 0;
 
 export interface WidgetSnapshot {
-  journal?: { date: string; pages: number };
+  journal?: {
+    date: string;
+    pages: number;
+    moments: Record<string, number>;
+    routine: Record<string, { planned: number; done: number }>;
+  };
   guidance?: { title: string; minutes: number; url: string };
   companionSummary?: string;
   version: 1;
@@ -46,20 +61,51 @@ export interface WidgetSnapshot {
 export function buildJournalWidget(
   date: string,
   timezone: string,
-  entries: { date: string }[],
+  entries: Entry[],
+  records: HabitRecord[],
+  owner: string,
+  entitlement: Entitlement,
 ): WidgetSnapshot {
+  const moments: Record<string, number> = {};
+  const since = shiftDay(date, -6);
+  const owned = entries.filter((e) => e.ownerId === owner);
+  for (const entry of owned)
+    if (entry.date >= since && entry.date <= date)
+      moments[entry.date] = (moments[entry.date] ?? 0) + 1;
+  const habits = habitDefinitions(owned, records, owner);
+  const routine: Record<string, { planned: number; done: number }> = {};
+  // Cache upcoming schedules so the launcher can roll over while Daywrite is closed.
+  for (let offset = 0; offset < 8; offset++) {
+    const day = shiftDay(date, offset);
+    let planned = 0,
+      done = 0;
+    for (const habit of habits) {
+      if ((habit.archivedOn && habit.archivedOn <= day) || isPaused(habit, day))
+        continue;
+      const once = habit.space.kind === "once";
+      if (!scheduledOn(habit, day) && !(once && habit.space.date < day))
+        continue;
+      const status = habitCompletion(habit, owned, records, day);
+      if (once && status.done && status.date !== day) continue;
+      planned++;
+      if (status.done) done++;
+    }
+    routine[day] = { planned, done };
+  }
   return {
     version: 1,
     timezone,
     updatedAt: new Date().toISOString(),
     selectedJourneyId: null,
-    pro: false,
-    proExpiresAt: null,
+    pro: hasPro(entitlement),
+    proExpiresAt: entitlement.expiresAt,
     journeys: [],
     missions: [],
     journal: {
       date,
-      pages: entries.filter((entry) => entry.date === date).length,
+      pages: moments[date] ?? 0,
+      moments,
+      routine,
     },
   };
 }

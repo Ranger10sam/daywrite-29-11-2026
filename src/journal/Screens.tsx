@@ -1,5 +1,4 @@
 import { LinearGradient } from "expo-linear-gradient";
-import { MoodFace } from "./ui";
 import { ProBanner, showPricing } from "./Pricing";
 import { IntegrationSettings } from "./IntegrationSettings";
 import { CalendarSwipe } from "./CalendarSwipe";
@@ -18,7 +17,7 @@ import {
 import { journalTemplates, homeHeadlines } from "./templates";
 import { JournalTimeline } from "./Timeline";
 import { DateStrip } from "./DateStrip";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useShallow } from "zustand/react/shallow";
 import { useDaywriteStore } from "../store/useDaywriteStore";
 import { authService } from "../services/auth";
@@ -28,6 +27,7 @@ import {
   JListText,
   JAction,
   MoodPicker,
+  MoodFace,
   useJournalColors,
   journalStyles as s,
   JournalTransition,
@@ -35,7 +35,6 @@ import {
 } from "./ui";
 import { useJournal } from "./store";
 import { SignInBanner } from "./SignInBanner";
-import { NotificationSettings } from "./NotificationSettings";
 import { HabitsPanel, JournalLens } from "./HabitsPanel";
 import { habitCompletion, habitDefinitions } from "./habits";
 import { JournalEditor } from "./Editor";
@@ -51,7 +50,6 @@ const settingsSections: { label: string; icon: AppIconName }[] = [
   { label: "Account", icon: "account" },
   { label: "Appearance", icon: "appearance" },
   { label: "Privacy", icon: "privacy" },
-  { label: "Notifications", icon: "settings" },
   { label: "Cloud & subscriptions", icon: "account" },
   { label: "About Daywrite", icon: "about" },
 ];
@@ -127,7 +125,13 @@ const JournalHomeContent = memo(function JournalHomeContent({
   const p = useDaywriteStore((s) => s.data.preferences);
   const [googleName, setGoogleName] = useState("");
   const [mood, setMood] = useState<Entry["mood"]>(null);
-  const [lens, setLens] = useState<"moods" | "habits">("moods");
+  const { lens: requestedLens } = useLocalSearchParams<{ lens?: string }>();
+  const [localLens, setLocalLens] = useState<"moods" | "habits">("moods");
+  const lens = requestedLens === "habits" ? "habits" : localLens;
+  const setLens = (next: "moods" | "habits") => {
+    setLocalLens(next);
+    if (requestedLens) router.setParams({ lens: undefined });
+  };
   useEffect(() => {
     let active = true;
     void authService
@@ -781,8 +785,6 @@ export function JournalSettings() {
         </>
       ) : section === "Cloud & subscriptions" ? (
         <IntegrationSettings />
-      ) : section === "Notifications" ? (
-        <NotificationSettings />
       ) : section === "Account" ? (
         <>
           <JListText style={{ color: c.muted }}>
@@ -957,11 +959,13 @@ export function JournalSettings() {
             database. Private save skips entry-level AI.
           </JListText>
           <JListText>
-            AI is optional. Reflect with AI sends the current entry and chosen
-            mood. Keep it private saves without an entry-level AI request.
-            Separately, Insights controls daily recaps, which share all moments
-            from completed days. Leave that setting off to keep privately saved
-            moments out of daily AI processing.
+            AI is optional. Reflect with AI sends relevant journal and habit
+            context, the current entry and chosen mood. Keep it private saves
+            without an entry-level AI request. Separately, Insights controls
+            daily recaps, which share all moments from completed days. Weekly
+            reflections and recap email have their own sharing controls.
+            Privately saved moments can be included when those features are
+            used.
           </JListText>
           <JListText>
             Voice uses your OS speech service, which may process audio remotely.
@@ -970,7 +974,9 @@ export function JournalSettings() {
           </JListText>
           <JListText style={{ color: c.muted }}>
             Check Cloud & subscriptions before clearing app storage. Only synced
-            moments can be restored.
+            moments can be restored. Recap email uses Brevo; cloud notifications
+            use Firebase. Android widgets display activity counts on your home
+            screen.
           </JListText>
         </>
       ) : (
@@ -987,7 +993,7 @@ export function JournalSettings() {
             Made for ordinary days, too.
           </JListText>
           <JListText style={{ fontFamily: "Nunito_700Bold" }}>
-            Fluent Emoji Animated, AnimateIcons and Feather
+            Fluent Emoji Animated, Lucide Animated, AnimateIcons and Feather
           </JListText>
           <JListText style={{ color: c.muted, fontSize: 12 }}>
             MIT License{"\n\n"}

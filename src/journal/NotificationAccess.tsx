@@ -37,7 +37,7 @@ export function NotificationAccess() {
       } catch {
         if (live)
           setError(
-            "Notification access could not be checked. Try again in Settings → Notifications.",
+            "Notification access could not be checked. Try again in Settings → Cloud & subscriptions.",
           );
       }
     };

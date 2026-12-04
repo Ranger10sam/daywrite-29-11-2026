@@ -46,7 +46,7 @@ open class DaywriteWidget(private val kind: String) : AppWidgetProvider() {
     views.setTextViewText(R.id.brand, if (pro) "DAYWRITE · PRO" else "DAYWRITE")
     var link = "daywrite://calendar"
     var progress = 0
-    when (kind) {
+    if (!snapshot.has("journal") && snapshot.length() > 0) when (kind) {
       "journey" -> {
         val current = journey?.optDouble("currentValue", 0.0) ?: 0.0
         val target = journey?.optDouble("targetValue", 0.0) ?: 0.0
@@ -94,13 +94,57 @@ open class DaywriteWidget(private val kind: String) : AppWidgetProvider() {
     }
     val journal = snapshot.optJSONObject("journal")
     if (journal != null || snapshot.length() == 0) {
-      val pages = if (journal?.optString("date") == today) (journal?.optInt("pages") ?: 0) else 0
-      views.setTextViewText(R.id.eyebrow, "TODAY'S JOURNAL")
-      views.setTextViewText(R.id.title, if (pages == 0) "A moment for your day" else if (pages == 1) "1 moment today" else "$pages moments today")
-      views.setTextViewText(R.id.detail, "Open Daywrite to write or revisit your day.")
-      progress = if (pages > 0) 100 else 0
+      val counts = journal?.optJSONObject("moments")
+      val moments = counts?.optInt(today) ?: if (journal?.optString("date") == today) journal.optInt("pages") else 0
+      val routine = journal?.optJSONObject("routine")?.optJSONObject(today)
+      val planned = routine?.optInt("planned") ?: 0
+      val done = routine?.optInt("done") ?: 0
+      val day = LocalDate.parse(today)
+      val daysLogged = (0L..6L).count { (counts?.optInt(day.minusDays(it).toString()) ?: 0) > 0 }
       link = "daywrite://"
+      if (pro) {
+        val cells = intArrayOf(R.id.activity_day_0, R.id.activity_day_1, R.id.activity_day_2, R.id.activity_day_3, R.id.activity_day_4, R.id.activity_day_5, R.id.activity_day_6)
+        views.setViewVisibility(R.id.week_activity, android.view.View.VISIBLE)
+        cells.forEachIndexed { index, cell ->
+          val date = day.minusDays((6-index).toLong()).toString()
+          val count = counts?.optInt(date) ?: 0
+          val color = if (count > 0) "#478762" else "#D8D6CF"
+          views.setInt(cell, "setBackgroundColor", android.graphics.Color.parseColor(color))
+          views.setContentDescription(cell, "$date: $count moments")
+        }
+      } else {
+        views.setViewVisibility(R.id.week_activity, android.view.View.GONE)
+      }
+      when(kind) {
+        "journey" -> {
+          link = "daywrite:///?lens=habits"
+          views.setTextViewText(R.id.eyebrow, "DAILY ROUTINE")
+          views.setTextViewText(R.id.title, if(routine == null) "Open your routine" else "$done of $planned habits complete")
+          views.setTextViewText(R.id.detail, if(planned == 0) "Open Daywrite to see your habits." else "Tap to review today’s routine.")
+          progress = if(planned == 0) 0 else done * 100 / planned
+        }
+        "overview" -> {
+          views.setTextViewText(R.id.eyebrow, "TODAY AT A GLANCE")
+          views.setTextViewText(R.id.title, "$moments " + if(moments == 1) "moment" else "moments")
+          views.setTextViewText(R.id.detail, if(routine == null) "Open Daywrite to refresh your routine." else "$done of $planned habits complete")
+          progress = if(planned == 0) 0 else done * 100 / planned
+        }
+        "pro" -> {
+          views.setTextViewText(R.id.eyebrow, "WEEK IN REVIEW")
+          views.setTextViewText(R.id.title, if(entitled) "$daysLogged of 7 days journaled" else "Weekly journal activity")
+          views.setTextViewText(R.id.detail, if(entitled) "Tap to explore your insights." else "Available with Daywrite Pro.")
+          link = if(entitled) "daywrite://insights" else "daywrite://profile"
+          progress = if(entitled) daysLogged * 100 / 7 else 0
+        }
+        else -> {
+          views.setTextViewText(R.id.eyebrow, "TODAY’S MOMENTS")
+          views.setTextViewText(R.id.title, if(moments == 0) "A moment for your day" else "$moments " + if(moments == 1) "moment today" else "moments today")
+          views.setTextViewText(R.id.detail, "Tap to open your journal.")
+          progress = if(moments > 0) 100 else 0
+        }
+      }
     }
+    views.setViewVisibility(R.id.progress, if(pro) android.view.View.GONE else android.view.View.VISIBLE)
     views.setProgressBar(R.id.progress, 100, progress, false)
     val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link)).apply { setPackage(context.packageName); flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP }
     val pending = PendingIntent.getActivity(context, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -113,7 +157,8 @@ open class DaywriteWidget(private val kind: String) : AppWidgetProvider() {
       val manager = AppWidgetManager.getInstance(context)
       listOf(TodayMissionWidget::class.java, JourneyProgressWidget::class.java, DailyOverviewWidget::class.java, ProCompactWidget::class.java).forEach { provider ->
         val component = ComponentName(context, provider)
-        context.sendBroadcast(Intent(context, provider).setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, manager.getAppWidgetIds(component)))
+        val ids = manager.getAppWidgetIds(component)
+        if (ids.isNotEmpty()) context.sendBroadcast(Intent(context, provider).setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids))
       }
     }
   }

@@ -58,7 +58,7 @@ export function FloatingTabBar({
           {
             width: floatingBarWidth(width),
             backgroundColor: c.surface,
-            borderColor: c.line,
+            borderColor: "rgba(212,111,54,0.48)",
           },
         ]}
       >

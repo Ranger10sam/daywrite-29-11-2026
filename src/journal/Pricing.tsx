@@ -214,6 +214,7 @@ export function PricingModal() {
           {[
             "Record moods and moments from earlier dates",
             "Personalize your journal with Pro color themes",
+            "See your week in review on your Android home screen",
           ].map((item) => (
             <JListText key={item} style={{ color: "white" }}>
               ✓ {item}
