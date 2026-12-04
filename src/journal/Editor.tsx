@@ -380,7 +380,7 @@ export function JournalEditor({
                   }}
                 />
                 <JListText style={{ fontSize: 12, color: c.muted }}>
-                  {currentAllowance ? `${currentAllowance.remaining} of ${currentAllowance.paid ? "5 reflections left today" : "3 reflections left this week"}.` : pro ? "Pro · 5 AI moment reflections per day." : "Free · 3 AI moment reflections per week with sign-in."} AI uses this moment, its tags and recent context. Private saves are unlimited.
+                  {currentAllowance ? `${currentAllowance.remaining} AI requests left until ${new Date(currentAllowance.resets_at).toLocaleString()}.` : "Check Settings → AI Usage for your current allowance."} AI uses this moment, its tags and recent context. Private saves are unlimited.
                 </JListText>
                 <View style={s.pair}>
                   <View style={s.half}>

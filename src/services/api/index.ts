@@ -62,9 +62,9 @@ export async function invokeAuthenticated<T>(
       const context = (error as { context?: Response }).context;
       if (context && typeof context.clone === "function") {
         const messages: Record<string, string> = {
-          JOURNAL_WEEK_LIMIT: "You’ve used your 3 free moment reflections this week. They renew Monday at 00:00 UTC. Save privately now, or explore Pro for 5 a day.",
-          JOURNAL_DAY_LIMIT: "You’ve used today’s 5 Pro moment reflections. They renew at 00:00 UTC. You can still save this moment privately.",
-          JOURNAL_RECAP_LIMIT: "Your free weekly recap has been used. The next one is available Monday at 00:00 UTC. Your saved recaps are still available.",
+          JOURNAL_WEEK_LIMIT: "Your moment reflection allowance for this week has been used. Check Settings → AI Usage for your next reset. You can still save privately.",
+          JOURNAL_DAY_LIMIT: "Your moment reflection allowance for today has been used. Check Settings → AI Usage for your next reset. You can still save privately.",
+          JOURNAL_RECAP_LIMIT: "Your recap allowance has been used. Check Settings → AI Usage for your next reset. Your saved recaps are still available.",
           JOURNAL_PRO_REQUIRED: "This reflection requires Daywrite Pro. Your moments and habit history remain available.",
           JOURNAL_CAPACITY: "AI is at capacity today. Your draft is safe and you can save privately.",
           JOURNAL_OFF_TOPIC:

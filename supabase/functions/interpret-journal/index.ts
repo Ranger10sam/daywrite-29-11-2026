@@ -36,6 +36,12 @@ Deno.serve(
     const reportUsage = usageReporter(request, headers);
     const { user } = await authenticated(request);
     const body = await readJson(request, 80000);
+    if (z.object({ mode: z.literal("usage") }).strict().safeParse(body).success) {
+      const { data, error } = await adminClient().rpc("journal_ai_allowances", { p_owner: user.id });
+      if (error || !data || data.length !== 4)
+        throw new HttpError(503, "Could not read AI usage.");
+      return { allowances: data };
+    }
     if (z.object({ mode: z.literal("allowance") }).strict().safeParse(body).success) {
       const {data,error} = await adminClient().rpc("journal_moment_allowance",{p_owner:user.id}).single();
       if (error || !data) throw new HttpError(503,"Could not read reflection allowance.");

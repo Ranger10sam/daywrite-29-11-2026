@@ -25,3 +25,35 @@ missing tables produce `PGRST205` and block the account check. Local-only
 development bypasses this check, so a working development preview is not a
 production schema test. Apply the migrations rather than granting anonymous
 access or bypassing the account check.
+
+## AI allowances
+
+Settings → **AI Usage** reads authenticated, per-user usage from the database,
+including moment reflections, weekly recaps, daily recap batches and email recap
+requests. It counts provider requests (including in-flight reservations), not
+actual tokens. Failed requests refund the personal allowance. Actual token
+diagnostics remain available via `npm run dev:e2e` and the OpenAI usage dashboard.
+
+After applying `202612040002_configurable_journal_allowances.sql` and deploying
+`interpret-journal`, manage allowances in Supabase's SQL Editor or Table Editor:
+
+```sql
+select * from public.journal_ai_plan_limits order by plan, feature;
+-- Example: change Free moment allowance without rebuilding or redeploying.
+update public.journal_ai_plan_limits
+set limit_count = 4, period = 'week'
+where plan = 'free' and feature = 'moment';
+```
+
+The eight rows cover `free`/`pro` and `moment`/`week`/`day`/`email`.
+`enabled` controls request access; `limit_count = NULL` means no personal cap
+(recaps only). Do not delete rows. The defaults retain Free's 3 moment requests
+per week and 1 weekly recap, and Pro's 5 moment requests per day with uncapped
+recap requests. Counts reset at midnight UTC for daily periods and Monday
+midnight UTC for weekly periods; the app displays the reset in device time.
+Changing a plan or period counts existing requests in the new window rather
+than issuing a fresh balance. Counts for basic and Pro weekly recaps are shared.
+The same configuration is used by atomic server-side enforcement and the usage
+page; ordinary clients cannot edit limits or read another account's usage.
+The shared `AI_DAILY_TOKEN_BUDGET` reservation guard still applies separately.
+Email delivery still requires Pro and explicit opt-in.

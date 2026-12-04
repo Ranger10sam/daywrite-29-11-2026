@@ -1,6 +1,5 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { ProBanner, showPricing } from "./Pricing";
-import { ReflectionUsage } from "./ReflectionUsage";
 import { IntegrationSettings } from "./IntegrationSettings";
 import { CalendarSwipe } from "./CalendarSwipe";
 import { shiftDay } from "./metrics";
@@ -52,6 +51,7 @@ const settingsSections: { label: string; icon: AppIconName }[] = [
   { label: "Appearance", icon: "appearance" },
   { label: "Privacy", icon: "privacy" },
   { label: "Cloud & subscriptions", icon: "account" },
+  { label: "AI Usage", icon: "insights" },
   { label: "About Daywrite", icon: "about" },
 ];
 function useEntries() {
@@ -743,7 +743,6 @@ export function JournalSettings() {
               </JListText>
             </View>
           </View>
-          <ReflectionUsage key={store.data.ownerId} owner={store.data.ownerId} />
           <JListText style={[s.eyebrow, { color: c.muted }]}>
             PREFERENCES
           </JListText>
@@ -753,7 +752,7 @@ export function JournalSettings() {
               key={label}
               accessibilityRole="button"
               accessibilityLabel={label}
-              onPress={() => setSection(label)}
+              onPress={() => label === "AI Usage" ? router.push("/settings/ai-usage") : setSection(label)}
               style={{
                 flexDirection: "row",
                 alignItems: "center",

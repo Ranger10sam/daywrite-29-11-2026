@@ -36,7 +36,7 @@ export function SignInBanner() {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Sign in with Google for 3 free AI moment reflections per week"
+      accessibilityLabel="Sign in with Google for free AI moment reflections"
       onPress={() => router.push("/auth")}
       android_ripple={{ color: "#858BB025" }}
       style={{
@@ -56,7 +56,7 @@ export function SignInBanner() {
           A little more insight, for free.
         </JListText>
         <JListText style={{ color: c.muted, fontSize: 12, lineHeight: 18 }}>
-          Sign in with Google for 3 free AI moment reflections per week and backup for your mood
+          Sign in with Google for free AI moment reflections and backup for your mood
           logs and habits.
         </JListText>
       </View>

@@ -14,7 +14,7 @@ import {
   generateDailySummary,
   resetSummaryFailures,
 } from "../src/journal/summaries";
-import { summarizeDay, reflect } from "../src/journal/service";
+import { summarizeDay, reflect, readAIUsage, AIUsageSchema } from "../src/journal/service";
 
 const owner = "37f69ed2-66ab-47a7-9a4d-8895d88d9020";
 const entry = EntrySchema.parse({
@@ -100,6 +100,21 @@ it("passes the user's selected mood and timezone with an entry AI request", asyn
     tags: [],
     existingTags: [],
   });
+});
+it("reads moment and recap usage through the authenticated account boundary", async () => {
+  await readAIUsage(owner);
+  expect(mock.invoke).toHaveBeenCalledWith(
+    "interpret-journal", { mode: "usage" }, AIUsageSchema, owner,
+  );
+});
+it("accepts database-configured caps and uncapped recaps but rejects incomplete usage", () => {
+  const allowances = (["moment", "week", "day", "email"] as const).map((feature) => ({
+    paid: true, feature, enabled: true, period: "day", limit_count: feature === "moment" ? 17 : null,
+    used: 2, remaining: feature === "moment" ? 15 : null, resets_at: "2026-12-04T00:00:00+00:00",
+  }));
+  expect(AIUsageSchema.parse({ allowances }).allowances[0]?.remaining).toBe(15);
+  expect(AIUsageSchema.safeParse({ allowances: allowances.slice(1) }).success).toBe(false);
+  expect(AIUsageSchema.safeParse({ allowances: [allowances[0], ...allowances.slice(0, 3)] }).success).toBe(false);
 });
 it("stores one completed-day recap with an exact source revision and no duplicate in-flight request", async () => {
   const first = generateDailySummary(owner, entry.date);

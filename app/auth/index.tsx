@@ -36,7 +36,7 @@ export default function Auth() {
         <JListText style={{ color: c.muted }}>
           Small joys, tangled thoughts, ordinary days. Bring them all. Start
           your journal, back up pages to your account, and discover gentle
-          insights with 3 free AI moment reflections each week.
+          insights with a free AI moment reflection allowance.
         </JListText>
         <Pressable
           accessibilityRole="button"

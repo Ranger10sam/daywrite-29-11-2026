@@ -15,6 +15,26 @@ const allowanceSchema = z.object({
   resets_at: z.iso.datetime({ offset: true }),
 });
 
+export const AIUsageSchema = z.object({
+  allowances: z.array(z.object({
+    paid: z.boolean(),
+    feature: z.enum(["moment", "week", "day", "email"]),
+    enabled: z.boolean(),
+    period: z.enum(["day", "week"]),
+    limit_count: z.number().int().positive().nullable(),
+    used: z.number().int().nonnegative(),
+    remaining: z.number().int().nonnegative().nullable(),
+    resets_at: z.iso.datetime({ offset: true }),
+  })).length(4).refine(
+    (items) => new Set(items.map((item) => item.feature)).size === 4,
+    "Each AI feature must have one allowance.",
+  ),
+});
+
+export function readAIUsage(owner: string) {
+  return invokeAuthenticated("interpret-journal", { mode: "usage" }, AIUsageSchema, owner);
+}
+
 export function readReflectionAllowance(owner: string) {
   return invokeAuthenticated("interpret-journal", { mode: "allowance" }, allowanceSchema, owner);
 }

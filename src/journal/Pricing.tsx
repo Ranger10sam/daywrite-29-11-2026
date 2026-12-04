@@ -212,7 +212,7 @@ export function PricingModal() {
               : message || "This billing period is unavailable."}
           </JListText>
           {[
-            "5 AI moment reflections per day",
+            "A Pro allowance for AI moment reflections",
             "Daily AI recaps with optional recap email",
             "Weekly AI insights connecting moods and habits",
             "Record moods and moments from earlier dates",
@@ -225,7 +225,7 @@ export function PricingModal() {
           ))}
         </View>
         <JListText style={{ color: c.muted }}>
-          Free includes unlimited manual moments and habits, full history, charts, reminders, backup and three Android widgets. Sign in for 3 AI moment reflections and one in-app recap per week. Weekly allowances renew Monday at 00:00 UTC.
+          Free includes unlimited manual moments and habits, full history, charts, reminders, backup and three Android widgets. Sign in for an allowance of AI moment reflections and weekly recaps. See Settings → AI Usage for your current limits, usage and reset times.
         </JListText>
         <JAction
           disabled={busy || loading || !offer}

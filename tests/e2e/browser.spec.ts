@@ -101,6 +101,16 @@ test("settings icons react to a press and keep navigation accessible", async ({
   expect(errors).toEqual([]);
 });
 
+test("AI usage has a dedicated settings page and an honest signed-out state", async ({ page }) => {
+  await page.goto("/profile");
+  await expect(page.getByText("Reflections on your moments", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "AI Usage", exact: true }).click();
+  await expect(page).toHaveURL(/\/settings\/ai-usage$/);
+  await expect(page.getByText("Sign in to see your AI allowance.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Go back", exact: true }).click();
+  await expect(page.getByRole("button", { name: "AI Usage", exact: true })).toBeVisible();
+});
+
 test("journal private review, calendar logs, reload and focused settings", async ({
   page,
 }) => {
