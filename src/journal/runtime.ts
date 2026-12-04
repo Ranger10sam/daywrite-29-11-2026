@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { hasPro } from "../core/engine";
 import { AppState } from "react-native";
 import { syncSpaceReminders } from "./spaceReminders";
 import { useDaywriteStore } from "../store/useDaywriteStore";
@@ -131,6 +132,7 @@ export function useJournalRuntime() {
   useEffect(() => {
     if (
       !ready ||
+      !hasPro(entitlement) ||
       !recapsEnabled(consent) ||
       journal.owner !== owner ||
       journal.summarizing ||
@@ -170,6 +172,7 @@ export function useJournalRuntime() {
     ready,
     owner,
     consent,
+    entitlement,
     today,
     retryTick,
     journal.owner,

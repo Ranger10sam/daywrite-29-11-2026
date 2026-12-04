@@ -39,4 +39,9 @@ try {
   const billingSuite=await Deno.readTextFile(new URL('./google-play-smoke.sql',import.meta.url));
   await db.exec(billingSuite);
   console.log(`${billingSuite.match(/^select pg_temp\.(assert_true|expect_error)/gm)?.length??0} direct Google billing/provider assertions passed.`);
+  for (const file of ['202612020001_journal_cloud','202612020002_bound_journal_payload','202612020003_journal_habits','202612040001_journal_plan_access']) {
+    await db.exec(await Deno.readTextFile(new URL('../migrations/'+file+'.sql',import.meta.url)));
+  }
+  await db.exec(await Deno.readTextFile(new URL('./journal-plans.sql',import.meta.url)));
+  console.log('Journal quotas, refunds, expiry and email access passed.');
 } finally { await db.close(); }

@@ -5,6 +5,8 @@ import { invokeAuthenticated } from "../services/api";
 import { getAccountGeneration } from "../services/auth/context";
 import { draftStorage } from "../services/drafts";
 import { useDaywriteStore } from "../store/useDaywriteStore";
+import { hasPro } from "../core/engine";
+import { showPricing } from "./Pricing";
 import { FeedbackToast } from "./FeedbackToast";
 import { dayRevision } from "./daily";
 import {
@@ -21,6 +23,7 @@ import { JAction, JListText, journalStyles as s, useJournalColors } from "./ui";
 const savedSchema = z.object({
   reflection: WeeklyReflectionSchema,
   revision: z.string(),
+  pro: z.boolean().optional(),
 });
 const cacheSchema = z.record(z.iso.date(), savedSchema);
 type Weekly = z.infer<typeof WeeklyReflectionSchema>;
@@ -45,6 +48,7 @@ export function WeeklyReflection({
   onEdit: (adjustment: NonNullable<Weekly["adjustment"]>) => void;
 }) {
   const c = useJournalColors();
+  const pro = useDaywriteStore((state) => hasPro(state.entitlement));
   const { timezone, journalWeeklyConsent } = useDaywriteStore(
     (state) => state.data.preferences,
   );
@@ -125,10 +129,11 @@ export function WeeklyReflection({
         if (!alive || !raw) return;
         const result = savedSchema.safeParse(JSON.parse(raw)[end]);
         if (
-          result.success &&
+          result.success && (!pro || result.data.pro !== false) &&
           result.data.revision === timezone + ":" + revision
         )
           setSaved({ key: identity, reflection: result.data.reflection });
+        else setSaved(undefined);
       })
       .catch(() => {})
       .finally(() => {
@@ -137,7 +142,7 @@ export function WeeklyReflection({
     return () => {
       alive = false;
     };
-  }, [identity, key, end, revision, timezone]);
+  }, [identity, key, end, revision, timezone, pro]);
   const generate = useCallback(
     async (automatic: boolean) => {
       if (process.env.EXPO_PUBLIC_AI_MODE !== "remote") {
@@ -172,7 +177,7 @@ export function WeeklyReflection({
         if (!canContinue()) return;
         const recent = Object.entries({
           ...cache.data,
-          [end]: { reflection, revision: timezone + ":" + revision },
+          [end]: { reflection, pro, revision: timezone + ":" + revision },
         })
           .sort(([a], [b]) => b.localeCompare(a))
           .slice(0, 12);
@@ -192,7 +197,7 @@ export function WeeklyReflection({
         setBusy(false);
       }
     },
-    [identity, owner, end, timezone, signals, key, revision],
+    [identity, owner, end, timezone, signals, key, revision, pro],
   );
 
   const reflection = saved?.key === identity ? saved.reflection : undefined;
@@ -243,6 +248,10 @@ export function WeeklyReflection({
       <JListText style={{ color: c.muted }}>
         {rangeLabel(start)}–{rangeLabel(end)}
       </JListText>
+      <JListText style={{ color: c.muted }}>
+        {pro ? "Pro · Patterns across moods and habits" : "Free · One in-app AI recap per week"}
+      </JListText>
+      {!pro && <JAction secondary label="Explore Pro mood and habit insights" onPress={showPricing} />}
       <View style={s.pair}>
         <View style={s.half}>
           <JAction

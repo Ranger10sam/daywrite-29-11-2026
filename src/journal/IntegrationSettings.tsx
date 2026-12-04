@@ -1,3 +1,4 @@
+import { hasPro } from "../core/engine";
 import { NotificationSettings } from "./NotificationSettings";
 import { JournalToggle } from "./JournalToggle";
 import { showPricing } from "./Pricing";
@@ -20,7 +21,7 @@ export function IntegrationSettings() {
   const { ownerId: owner, preferences } = useDaywriteStore(
     (state) => state.data,
   );
-  const pro = useDaywriteStore((state) => state.entitlement.pro);
+  const pro = useDaywriteStore((state) => hasPro(state.entitlement));
   const today = useJournalToday(preferences.timezone);
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -144,13 +145,13 @@ export function IntegrationSettings() {
           gap: 12,
         }}
       >
-        <JListText style={{ flex: 1 }}>Email my daily AI reflection</JListText>
+        <JListText style={{ flex: 1 }}>{!pro && recap ? "Daily recap email · paused until Pro resumes" : "Email my daily AI reflection · Pro"}</JListText>
         <JournalToggle
           accessibilityLabel="Email my daily AI reflection"
-          value={recap ?? false}
-          disabled={busy || recap === null}
+          value={!!recap}
+          disabled={busy || (pro && recap === null)}
           onValueChange={(enabled) =>
-            void run(async () => {
+            enabled && !pro ? showPricing() : void run(async () => {
               if (
                 !(await saveJournalProfile(owner, {
                   recap_email: enabled,
@@ -230,9 +231,9 @@ export function IntegrationSettings() {
           <JAction
             disabled={busy}
             secondary
-            label="Test AI recap email"
+            label="Test AI recap email · Pro"
             onPress={() =>
-              void run(async () => {
+              !pro ? showPricing() : void run(async () => {
                 await delivery({ action: "test-email" });
                 toast(
                   "Brevo accepted the sample recap. Check your account inbox.",

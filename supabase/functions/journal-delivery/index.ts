@@ -128,7 +128,8 @@ async function reflect(
         { date, input, schema: z.toJSONSchema(DailyReflectionSchema) },
         {
           owner,
-          feature: "generate-insight",
+          feature: "journal-email",
+          validate: DailyReflectionSchema.parse,
           hash: await digest({
             kind: test ? "test-recap-email" : "recap-email",
             date,
@@ -252,7 +253,10 @@ async function runRecaps() {
         const consent = await db.from("journal_cloud_profile").select(
           "recap_email",
         ).eq("owner_id", owner).single();
-        if (!consent.data?.recap_email) return false;
+        if (consent.error) throw consent.error;
+        const access = await db.rpc("has_pro", { p_owner: owner });
+        if (access.error) throw access.error;
+        if (!consent.data?.recap_email || !access.data) return false;
         await email(user.email, owner, date, summary);
         const delivery = await db.from("journal_email_deliveries").update({
           delivered_at: new Date().toISOString(),

@@ -1,3 +1,5 @@
+import { hasPro } from "../core/engine";
+import { showPricing } from "./Pricing";
 import { FeedbackToast } from "./FeedbackToast";
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, Switch, View } from "react-native";
@@ -30,6 +32,7 @@ const noHabitRecords: HabitRecord[] = [];
 export function JournalInsights() {
   const c = useJournalColors();
   const owner = useDaywriteStore((state) => state.data.ownerId);
+  const pro = useDaywriteStore((state) => hasPro(state.entitlement));
   const preferences = useDaywriteStore((state) => state.data.preferences);
   const today = useJournalToday(preferences.timezone);
   const journal = useJournal();
@@ -138,12 +141,13 @@ export function JournalInsights() {
                 style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
               >
                 <JListText style={{ flex: 1, fontFamily: "Nunito_700Bold" }}>
-                  Automatic daily AI reflections
+                  Automatic daily AI reflections · Pro
                 </JListText>
                 <Switch
                   accessibilityLabel="Automatic daily AI reflections"
-                  value={recapsEnabled(preferences.journalSummaryConsent)}
+                  value={pro && recapsEnabled(preferences.journalSummaryConsent)}
                   onValueChange={(value) => {
+                    if (!pro) return showPricing();
                     void useDaywriteStore
                       .getState()
                       .updatePreferences({ journalSummaryConsent: value })
@@ -197,7 +201,7 @@ export function JournalInsights() {
             {!days.length && (
               <JListText>
                 Save your first moment to begin. A daily recap becomes available
-                after that day ends.
+                with Pro after that day ends.
               </JListText>
             )}
             {days.map(({ day, daily, summary }) => {
@@ -259,10 +263,11 @@ export function JournalInsights() {
                   label={
                     journal.summarizing === date
                       ? "Reflecting…"
-                      : "Reflect on this day with AI"
+                      : pro ? "Reflect on this day with AI" : "Explore Pro for daily recaps"
                   }
                   disabled={!!journal.summarizing}
                   onPress={() => {
+                    if (!pro) { setDate(null); showPricing(); return; }
                     void generateDailySummary(owner, date);
                   }}
                 />

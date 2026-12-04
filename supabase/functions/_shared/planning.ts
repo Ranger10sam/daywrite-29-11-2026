@@ -104,7 +104,7 @@ const intakeDraft = z.object({
   time: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
 });
 
-export async function providerJson(system: string, input: unknown, billing?:{owner:string;feature:string;hash:string}): Promise<unknown> {
+export async function providerJson(system: string, input: unknown, billing?:{owner:string;feature:string;hash:string;validate?:(value:unknown)=>unknown}): Promise<unknown> {
   const base = new URL(Deno.env.get('AI_API_BASE_URL')||'https://api.openai.com/v1');
   if (base.protocol !== 'https:') throw new HttpError(503, 'The AI provider requires HTTPS.');
   const apiKey = Deno.env.get('OPENAI_API_KEY') || Deno.env.get('AI_API_KEY');
@@ -115,7 +115,20 @@ export async function providerJson(system: string, input: unknown, billing?:{own
   const bytes=new TextEncoder().encode(body).length;
   if(bytes>90000)throw new HttpError(413,'This AI context is too large. Choose a specific goal or use manual entry. Your draft is safe.');
   // UTF-8 bytes are a conservative input-token upper bound; reserve output plus framing too.
-  if(billing)await reserve(billing.feature,billing.owner,billing.hash,bytes+4096+512);
+  let reservation: string | undefined;
+  if (billing?.feature.startsWith('journal-')) {
+    const { data, error } = await adminClient().rpc('reserve_journal_ai', {
+      p_owner: billing.owner, p_feature: billing.feature, p_hash: billing.hash,
+      p_tokens: bytes+4096+512, p_global_budget: Number(Deno.env.get('AI_DAILY_TOKEN_BUDGET') ?? '120000'),
+    });
+    if (error || !data) {
+      const code = error?.message;
+      if (code === 'JOURNAL_PRO_REQUIRED') throw new HttpError(403, code);
+      if (['JOURNAL_DAY_LIMIT','JOURNAL_WEEK_LIMIT','JOURNAL_RECAP_LIMIT','JOURNAL_CAPACITY'].includes(code ?? '')) throw new HttpError(429, code!);
+      throw new HttpError(503, 'Usage controls are unavailable.');
+    }
+    reservation = data;
+  } else if(billing)await reserve(billing.feature,billing.owner,billing.hash,bytes+4096+512);
   const timer = setTimeout(() => controller.abort(), 30000);
   try {
     const response = await fetch(`${base.toString().replace(/\/$/, '')}/chat/completions`, {
@@ -138,8 +151,10 @@ export async function providerJson(system: string, input: unknown, billing?:{own
     // Bound response bytes before parsing, even when a provider ignores token limits.
     const envelope = z.object({ choices: z.array(z.object({ message: z.object({ content: z.string().max(20000) }) })).min(1).max(4) })
       .parse(await readJson(new Request('https://internal.invalid', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: response.body }), 65536));
-    return JSON.parse(envelope.choices[0].message.content);
+    const value = JSON.parse(envelope.choices[0].message.content);
+    return billing?.validate ? billing.validate(value) : value;
   } catch (error) {
+    if (reservation) await adminClient().rpc('release_journal_ai', {reservation});
     if (error instanceof HttpError) throw error;
     if (controller.signal.aborted) throw new HttpError(504,'AI_TIMEOUT: Retry shortly.');
     console.error(JSON.stringify({event:'ai_response_failed',type:error instanceof Error?error.name:'unknown'}));

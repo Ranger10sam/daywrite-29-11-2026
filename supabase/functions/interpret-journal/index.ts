@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  adminClient,
   authenticated,
   handler,
   HttpError,
@@ -34,6 +35,11 @@ Deno.serve(
   handler(async (request) => {
     const { user } = await authenticated(request);
     const body = await readJson(request, 80000);
+    if (z.object({ mode: z.literal("allowance") }).strict().safeParse(body).success) {
+      const {data,error} = await adminClient().rpc("journal_moment_allowance",{p_owner:user.id}).single();
+      if (error || !data) throw new HttpError(503,"Could not read reflection allowance.");
+      return data;
+    }
     if (Deno.env.get("AI_PROVIDER") !== "remote") {
       throw new HttpError(
         503,
@@ -54,7 +60,8 @@ Deno.serve(
           { ...input, schema: z.toJSONSchema(HabitEnhancementSchema) },
           {
             owner: user.id,
-            feature: "plan-journey",
+            feature: "journal-moment",
+            validate: HabitEnhancementSchema.parse,
             hash: await digest(input),
           },
         ),
@@ -67,7 +74,12 @@ Deno.serve(
         { ...input, schema: z.toJSONSchema(JournalAIResponseSchema) },
         {
           owner: user.id,
-          feature: "plan-journey",
+          feature: "journal-moment",
+          validate(value) {
+            const result = JournalAIResponseSchema.parse(value);
+            if (!result.relevant) throw new HttpError(422, "JOURNAL_OFF_TOPIC: Write about your own day, feelings or experiences.");
+            return result;
+          },
           hash: await digest({ kind: "journal", ...input }),
         },
       ),

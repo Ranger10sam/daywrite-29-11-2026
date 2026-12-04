@@ -1,11 +1,13 @@
 import { FeedbackToast } from "./FeedbackToast";
-import { ZodError } from "zod";
+import { z, ZodError } from "zod";
 import { useEffect, useRef, useState } from "react";
 import { AppState, Pressable, View, TextInput } from "react-native";
-import { uuid } from "../core/engine";
+import { hasPro, uuid } from "../core/engine";
 import { startVoice, cancelVoice, stopVoice } from "../services/voice";
 import { usePersistentDraft } from "../hooks/usePersistentDraft";
 import { useDaywriteStore } from "../store/useDaywriteStore";
+import { invokeAuthenticated } from "../services/api";
+import { showPricing } from "./Pricing";
 import { reflect } from "./service";
 import { companionContext, groundedCompanion } from "./companion";
 import type { CompanionResponse } from "./companionModel";
@@ -54,6 +56,7 @@ export function JournalEditor({
   const [entryId] = useState(() => uuid());
   const c = useJournalColors();
 
+  const pro = useDaywriteStore((state) => hasPro(state.entitlement));
   const preferences = useDaywriteStore((state) => state.data.preferences);
   const entries = useJournal((s) => s.entries);
   const habitRecords = useJournal((s) => s.habitRecords);
@@ -105,6 +108,24 @@ export function JournalEditor({
   const [busy, setBusy] = useState(false);
   const [listening, setListening] = useState(false);
   const [error, setError] = useState("");
+  const [allowance, setAllowance] = useState<{ owner: string; paid: boolean; remaining: number; resets_at: string } | null>(null);
+  useEffect(() => {
+    let active = true;
+    if (!busy && process.env.EXPO_PUBLIC_AI_MODE === "remote") {
+      void invokeAuthenticated("interpret-journal", { mode: "allowance" }, z.object({
+        paid: z.boolean(), remaining: z.number().int().nonnegative(), resets_at: z.string(),
+      }), owner).then((result) => { if (active) setAllowance({ ...result, owner }); }).catch(() => {});
+    }
+    return () => { active = false; };
+  }, [owner, busy, pro, today]);
+  useEffect(() => {
+    if (!allowance) return;
+    const delay = Date.parse(allowance.resets_at) - Date.now();
+    const timer = setTimeout(() => setAllowance(null), Math.max(0, delay));
+    return () => clearTimeout(timer);
+  }, [allowance]);
+  const currentAllowance = allowance?.owner === owner && allowance.paid === pro ? allowance : null;
+  const outOfFreeReflections = currentAllowance?.remaining === 0 && !currentAllowance.paid;
   const [moodCheck, setMoodCheck] = useState<string | null>(null);
   const [grace, setGrace] = useState<number>();
   const alive = useRef(true);
@@ -375,15 +396,15 @@ export function JournalEditor({
                   }}
                 />
                 <JListText style={{ fontSize: 12, color: c.muted }}>
-                  AI uses this entry, selected tags and recent AI-assisted
-                  context; you review before saving.
+                  {currentAllowance ? `${currentAllowance.remaining} of ${currentAllowance.paid ? "5 reflections left today" : "3 reflections left this week"}.` : pro ? "Pro · 5 AI moment reflections per day." : "Free · 3 AI moment reflections per week with sign-in."} AI uses this moment, its tags and recent context. Private saves are unlimited.
                 </JListText>
                 <View style={s.pair}>
                   <View style={s.half}>
                     <JAction
-                      label={busy ? "Reflecting…" : "Reflect with AI"}
-                      disabled={busy || listening || !draft.text.trim()}
+                      label={busy ? "Reflecting…" : outOfFreeReflections ? "Explore Pro" : currentAllowance?.remaining === 0 ? "Renews at 00:00 UTC" : "Reflect with AI"}
+                      disabled={busy || listening || (!outOfFreeReflections && (!draft.text.trim() || currentAllowance?.remaining === 0))}
                       onPress={() => {
+                        if (outOfFreeReflections) { onClose(); showPricing(); return; }
                         void task(async () => {
                           const result = await reflect(
                             draft.text,

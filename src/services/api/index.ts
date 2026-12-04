@@ -38,6 +38,11 @@ export async function invokeAuthenticated<T>(
       const context = (error as { context?: Response }).context;
       if (context && typeof context.clone === "function") {
         const messages: Record<string, string> = {
+          JOURNAL_WEEK_LIMIT: "You’ve used your 3 free moment reflections this week. They renew Monday at 00:00 UTC. Save privately now, or explore Pro for 5 a day.",
+          JOURNAL_DAY_LIMIT: "You’ve used today’s 5 Pro moment reflections. They renew at 00:00 UTC. You can still save this moment privately.",
+          JOURNAL_RECAP_LIMIT: "Your free weekly recap has been used. The next one is available Monday at 00:00 UTC. Your saved recaps are still available.",
+          JOURNAL_PRO_REQUIRED: "This reflection requires Daywrite Pro. Your moments and habit history remain available.",
+          JOURNAL_CAPACITY: "AI is at capacity today. Your draft is safe and you can save privately.",
           JOURNAL_OFF_TOPIC:
             "This space is for your own life reflections. Write about what happened or how you feel; your draft is safe.",
           AI_API_KEY_MISSING: "The server OpenAI API key is missing.",
