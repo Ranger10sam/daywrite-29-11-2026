@@ -2,5 +2,7 @@
   <string name="daywrite_today_description">Today’s journal moment count.</string>
   <string name="daywrite_journey_description">Today’s scheduled habits and completions.</string>
   <string name="daywrite_overview_description">Today’s moments and habit progress.</string>
-  <string name="daywrite_pro_description">Journal activity over the last seven days with Daywrite Pro.</string>
+  <string name="daywrite_pro_description">Mood check-ins by emotion over the last seven days with Daywrite Pro.</string>
+  <string name="daywrite_quote_description">A short reflection prompt that changes each day.</string>
+  <string name="daywrite_rhythm_description">Daily habit completion over the last seven days with Daywrite Pro.</string>
 </resources>

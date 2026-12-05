@@ -65,31 +65,3 @@ it("shows only allowlisted AI diagnostics, never arbitrary backend error text", 
  fake.invoke.mockResolvedValueOnce({data:null,error:{context:new Response(JSON.stringify({error:"private prompt or token"}),{status:503})}} as never);
  await expect(invokeAuthenticated("interpret-update",{},z.object({ok:z.boolean()}))).rejects.toThrow("HTTP 503");
 });
-
-it("reports only provider token counts during an E2E reflection", async () => {
-  vi.stubGlobal("__DEV__", true);
-  vi.stubEnv("EXPO_PUBLIC_E2E_TOKEN_USAGE", "true");
-  const log = vi.spyOn(console, "info").mockImplementation(() => {});
-  try {
-    const response = new Response(null, { headers: {
-      "x-daywrite-usage": JSON.stringify({
-        prompt_tokens: 40, completion_tokens: 12, total_tokens: 52,
-        prompt_tokens_details: { cached_tokens: 10 }, privateDetail: "private metadata",
-      }),
-    } });
-    fake.invoke.mockResolvedValue({ data: { ok: true }, error: null, response } as never);
-    await invokeAuthenticated("interpret-journal", { text: "private entry" }, z.object({ ok: z.boolean() }));
-    expect(fake.invoke.mock.calls[0]?.[1]).toMatchObject({ headers: { "x-daywrite-usage": "1" } });
-    expect(log.mock.calls).toEqual([["[Daywrite AI usage]", JSON.stringify({
-      feature: "moment", status: 200, tokens: { input: 40, output: 12, total: 52, cachedInput: 10 },
-    })]]);
-    await invokeAuthenticated("interpret-journal", { mode: "allowance" }, z.object({ ok: z.boolean() }));
-    vi.stubGlobal("__DEV__", false);
-    await invokeAuthenticated("summarize-journal", { mode: "week" }, z.object({ ok: z.boolean() }));
-    expect(log).toHaveBeenCalledTimes(1);
-  } finally {
-    log.mockRestore();
-    vi.unstubAllGlobals();
-    vi.unstubAllEnvs();
-  }
-});

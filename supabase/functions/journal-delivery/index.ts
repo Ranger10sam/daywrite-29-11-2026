@@ -1,6 +1,4 @@
-import { loadTestWeek, seedWeek } from "./test-week.ts";
 import { sendBrandedEmail } from "../_shared/branded-email.ts";
-import { weeklyReflection } from "../_shared/weekly-reflection.ts";
 import { z } from "zod";
 import {
   adminClient,
@@ -12,11 +10,10 @@ import {
 } from "../_shared/http.ts";
 import { googleAccessToken } from "../_shared/google-play.ts";
 
-import { digest, providerJson, providerUsage } from "../_shared/planning.ts";
+import { digest, providerJson } from "../_shared/planning.ts";
 import {
   DailyReflectionSchema,
   EntrySchema,
-  JournalRequestSchema,
 } from "../../../src/journal/model.ts";
 
 const requestSchema = z.discriminatedUnion("action", [
@@ -33,22 +30,12 @@ const requestSchema = z.discriminatedUnion("action", [
     token: z.string().min(20).max(4096),
   }),
   z.object({ action: z.literal("run") }),
-  z.object({
-    action: z.enum([
-      "seed-week",
-      "test-push",
-      "test-email",
-      "test-weekly-email",
-    ]),
-    localDate: z.iso.date().optional(),
-    timezone: JournalRequestSchema.shape.timezone.optional(),
-  }),
 ]);
 
 async function push(
   owner: string,
   destination:
-    | { kind: "reflection"; id: string; date: string; test?: boolean }
+    | { kind: "reflection"; id: string; date: string }
     | { kind: "upgrade" },
 ) {
   const db = adminClient();
@@ -89,17 +76,13 @@ async function push(
                   "Want to revisit your day? Explore automatic evening reflections with Pro.",
               }
               : {
-                title: destination.test
-                  ? "Daywrite · Test reflection"
-                  : "Your daily reflection is ready",
+                title: "Your daily reflection is ready",
                 body: `Open your reflection for ${destination.date}.`,
               },
             android: {
               priority: "HIGH",
               // FCM can hold the notification until the device reconnects.
-              ttl: destination.kind === "upgrade" || destination.test
-                ? "3600s"
-                : "86400s",
+              ttl: destination.kind === "upgrade" ? "3600s" : "86400s",
               notification: {
                 channel_id: "daywrite-gentle",
                 sound: "default",
@@ -144,9 +127,7 @@ async function reflect(
   owner: string,
   date: string,
   entries: { text: string; mood: string | null }[],
-  test = false,
   feature = "journal-email",
-  reportUsage?: (raw: unknown, model: string) => void,
 ) {
   if (Deno.env.get("AI_PROVIDER") !== "remote") {
     throw new HttpError(503, "Remote AI is unavailable.");
@@ -159,10 +140,9 @@ async function reflect(
         {
           owner,
           feature,
-          reportUsage,
           validate: DailyReflectionSchema.parse,
           hash: await digest({
-            kind: test ? "test-recap-email" : "recap-email",
+            kind: "recap-email",
             date,
             input,
           }),
@@ -207,38 +187,24 @@ async function email(
   owner: string,
   date: string,
   summary: z.infer<typeof DailyReflectionSchema>,
-  test?: { kind: "daily" | "weekly"; evidence: string; usage: string[] },
 ) {
-  const weekly = test?.kind === "weekly";
-  const subject = (test ? "Test · " : "") +
-    (weekly ? "Your weekly reflection" : "Your daily reflection");
   await sendBrandedEmail(
     to,
-    subject,
+    "Your daily reflection",
     date,
     [
-      { label: weekly ? "Your week" : "Your day", text: summary.summary },
-      {
-        label: weekly ? "For the week ahead" : "For tomorrow",
-        text: summary.suggestion,
-      },
-      ...(test
-        ? [{ label: "Journal context", text: test.evidence }, {
-          label: "AI usage · test diagnostics",
-          text: test.usage.join("\n"),
-        }]
-        : []),
+      { label: "Your day", text: summary.summary },
+      { label: "For tomorrow", text: summary.suggestion },
     ],
     "You can change recap email preferences in Daywrite Settings.",
-    owner + ":" + date + ":" +
-      (test ? test.kind + Math.floor(Date.now() / 60000) : "recap"),
+    owner + ":" + date + ":recap",
   );
 }
 async function notifyReflection(
   owner: string,
   date: string,
   reflection: z.infer<typeof DailyReflectionSchema>,
-  kind: "daily" | "email" | "test",
+  kind: "daily" | "email",
 ) {
   const db = adminClient();
   const saved = await db.from("journal_delivered_reflections").insert({
@@ -252,7 +218,6 @@ async function notifyReflection(
     kind: "reflection",
     id: saved.data.id,
     date,
-    test: kind === "test",
   });
 }
 async function subscriptionEmails() {
@@ -373,7 +338,6 @@ async function prepareDailyReflections() {
           owner,
           date,
           pages.map(({ text, mood }) => ({ text, mood })),
-          false,
           "journal-day",
         );
         if (!(await allowed())) return;
@@ -487,97 +451,4 @@ Deno.serve(handler(async (request) => {
     if (error) throw error;
     return { ok: true };
   }
-  if (Deno.env.get("JOURNAL_TEST_TOOLS") !== "true") {
-    throw new HttpError(403, "Server diagnostics are disabled.");
-  }
-  const claimed = await db.rpc("claim_journal_test", {
-    target: user.id,
-    test_kind: input.action,
-  });
-  if (claimed.error) throw claimed.error;
-  if (!claimed.data) throw new HttpError(429, "Wait one minute between tests.");
-  const timezone = input.timezone ?? "UTC";
-  const localDate = input.localDate ??
-    new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(new Date());
-  if (input.action === "seed-week") {
-    await seedWeek(user.id, localDate, timezone);
-    return { ok: true };
-  }
-  const { signals, start, end, lastEntries } = await loadTestWeek(
-    user.id,
-    localDate,
-  );
-  if (!signals.days.length) {
-    throw new HttpError(400, "Generate the test week first.");
-  }
-  if (input.action !== "test-weekly-email" && !lastEntries.length) {
-    throw new HttpError(
-      400,
-      "Add a moment on the last day of the test week first.",
-    );
-  }
-  const dailyEntries = lastEntries.map(({ text, mood }) => ({ text, mood }));
-  if (input.action === "test-push") {
-    await notifyReflection(
-      user.id,
-      end,
-      await reflect(user.id, end, dailyEntries, true, "journal-day"),
-      "test",
-    );
-  } else {
-    if (!user.email || !user.email_confirmed_at) {
-      throw new HttpError(400, "A verified account email is required.");
-    }
-    if (Deno.env.get("AI_PROVIDER") !== "remote") {
-      throw new HttpError(503, "Remote AI is unavailable.");
-    }
-    const usage: string[] = [];
-    const reportUsage = (raw: unknown, model: string) => {
-      const counts = providerUsage.safeParse(raw).data;
-      usage.push(
-        `Call ${usage.length + 1} · ${model} · ${
-          counts
-            ? `input ${counts.prompt_tokens}, output ${counts.completion_tokens}, total ${counts.total_tokens}, cached input ${
-              counts.prompt_tokens_details?.cached_tokens ?? "unreported"
-            }, reasoning ${
-              counts.completion_tokens_details?.reasoning_tokens ?? "unreported"
-            }`
-            : "token counts unavailable"
-        }`,
-      );
-    };
-    const weekly = input.action === "test-weekly-email";
-    const summary = weekly
-      ? await weeklyReflection(user.id, {
-        mode: "week",
-        date: end,
-        timezone,
-        signals,
-      }, reportUsage)
-      : await reflect(
-        user.id,
-        end,
-        dailyEntries,
-        true,
-        "journal-email",
-        reportUsage,
-      );
-    const evidence = weekly
-      ? [
-        `${start} through ${end} · ${
-          signals.days.reduce((n, d) => n + d.pages, 0)
-        } moments`,
-        ...signals.habits.map((h) =>
-          `${h.title}: ${h.done.length}/${h.planned.length} completed`
-        ),
-      ].join("\n")
-      : dailyEntries.map((e) => [e.mood, e.text].filter(Boolean).join(" · "))
-        .join("\n");
-    await email(user.email, user.id, end, summary, {
-      kind: weekly ? "weekly" : "daily",
-      evidence,
-      usage,
-    });
-  }
-  return { ok: true };
 }));

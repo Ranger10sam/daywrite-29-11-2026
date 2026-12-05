@@ -82,4 +82,7 @@ try {
     end $$;
   `);
   console.log('Billing email transitions, retry leases and upgrade claim query passed.');
+  await db.exec(await Deno.readTextFile(new URL('../migrations/202612050002_remove_delivery_test_controls.sql',import.meta.url)));
+  if ((await db.query("select to_regprocedure('public.seed_journal_week(uuid,jsonb,jsonb)') as seed")).rows[0].seed !== null)
+    throw new Error('Sample data seeding is still available.');
 } finally { await db.close(); }

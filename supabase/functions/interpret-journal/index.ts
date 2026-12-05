@@ -6,7 +6,7 @@ import {
   HttpError,
   readJson,
 } from "../_shared/http.ts";
-import { digest, providerJson, usageReporter } from "../_shared/planning.ts";
+import { digest, providerJson } from "../_shared/planning.ts";
 import {
   HabitEnhancementSchema,
   JournalAIResponseSchema,
@@ -32,8 +32,7 @@ Optionally return revisit with a cautious useful connection and 1-3 supporting c
 Do not provide treatment, create anything automatically, or turn the response into a chatbot.`;
 
 Deno.serve(
-  handler(async (request, headers) => {
-    const reportUsage = usageReporter(request, headers);
+  handler(async (request) => {
     const { user } = await authenticated(request);
     const body = await readJson(request, 80000);
     if (z.object({ mode: z.literal("usage") }).strict().safeParse(body).success) {
@@ -67,7 +66,6 @@ Deno.serve(
           { ...input, schema: z.toJSONSchema(HabitEnhancementSchema) },
           {
             owner: user.id,
-          reportUsage,
             feature: "journal-moment",
             validate: HabitEnhancementSchema.parse,
             hash: await digest(input),
@@ -82,7 +80,6 @@ Deno.serve(
         { ...input, schema: z.toJSONSchema(JournalAIResponseSchema) },
         {
           owner: user.id,
-          reportUsage,
           feature: "journal-moment",
           validate(value) {
             const result = JournalAIResponseSchema.parse(value);

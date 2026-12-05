@@ -1,0 +1,11 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_root"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:gravity="center_vertical"
+    android:padding="14dp" android:background="@drawable/daywrite_widget_mint">
+  <TextView android:id="@+id/eyebrow" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="TODAY’S MOMENTS" android:textSize="12sp" android:textColor="@color/daywrite_widget_brand" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:layout_marginBottom="6dp"/>
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="horizontal" android:gravity="center_vertical" android:baselineAligned="false">
+    <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical"><TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="0" android:textSize="37sp" android:textColor="@color/daywrite_widget_text" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" /></LinearLayout>
+    <LinearLayout android:layout_width="0dp" android:layout_weight="1.4" android:layout_height="wrap_content" android:paddingStart="8dp" android:orientation="vertical"><TextView android:id="@+id/detail" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Moments logged" android:textSize="14sp" android:textColor="@color/daywrite_widget_muted" android:fontFamily="sans-serif-medium" android:maxLines="2" android:ellipsize="end" android:includeFontPadding="false" /></LinearLayout>
+  </LinearLayout>
+</LinearLayout>

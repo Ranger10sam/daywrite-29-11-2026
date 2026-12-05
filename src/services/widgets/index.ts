@@ -20,6 +20,8 @@ import { localDate } from "../../core/schedule";
 import { measurableMilestones } from "../../core/measurement";
 import type { Entitlement, Journey, Mission } from "../../core/types";
 
+type EntryMood = NonNullable<Entry["mood"]>;
+
 let snapshotQueue: Promise<unknown> = Promise.resolve();
 let snapshotRevision = 0;
 
@@ -27,6 +29,7 @@ export interface WidgetSnapshot {
   journal?: {
     date: string;
     pages: number;
+    moodsByDay?: Record<string, Partial<Record<EntryMood, number>>>;
     moments: Record<string, number>;
     routine: Record<string, { planned: number; done: number }>;
   };
@@ -68,14 +71,21 @@ export function buildJournalWidget(
 ): WidgetSnapshot {
   const moments: Record<string, number> = {};
   const since = shiftDay(date, -6);
+  const pro = hasPro(entitlement);
+  const moodsByDay: Record<string, Partial<Record<EntryMood, number>>> = {};
   const owned = entries.filter((e) => e.ownerId === owner);
   for (const entry of owned)
-    if (entry.date >= since && entry.date <= date)
+    if (entry.date >= since && entry.date <= date) {
       moments[entry.date] = (moments[entry.date] ?? 0) + 1;
+      if (pro && entry.mood) {
+        const counts = (moodsByDay[entry.date] ??= {});
+        counts[entry.mood] = (counts[entry.mood] ?? 0) + 1;
+      }
+    }
   const habits = habitDefinitions(owned, records, owner);
   const routine: Record<string, { planned: number; done: number }> = {};
   // Cache upcoming schedules so the launcher can roll over while Daywrite is closed.
-  for (let offset = 0; offset < 8; offset++) {
+  for (let offset = pro ? -6 : 0; offset < 8; offset++) {
     const day = shiftDay(date, offset);
     let planned = 0,
       done = 0;
@@ -97,13 +107,14 @@ export function buildJournalWidget(
     timezone,
     updatedAt: new Date().toISOString(),
     selectedJourneyId: null,
-    pro: hasPro(entitlement),
+    pro,
     proExpiresAt: entitlement.expiresAt,
     journeys: [],
     missions: [],
     journal: {
       date,
       pages: moments[date] ?? 0,
+      ...(pro ? { moodsByDay } : {}),
       moments,
       routine,
     },
@@ -199,8 +210,9 @@ export async function updateWidgetSnapshot(
   const serialized = JSON.stringify(snapshot);
   const task = snapshotQueue.then(async () => {
     if (revision !== snapshotRevision) return false;
-    const { default: native } =
-      await import("../../../modules/daywrite-widgets");
+    const { default: native } = await import(
+      "../../../modules/daywrite-widgets"
+    );
     if (!native) return false;
     await native.updateSnapshot(serialized);
     return true;
@@ -212,8 +224,9 @@ export async function clearWidgetSnapshot(): Promise<void> {
   if (Platform.OS !== "android") return;
   ++snapshotRevision;
   const task = snapshotQueue.then(async () => {
-    const { default: native } =
-      await import("../../../modules/daywrite-widgets");
+    const { default: native } = await import(
+      "../../../modules/daywrite-widgets"
+    );
     await native?.clearSnapshot();
   });
   snapshotQueue = task.catch(() => undefined);

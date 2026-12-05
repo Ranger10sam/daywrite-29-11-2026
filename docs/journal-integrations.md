@@ -12,14 +12,12 @@ The signed-in app backs up mood logs, habit definitions and check-ins to Supabas
 
 Before distributing the Habits build, apply the journal habits migration and redeploy `interpret-journal` and `summarize-journal` with the shared import map. This adds weekly reflections and makes journal AI consider independently managed habits. The weekly reflection in Insights uses a separate opt-in for automatic generation and does not send email.
 
-Set `EXPO_PUBLIC_SHOW_TEST_TOOLS=true` when starting the client and `JOURNAL_TEST_TOOLS=true` in Edge Function secrets during testing. The temporary controls are in **Settings → Cloud & subscriptions**. Turn both flags off when finished. Local notification tests remain under **Settings → Notifications**.
-
-| Test | Setup and expected result |
+| Integration | Setup and expected result |
 | --- | --- |
-| Widget | Install a native Android build containing the widget change. Add a Daywrite widget from the launcher, log a page and tap **Refresh Android widget**. The launcher should show today's page count. |
-| Google Play | Install from the existing Play test track using a license tester. **Check Play plans and entitlement** reads offers and server entitlement. **Show subscription options** opens the real Play purchase flow when an offer is chosen. **Restore purchases** verifies an existing purchase against the signed-in account. |
-| Cloud notification | Build with the matching Firebase Android config. Set server-only `FCM_PROJECT_ID` and `FCM_SERVICE_ACCOUNT_BASE64` for an account allowed to send FCM messages. Tap **Enable on this device** before **Test cloud notification**. Check the system notification shade with Daywrite in the background. For the reconnect check, trigger a push from a second signed-in device while the test Android device is offline, then reconnect it without reopening Daywrite. FCM holds test messages for one hour and recap pushes for one day. Android notification permission and the Gentle reminders channel must be enabled. |
-| Recap email | Configure the existing OpenAI and Brevo sender secrets. **Test AI recap email** summarizes a sample page and emails the signed-in, verified address. Check the inbox. |
+| Widgets | Install a native Android build. Add the free widgets and record a moment or complete a habit to verify automatic refresh. Check both weekly charts with an active Pro subscription, and verify that free accounts see the upgrade card. |
+| Google Play | Use a Play test-track install and a license tester. Open subscription options from Settings and use Restore purchases to verify an existing subscription. |
+| Cloud push | Enable Cloud notifications on an Android device with matching Firebase credentials. Enable automatic daily reflections on a Pro account and log a moment. Tap the next daily reflection notification and check that the dated reflection opens. |
+| Recap email | Enable the Pro daily recap email and verify receipt at the account’s verified address after the journal day ends. |
 
 To run real day-end delivery, generate a separate random `JOURNAL_CRON_SECRET` and set it on the Edge Function. Store the same value under `journal_cron_secret` and the project URL under `project_url` in Supabase Vault. Create a Supabase Cron SQL job after enabling Cron and `pg_net`:
 

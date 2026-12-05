@@ -13,7 +13,6 @@ export async function weeklyReflection(
     timezone: string;
     signals: z.infer<typeof WeeklySignalsSchema>;
   },
-  reportUsage?: (raw: unknown, model: string) => void,
 ) {
   const eligible = input.signals.habits.filter((habit) =>
     habit.planned.length >= 3 && habit.done.length >= 2
@@ -28,7 +27,6 @@ export async function weeklyReflection(
       },
       {
         owner,
-        reportUsage,
         feature: "journal-week",
         validate: WeeklyReflectionSchema.parse,
         hash: await digest({ kind: "weekly-journal-v1", ...input }),

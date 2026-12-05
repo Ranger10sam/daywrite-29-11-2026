@@ -9,8 +9,7 @@
       "environment": "development",
       "env": {
         "EXPO_PUBLIC_DEV_AUTH_ENABLED": "true",
-        "EXPO_PUBLIC_AI_MODE": "remote",
-        "EXPO_PUBLIC_SHOW_TEST_TOOLS": "true"
+        "EXPO_PUBLIC_AI_MODE": "remote"
       }
     },
     "play-test": {
@@ -18,8 +17,7 @@
       "environment": "preview",
       "env": {
         "EXPO_PUBLIC_DEV_AUTH_ENABLED": "true",
-        "EXPO_PUBLIC_AI_MODE": "remote",
-        "EXPO_PUBLIC_SHOW_TEST_TOOLS": "true"
+        "EXPO_PUBLIC_AI_MODE": "remote"
       }
     },
     "development": {
@@ -39,8 +37,7 @@
       "environment": "production",
       "env": {
         "EXPO_PUBLIC_DEV_AUTH_ENABLED": "true",
-        "EXPO_PUBLIC_AI_MODE": "remote",
-        "EXPO_PUBLIC_SHOW_TEST_TOOLS": "false"
+        "EXPO_PUBLIC_AI_MODE": "remote"
       },
       "autoIncrement": true,
       "android": {

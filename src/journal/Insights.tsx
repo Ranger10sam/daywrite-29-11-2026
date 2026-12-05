@@ -1,3 +1,4 @@
+import { router, useLocalSearchParams } from "expo-router";
 import { hasPro } from "../core/engine";
 import { showPricing } from "./Pricing";
 import { FeedbackToast } from "./FeedbackToast";
@@ -46,7 +47,12 @@ export function JournalInsights() {
   const [entry, setEntry] = useState<Entry | null>(null);
   const [period, setPeriod] = useState<"Weekly" | "Daily">("Weekly");
   const [dailyDate, setDailyDate] = useState("");
-  const [lens, setLens] = useState<"moods" | "habits">("moods");
+  const { lens: requestedLens } = useLocalSearchParams<{ lens?: string }>();
+  const [localLens, setLens] = useState<"moods" | "habits">("moods");
+  const lens =
+    requestedLens === "habits" || requestedLens === "moods"
+      ? requestedLens
+      : localLens;
   const [proposedSchedule, setProposedSchedule] = useState<{
     habitId: string;
     weekdays: number[];
@@ -94,7 +100,13 @@ export function JournalInsights() {
   };
   return (
     <JournalScreen title="A little perspective.">
-      <JournalLens value={lens} onChange={setLens} />
+      <JournalLens
+        value={lens}
+        onChange={(next) => {
+          if (requestedLens) router.setParams({ lens: undefined });
+          setLens(next);
+        }}
+      />
       {lens === "habits" ? (
         <HabitsPanel
           mode="insights"

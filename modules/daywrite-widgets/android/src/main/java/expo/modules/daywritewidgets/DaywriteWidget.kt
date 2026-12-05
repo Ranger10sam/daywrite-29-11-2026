@@ -6,18 +6,57 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.net.Uri
+import android.util.TypedValue
+import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONObject
-import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import kotlin.math.roundToInt
+import java.time.format.TextStyle
+import java.util.Locale
 
-open class DaywriteWidget(private val kind: String) : AppWidgetProvider() {
+enum class WidgetFace(val layout: Int, val link: String, val pro: Boolean = false) {
+  MOMENTS(R.layout.daywrite_widget_moments, "daywrite://logs"),
+  ROUTINE(R.layout.daywrite_widget_routine, "daywrite:///?lens=habits"),
+  OVERVIEW(R.layout.daywrite_widget_overview, "daywrite://"),
+  QUOTE(R.layout.daywrite_widget_quote, "daywrite://"),
+  MOODS(R.layout.daywrite_widget_moods, "daywrite://insights?lens=moods", true),
+  RHYTHM(R.layout.daywrite_widget_rhythm, "daywrite://insights?lens=habits", true)
+}
+
+open class DaywriteWidget(private val face: WidgetFace) : AppWidgetProvider() {
   override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-    ids.forEach { id -> render(context, manager, id) }
+    val saved = context.getSharedPreferences("daywrite_widgets", 0).getString("snapshot", null)
+    val snapshot = runCatching { JSONObject(saved ?: "{}") }.getOrDefault(JSONObject())
+    val zone = runCatching { ZoneId.of(snapshot.optString("timezone")) }.getOrDefault(ZoneId.systemDefault())
+    val today = LocalDate.now(zone)
+    val journal = snapshot.optJSONObject("journal")
+    val entitled = snapshot.optBoolean("pro") && runCatching {
+      Instant.parse(snapshot.optString("proExpiresAt")).isAfter(Instant.now())
+    }.getOrDefault(false)
+
+    ids.forEach { id ->
+      val locked = face.pro && !entitled
+      val views = RemoteViews(context.packageName, if (locked) R.layout.daywrite_widget_locked else face.layout)
+      if (locked) views.setTextViewText(R.id.title, if (face == WidgetFace.MOODS) "Mood Mix" else "Habit Rhythm")
+      else bind(context, views, today, journal)
+
+      val link = if (locked) "daywrite://profile?upgrade=widgets" else face.link
+      val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link)).apply {
+        setPackage(context.packageName)
+        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+      }
+      val pending = PendingIntent.getActivity(context, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+      views.setOnClickPendingIntent(R.id.widget_root, pending)
+      manager.updateAppWidget(id, views)
+    }
   }
 
   override fun onReceive(context: Context, intent: Intent) {
@@ -28,142 +67,150 @@ open class DaywriteWidget(private val kind: String) : AppWidgetProvider() {
     }
   }
 
-  private fun render(context: Context, manager: AppWidgetManager, id: Int) {
-    val snapshot = runCatching { JSONObject(context.getSharedPreferences("daywrite_widgets", 0).getString("snapshot", "{}") ?: "{}") }.getOrDefault(JSONObject())
-    val zone = runCatching { ZoneId.of(snapshot.optString("timezone", ZoneId.systemDefault().id)) }.getOrDefault(ZoneId.systemDefault())
-    val today = LocalDate.now(zone).toString()
-    val all = snapshot.optJSONArray("missions")
-    val todayMissions = (0 until (all?.length() ?: 0)).mapNotNull { all?.optJSONObject(it) }.filter { it.optString("date") == today }
-    val completed = todayMissions.count { it.optString("status") == "completed" }
-    val remaining = todayMissions.filter { it.optString("status") in listOf("scheduled", "partial", "in_progress") }
-    val selectedId = snapshot.optString("selectedJourneyId")
-    val journeys = snapshot.optJSONArray("journeys")
-    val journey = (0 until (journeys?.length() ?: 0)).mapNotNull { journeys?.optJSONObject(it) }.firstOrNull { it.optString("id") == selectedId }
-      ?: journeys?.optJSONObject(0)
-    val entitled = snapshot.optBoolean("pro", false) && runCatching { Instant.parse(snapshot.optString("proExpiresAt")).isAfter(Instant.now()) }.getOrDefault(false)
-    val pro = kind == "pro" && entitled
-    val views = RemoteViews(context.packageName, R.layout.daywrite_widget)
-    views.setTextViewText(R.id.brand, if (pro) "DAYWRITE · PRO" else "DAYWRITE")
-    var link = "daywrite://calendar"
-    var progress = 0
-    if (!snapshot.has("journal") && snapshot.length() > 0) when (kind) {
-      "journey" -> {
-        val current = journey?.optDouble("currentValue", 0.0) ?: 0.0
-        val target = journey?.optDouble("targetValue", 0.0) ?: 0.0
-        progress = if (target > 0) ((current / target) * 100).roundToInt().coerceIn(0, 100) else 0
-        if (journey?.has("progressPercent") == true) progress = journey.optDouble("progressPercent").roundToInt().coerceIn(0, 100)
-        views.setTextViewText(R.id.eyebrow, "YOUR JOURNEY")
-        views.setTextViewText(R.id.title, journey?.optString("title") ?: "Your next chapter awaits")
-        val number = NumberFormat.getNumberInstance().apply { maximumFractionDigits = 2 }
-        views.setTextViewText(R.id.detail, if (journey != null) "${number.format(current)} / ${number.format(target)} ${journey.optString("unit")} · $progress%\n${journey.optString("nextMilestone", "One step at a time")}" else "Create a journey in Daywrite to see your progress here.")
-        if (journey != null) link = journey.optString("url", "daywrite://journey/${journey.optString("id")}")
+  private fun bind(context: Context, views: RemoteViews, today: LocalDate, journal: JSONObject?) {
+    val date = today.toString()
+    val moments = journal?.optJSONObject("moments")?.optInt(date) ?: 0
+    val routine = journal?.optJSONObject("routine")
+    val todayRoutine = routine?.optJSONObject(date)
+    val planned = todayRoutine?.optInt("planned") ?: 0
+    val done = todayRoutine?.optInt("done") ?: 0
+    val week = (6L downTo 0L).map(today::minusDays)
+    when (face) {
+      WidgetFace.MOMENTS -> {
+        views.setTextViewText(R.id.title, moments.toString())
+        views.setTextViewTextSize(R.id.title, TypedValue.COMPLEX_UNIT_SP, if (moments < 10) 37f else if (moments < 100) 30f else 20f)
+        views.setTextViewText(R.id.detail, when (moments) {
+          0 -> "Room for a moment"
+          1 -> "Moment logged"
+          else -> "Moments logged"
+        })
       }
-      "overview" -> {
-        views.setTextViewText(R.id.eyebrow, "TODAY, AT YOUR PACE")
-        views.setTextViewText(R.id.title, "$completed of ${todayMissions.size} steps complete")
-        views.setTextViewText(R.id.detail, if (todayMissions.isEmpty()) "A little space to rest. See your upcoming steps in Daywrite." else "${remaining.size} remaining · Your completed work stays with you.")
-        progress = if (todayMissions.isNotEmpty()) completed * 100 / todayMissions.size else 0
-        if (snapshot.has("companionSummary")) {
-          views.setTextViewText(R.id.title, "Your work counts")
-          views.setTextViewText(R.id.detail, snapshot.optString("companionSummary"))
-          link = "daywrite://"
+      WidgetFace.ROUTINE -> {
+        views.setTextViewText(R.id.title, if (planned == 0) "No habits due today" else "$done of $planned complete")
+        views.setViewVisibility(R.id.progress, if (planned == 0) View.GONE else View.VISIBLE)
+        views.setProgressBar(R.id.progress, planned.coerceAtLeast(1), done, false)
+        views.setTextViewText(R.id.detail, when {
+          planned == 0 -> "Open your routine"
+          done == planned -> "Today’s routine is complete"
+          else -> "${planned - done} left today"
+        })
+      }
+      WidgetFace.OVERVIEW -> {
+        views.setTextViewText(R.id.title, moments.toString())
+        views.setTextViewText(R.id.detail, if (planned == 0) "–" else "$done/$planned")
+      }
+      WidgetFace.QUOTE -> views.setTextViewText(R.id.title, quotes[Math.floorMod(today.toEpochDay(), quotes.size.toLong()).toInt()])
+      WidgetFace.MOODS -> {
+        val daily = journal?.optJSONObject("moodsByDay")
+        val bars = moods.map { mood ->
+          val count = week.sumOf { daily?.optJSONObject(it.toString())?.optInt(mood.label.lowercase(Locale.ROOT)) ?: 0 }
+          Bar(mood.label, count.toString(), count, mood.color)
         }
+        views.setTextViewText(R.id.title, if (bars.all { it.value == 0 }) "No mood check-ins this week" else "Last seven days")
+        drawChart(context, views, bars, bars.maxOf { it.value })
       }
-      "pro" -> {
-        views.setTextViewText(R.id.eyebrow, if (entitled) "ONE DAY CLOSER" else "DAYWRITE PRO COMPACT")
-        views.setTextViewText(R.id.title, if (entitled) "$completed steps forward today" else "A little more possibility")
-        views.setTextViewText(R.id.detail, if (entitled) (remaining.firstOrNull()?.optString("title") ?: "Your next meaningful step starts in Daywrite.") else "Open Daywrite to view Pro themes and subscription options.")
-        if (!entitled) link = "daywrite://subscription"
-        progress = if (todayMissions.isNotEmpty()) completed * 100 / todayMissions.size else 0
-      }
-      else -> {
-        val next = remaining.firstOrNull()
-        views.setTextViewText(R.id.eyebrow, "TODAY'S MISSION")
-        views.setTextViewText(R.id.title, next?.optString("title") ?: if (todayMissions.isEmpty()) "Room to breathe" else "Your work counts")
-        views.setTextViewText(R.id.detail, if (next != null) "${next.optInt("minutes")} minutes · ${next.optString("journeyTitle")}\nTap to take your next small step." else "Open Daywrite to plan what comes next. One day closer, your way.")
-        if (next != null) link = "daywrite://mission/${next.optString("id")}"
-        else if (snapshot.has("guidance")) {
-          val guidance = snapshot.getJSONObject("guidance")
-          views.setTextViewText(R.id.eyebrow, "A SUGGESTED NEXT STEP")
-          views.setTextViewText(R.id.title, guidance.optString("title"))
-          views.setTextViewText(R.id.detail, "${guidance.optInt("minutes")} minutes if it fits today. Tap to review.")
-          link = guidance.optString("url", "daywrite://")
+      WidgetFace.RHYTHM -> {
+        val bars = week.map { day ->
+          val item = routine?.optJSONObject(day.toString())
+          val total = item?.optInt("planned") ?: 0
+          val complete = item?.optInt("done") ?: 0
+          val percent = if (total == 0) 0 else complete * 100 / total
+          Bar(day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()).take(4),
+            if (total == 0) "–" else "$complete/$total", percent, if (percent == 100) "#83B69B" else "#E6A584")
         }
-        progress = if (todayMissions.isNotEmpty()) completed * 100 / todayMissions.size else 0
+        views.setTextViewText(R.id.title, if (bars.all { it.caption == "–" }) "No habits scheduled this week" else "Completed / scheduled")
+        drawChart(context, views, bars, 100, trend = true)
       }
     }
-    val journal = snapshot.optJSONObject("journal")
-    if (journal != null || snapshot.length() == 0) {
-      val counts = journal?.optJSONObject("moments")
-      val moments = counts?.optInt(today) ?: if (journal?.optString("date") == today) journal.optInt("pages") else 0
-      val routine = journal?.optJSONObject("routine")?.optJSONObject(today)
-      val planned = routine?.optInt("planned") ?: 0
-      val done = routine?.optInt("done") ?: 0
-      val day = LocalDate.parse(today)
-      val daysLogged = (0L..6L).count { (counts?.optInt(day.minusDays(it).toString()) ?: 0) > 0 }
-      link = "daywrite://"
-      if (pro) {
-        val cells = intArrayOf(R.id.activity_day_0, R.id.activity_day_1, R.id.activity_day_2, R.id.activity_day_3, R.id.activity_day_4, R.id.activity_day_5, R.id.activity_day_6)
-        views.setViewVisibility(R.id.week_activity, android.view.View.VISIBLE)
-        cells.forEachIndexed { index, cell ->
-          val date = day.minusDays((6-index).toLong()).toString()
-          val count = counts?.optInt(date) ?: 0
-          val color = if (count > 0) "#478762" else "#D8D6CF"
-          views.setInt(cell, "setBackgroundColor", android.graphics.Color.parseColor(color))
-          views.setContentDescription(cell, "$date: $count moments")
+  }
+
+  private data class Mood(val label: String, val color: String)
+  private data class Bar(val label: String, val caption: String, val value: Int, val color: String)
+
+  private fun drawChart(context: Context, views: RemoteViews, bars: List<Bar>, max: Int, trend: Boolean = false) {
+    // One small bitmap keeps rounded pills consistent across launcher implementations.
+    val bitmap = Bitmap.createBitmap(560, 210, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      textAlign = Paint.Align.CENTER
+      typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+      textSize = 26f
+    }
+    val track = context.getColor(R.color.daywrite_widget_track)
+    val ink = context.getColor(R.color.daywrite_widget_text)
+    val slot = bitmap.width.toFloat() / bars.size
+    val half = slot * 0.29f
+    fun center(index: Int) = slot * (index + .5f)
+    fun y(bar: Bar) = 166f - bar.value.coerceIn(0, 100) * 1.28f
+    if (trend) {
+      paint.color = track
+      paint.strokeWidth = 2f
+      for (baseline in listOf(38f, 102f, 166f)) canvas.drawLine(center(0), baseline, center(bars.lastIndex), baseline, paint)
+      paint.color = context.getColor(R.color.daywrite_widget_progress)
+      paint.strokeWidth = 5f
+      paint.strokeCap = Paint.Cap.ROUND
+      bars.zipWithNext().forEachIndexed { index, (previous, next) ->
+        if (previous.caption != "–" && next.caption != "–") {
+          canvas.drawLine(center(index), y(previous), center(index + 1), y(next), paint)
+        }
+      }
+    }
+    bars.forEachIndexed { index, bar ->
+      val x = center(index)
+      if (trend) {
+        if (bar.caption != "–") {
+          paint.color = Color.parseColor(bar.color)
+          canvas.drawCircle(x, y(bar), 8f, paint)
         }
       } else {
-        views.setViewVisibility(R.id.week_activity, android.view.View.GONE)
-      }
-      when(kind) {
-        "journey" -> {
-          link = "daywrite:///?lens=habits"
-          views.setTextViewText(R.id.eyebrow, "DAILY ROUTINE")
-          views.setTextViewText(R.id.title, if(routine == null) "Open your routine" else "$done of $planned habits complete")
-          views.setTextViewText(R.id.detail, if(planned == 0) "Open Daywrite to see your habits." else "Tap to review today’s routine.")
-          progress = if(planned == 0) 0 else done * 100 / planned
-        }
-        "overview" -> {
-          views.setTextViewText(R.id.eyebrow, "TODAY AT A GLANCE")
-          views.setTextViewText(R.id.title, "$moments " + if(moments == 1) "moment" else "moments")
-          views.setTextViewText(R.id.detail, if(routine == null) "Open Daywrite to refresh your routine." else "$done of $planned habits complete")
-          progress = if(planned == 0) 0 else done * 100 / planned
-        }
-        "pro" -> {
-          views.setTextViewText(R.id.eyebrow, "WEEK IN REVIEW")
-          views.setTextViewText(R.id.title, if(entitled) "$daysLogged of 7 days journaled" else "Weekly journal activity")
-          views.setTextViewText(R.id.detail, if(entitled) "Tap to explore your insights." else "Available with Daywrite Pro.")
-          link = if(entitled) "daywrite://insights" else "daywrite://profile"
-          progress = if(entitled) daysLogged * 100 / 7 else 0
-        }
-        else -> {
-          views.setTextViewText(R.id.eyebrow, "TODAY’S MOMENTS")
-          views.setTextViewText(R.id.title, if(moments == 0) "A moment for your day" else "$moments " + if(moments == 1) "moment today" else "moments today")
-          views.setTextViewText(R.id.detail, "Tap to open your journal.")
-          progress = if(moments > 0) 100 else 0
+        paint.color = track
+        canvas.drawRoundRect(x - half, 38f, x + half, 166f, half, half, paint)
+        if (bar.value > 0 && max > 0) {
+          paint.color = Color.parseColor(bar.color)
+          val height = (128f * bar.value / max).coerceIn(8f, 128f)
+          canvas.drawRoundRect(x - half, 166f - height, x + half, 166f, half, half, paint)
         }
       }
+      paint.color = ink
+      canvas.drawText(bar.caption, x, 26f, paint)
+      canvas.drawText(bar.label, x, 198f, paint)
     }
-    views.setViewVisibility(R.id.progress, if(pro) android.view.View.GONE else android.view.View.VISIBLE)
-    views.setProgressBar(R.id.progress, 100, progress, false)
-    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link)).apply { setPackage(context.packageName); flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP }
-    val pending = PendingIntent.getActivity(context, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-    views.setOnClickPendingIntent(R.id.widget_root, pending)
-    manager.updateAppWidget(id, views)
+    views.setImageViewBitmap(R.id.chart, bitmap)
+    views.setContentDescription(R.id.chart, bars.joinToString(", ") { "${it.label} ${it.caption}" })
   }
 
   companion object {
+    private val moods = listOf(
+      Mood("Joyful", "#E8AC46"), Mood("Calm", "#7DA896"), Mood("Neutral", "#9695B1"),
+      Mood("Tense", "#DE906D"), Mood("Low", "#B18CA9")
+    )
+    private val quotes = listOf(
+      "Small steps still count.",
+      "Notice one thing that felt good today.",
+      "What would make today a little lighter?",
+      "You can begin again from here.",
+      "Leave yourself room to rest.",
+      "Make space for one thing that matters.",
+      "Take a breath. The day is still yours."
+    )
+
     fun refreshAll(context: Context) {
       val manager = AppWidgetManager.getInstance(context)
-      listOf(TodayMissionWidget::class.java, JourneyProgressWidget::class.java, DailyOverviewWidget::class.java, ProCompactWidget::class.java).forEach { provider ->
-        val component = ComponentName(context, provider)
-        val ids = manager.getAppWidgetIds(component)
-        if (ids.isNotEmpty()) context.sendBroadcast(Intent(context, provider).setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids))
+      listOf(TodayMissionWidget::class.java, JourneyProgressWidget::class.java, DailyOverviewWidget::class.java,
+        ProCompactWidget::class.java, DailyQuoteWidget::class.java, HabitRhythmWidget::class.java).forEach { provider ->
+        val ids = manager.getAppWidgetIds(ComponentName(context, provider))
+        if (ids.isNotEmpty()) {
+          context.sendBroadcast(Intent(context, provider).setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids))
+        }
       }
     }
   }
 }
-class TodayMissionWidget : DaywriteWidget("today")
-class JourneyProgressWidget : DaywriteWidget("journey")
-class DailyOverviewWidget : DaywriteWidget("overview")
-class ProCompactWidget : DaywriteWidget("pro")
+
+class TodayMissionWidget : DaywriteWidget(WidgetFace.MOMENTS)
+class JourneyProgressWidget : DaywriteWidget(WidgetFace.ROUTINE)
+class DailyOverviewWidget : DaywriteWidget(WidgetFace.OVERVIEW)
+class ProCompactWidget : DaywriteWidget(WidgetFace.MOODS)
+class DailyQuoteWidget : DaywriteWidget(WidgetFace.QUOTE)
+class HabitRhythmWidget : DaywriteWidget(WidgetFace.RHYTHM)

@@ -1,4 +1,3 @@
-import { deliveryTestWeek } from "./deliveryTestWeek";
 import { hasPro } from "../core/engine";
 import { NotificationSettings } from "./NotificationSettings";
 import { JournalToggle } from "./JournalToggle";
@@ -11,11 +10,8 @@ import { useDaywriteStore } from "../store/useDaywriteStore";
 import { invokeAuthenticated } from "../services/api";
 import { notificationService } from "../services/notifications";
 import { billingService, type VerifiedEntitlement } from "../services/billing";
-import { buildJournalWidget, updateWidgetSnapshot } from "../services/widgets";
 import { readJournalProfile, saveJournalProfile } from "./cloud";
-import { useJournalToday } from "./dates";
 import { restoreJournalBackup } from "./runtime";
-import { useJournal } from "./store";
 import { JAction, JListText, journalStyles as s } from "./ui";
 
 export function IntegrationSettings() {
@@ -23,15 +19,11 @@ export function IntegrationSettings() {
     (state) => state.data,
   );
   const pro = useDaywriteStore((state) => hasPro(state.entitlement));
-  const today = useJournalToday(preferences.timezone);
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [recap, setRecap] = useState<boolean | null>(null);
   const [push, setPush] = useState<boolean | null>(null);
   const [upgrades,setUpgrades] = useState<boolean|null>(null);
-  const [sampleDate, setSampleDate] = useState("");
-  const sample = sampleDate ? deliveryTestWeek(sampleDate) : null;
-  const diagnostics = process.env.EXPO_PUBLIC_SHOW_TEST_TOOLS === "true";
   useEffect(() => {
     let active = true;
     if (Platform.OS === "android")
@@ -201,79 +193,6 @@ export function IntegrationSettings() {
         </>
       )}
       {Platform.OS === "android" && <NotificationSettings />}
-      {diagnostics && (
-        <>
-          <JListText style={s.heading}>Integration tests</JListText>
-          <JAction
-            disabled={busy}
-            secondary
-            label="Refresh Android widget"
-            onPress={() =>
-              void run(async () => {
-                const snapshot = buildJournalWidget(
-                  today,
-                  preferences.timezone,
-                  useJournal
-                    .getState()
-                    .entries.filter((entry) => entry.ownerId === owner),
-                  useJournal.getState().habitRecords,
-                  owner,
-                  useDaywriteStore.getState().entitlement,
-                );
-                if (!(await updateWidgetSnapshot(snapshot)))
-                  throw new Error(
-                    "The Android widget module is unavailable in this build.",
-                  );
-                toast("Widget refreshed. Check your Android home screen.");
-              })
-            }
-          />
-          <JListText>Generate a test week adds sample data to your signed-in journal.</JListText>
-          <JAction secondary label="Generate a test week" disabled={busy} onPress={() => void run(async()=>{
-            await delivery({action:"seed-week",localDate:today,timezone:preferences.timezone});
-            if(!await restoreJournalBackup(owner))throw new Error("Sample saved. Sync your journal to see it here.");
-            setSampleDate(today); toast("Your sample week is saved and synced.");
-          })} />
-          {sample && <>
-            <JListText style={s.heading}>Sample week · {sample.days[0]!.date} – {sample.days[6]!.date}</JListText>
-            <JListText>These seven sample moments and two archived habits are saved to your account. Test reviews include the other synced moments and habits from this week.</JListText>
-            {sample.days.map(day => <JListText key={day.date}>{day.date} · {day.moods[0]} · {day.notes[0]}</JListText>)}
-            {sample.habits.map(h => <JListText key={h.id}>{h.title} · {h.done.length} of {h.planned.length} completed</JListText>)}
-            <JAction secondary label="Send test weekly review email" disabled={busy}
-              onPress={() => void run(async () => {
-                await delivery({action:"test-weekly-email",localDate:sampleDate,timezone:preferences.timezone});
-                toast("Brevo accepted your weekly test review.");
-              })} />
-            <JAction secondary label="Send test daily recap email · Pro" disabled={busy}
-              onPress={() => !pro ? showPricing() : void run(async () => {
-                await delivery({action:"test-email",localDate:sampleDate,timezone:preferences.timezone});
-                toast("Brevo accepted your daily test recap.");
-              })} />
-            <JAction secondary label="Send test daily notification now" disabled={busy || !push}
-              onPress={() => void run(async () => {
-                await delivery({action:"test-push",localDate:sampleDate,timezone:preferences.timezone});
-                toast("Firebase accepted your test daily reminder.");
-              })} />
-            {!push && <JListText>Enable cloud notifications on Android to test delivery.</JListText>}
-          </>}
-          <JAction
-            disabled={busy}
-            secondary
-            label="Check Play plans and entitlement"
-            onPress={() =>
-              void run(async () => {
-                const [plans, entitlement] = await Promise.all([
-                  billingService.getOffers(),
-                  billingService.refreshEntitlement(),
-                ]);
-                toast(
-                  `${plans.length} Play plans found. Entitlement: ${entitlement.isPro ? "Pro" : entitlement.source === "server" ? "Free" : "unavailable"}.`,
-                );
-              })
-            }
-          />
-        </>
-      )}
       <JListText style={s.heading}>Google Play subscription</JListText>
       <JListText>
         {pro ? "Daywrite Pro is active." : "You’re on the free plan."}

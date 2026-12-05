@@ -7,17 +7,25 @@
       <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="android.intent.action.DATE_CHANGED"/><action android:name="android.intent.action.TIME_SET"/><action android:name="android.intent.action.TIMEZONE_CHANGED"/></intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/daywrite_today"/>
     </receiver>
-    <receiver android:name=".JourneyProgressWidget" android:exported="true" android:label="Daily Routine">
-      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="android.intent.action.DATE_CHANGED"/><action android:name="android.intent.action.TIMEZONE_CHANGED"/></intent-filter>
+    <receiver android:name=".JourneyProgressWidget" android:exported="true" android:label="Habit Progress">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="android.intent.action.DATE_CHANGED"/><action android:name="android.intent.action.TIME_SET"/><action android:name="android.intent.action.TIMEZONE_CHANGED"/></intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/daywrite_journey"/>
     </receiver>
     <receiver android:name=".DailyOverviewWidget" android:exported="true" android:label="Today at a Glance">
-      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="android.intent.action.DATE_CHANGED"/><action android:name="android.intent.action.TIMEZONE_CHANGED"/></intent-filter>
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="android.intent.action.DATE_CHANGED"/><action android:name="android.intent.action.TIME_SET"/><action android:name="android.intent.action.TIMEZONE_CHANGED"/></intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/daywrite_overview"/>
     </receiver>
-    <receiver android:name=".ProCompactWidget" android:exported="true" android:label="Week in Review · Pro">
-      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="android.intent.action.DATE_CHANGED"/><action android:name="android.intent.action.TIMEZONE_CHANGED"/></intent-filter>
+    <receiver android:name=".ProCompactWidget" android:exported="true" android:label="Mood Mix · Pro">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="android.intent.action.DATE_CHANGED"/><action android:name="android.intent.action.TIME_SET"/><action android:name="android.intent.action.TIMEZONE_CHANGED"/></intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/daywrite_pro"/>
+    </receiver>
+    <receiver android:name=".DailyQuoteWidget" android:exported="true" android:label="A Small Pause">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="android.intent.action.DATE_CHANGED"/><action android:name="android.intent.action.TIME_SET"/><action android:name="android.intent.action.TIMEZONE_CHANGED"/></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/daywrite_quote"/>
+    </receiver>
+    <receiver android:name=".HabitRhythmWidget" android:exported="true" android:label="Habit Rhythm · Pro">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="android.intent.action.DATE_CHANGED"/><action android:name="android.intent.action.TIME_SET"/><action android:name="android.intent.action.TIMEZONE_CHANGED"/></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/daywrite_rhythm"/>
     </receiver>
   </application>
 </manifest>

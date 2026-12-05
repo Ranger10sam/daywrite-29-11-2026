@@ -40,8 +40,8 @@ assert(
 );
 assert.equal(
   (manifest.match(/android.appwidget.action.APPWIDGET_UPDATE/g) || []).length,
-  4,
-  "Four widget receivers required",
+  6,
+  "Six widget receivers required",
 );
 assert(
   !manifest.includes("SCHEDULE_EXACT_ALARM") &&

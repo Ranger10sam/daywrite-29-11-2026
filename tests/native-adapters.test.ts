@@ -108,6 +108,7 @@ describe("native adapter integration with mocked platform SDKs", () => {
     );
     expect(snapshot.selectedJourneyId).toBe(journey.id);
     expect(snapshot.pro).toBe(false);
+    expect(snapshot.journal?.moodsByDay).toBeUndefined();
     expect(JSON.stringify(snapshot)).not.toContain("private reflection");
     expect(JSON.stringify(snapshot)).not.toContain("secret");
   });
@@ -137,6 +138,7 @@ it("projects only owner-scoped widget counts and keeps expired Pro locked", () =
     date: "2026-12-04",
     ownerId: "owner",
     text: "private words",
+    mood: "calm",
   } as import("../src/journal/model").Entry;
   const snapshot = buildJournalWidget(
     "2026-12-04",
@@ -157,5 +159,44 @@ it("projects only owner-scoped widget counts and keeps expired Pro locked", () =
     done: 0,
   });
   expect(snapshot.pro).toBe(false);
+  expect(snapshot.journal?.moodsByDay).toBeUndefined();
+  expect(JSON.stringify(snapshot)).not.toContain("private words");
+});
+
+it("keeps seven days of mood counts and habit totals for verified Pro widgets", () => {
+  const entry = (
+    date: string,
+    mood: "calm" | "joyful" | null,
+    ownerId = "owner",
+  ) =>
+    ({
+      date,
+      mood,
+      ownerId,
+      text: "private words",
+    }) as import("../src/journal/model").Entry;
+  const snapshot = buildJournalWidget(
+    "2026-12-04",
+    "UTC",
+    [
+      entry("2026-11-27", "calm"),
+      entry("2026-11-28", "joyful"),
+      entry("2026-12-04", null),
+      entry("2026-12-04", "calm", "other"),
+    ],
+    [],
+    "owner",
+    {
+      pro: true,
+      source: "server",
+      verifiedAt: new Date().toISOString(),
+      expiresAt: "2099-12-31T00:00:00Z",
+    },
+  );
+  expect(snapshot.journal?.moodsByDay).toEqual({ "2026-11-28": { joyful: 1 } });
+  expect(snapshot.journal?.routine["2026-11-28"]).toEqual({
+    planned: 0,
+    done: 0,
+  });
   expect(JSON.stringify(snapshot)).not.toContain("private words");
 });

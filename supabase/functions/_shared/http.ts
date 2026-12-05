@@ -55,8 +55,7 @@ function headers(request: Request): Headers {
   const origin = request.headers.get('Origin');
   const allowed = (Deno.env.get('ALLOWED_ORIGINS') ?? 'https://formabit.in').split(',').map(x => x.trim());
   if (origin && allowed.includes(origin)) result.set('Access-Control-Allow-Origin', origin);
-  result.set('Access-Control-Allow-Headers', 'authorization, apikey, content-type, x-client-info, x-daywrite-usage');
-  result.set('Access-Control-Expose-Headers', 'x-daywrite-usage');
+  result.set('Access-Control-Allow-Headers', 'authorization, apikey, content-type, x-client-info');
   result.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
   return result;
 }

@@ -76,21 +76,13 @@ requires device-token registration, a trusted sender, and a real-device delivery
 test; the Firebase client file alone does not configure these.
 
 `modules/daywrite-widgets` is a local Android Expo module, automatically discovered
-under the default `./modules` directory by Expo autolinking. It implements four
-AppWidgetProvider receivers using Android RemoteViews: Today's Mission, Journey
-Progress, Daily Overview, Pro Compact. Native private SharedPreferences holds a
-validated, bounded snapshot without notes or credentials. Writes trigger updates;
-30-minute Android periodic refreshes and date/time broadcasts render without a
-running React Native process. Android may defer these updates. The app can follow
-the system or use an explicit Light/Dark mode. Widget colors use Android's own
-day/night resources, independently of the app setting; verify both modes on the
-target launcher with widgets already pinned. Widgets deep link into the app;
-completion is performed inside the app. Pro widget content checks the
-server-validated expiry in the snapshot; it cannot grant application entitlements.
-The app passes the user's selected journey ID to `buildWidgetSnapshot`. Clear
-snapshots on sign-out, deletion, or account switching. Cached occurrence history
-has a 250-mission bound; open Daywrite to generate later occurrences when the
-planning horizon ends. Widget snapshots are private app storage, not encrypted
+under the default `./modules` directory by Expo autolinking. The Android launcher
+offers Today’s Moments, Habit Progress, Today at a Glance, and A Small Pause.
+Mood Mix and Habit Rhythm use a rolling seven-day window and require Pro.
+The device snapshot stores counts and dates. Writes trigger launcher updates, and
+Android periodically refreshes widgets while the app is closed. The launcher uses
+system light and dark colors. Tapping a widget opens its relevant screen or Pro
+pricing. Sign-out and account changes clear the account snapshot. Widget snapshots are private app storage, not encrypted
 independently of Android filesystem encryption.
 
 `src/services/backup/encrypted.ts` uses maintained noble implementations of
@@ -159,7 +151,7 @@ use EAS-managed credentials. See
 [Play signing and versions](end-to-end-testing.md#play-signing-and-versions).
 
 - Android SDK/Gradle release compilation and actual Expo local module autolinking.
-- Add all four widgets on representative launchers; kill the app, cross local
+- Add all six widgets on representative launchers; kill the app, cross local
   midnight, change timezone, edit selected journey, complete/reschedule a mission,
   expire Pro, sign out, and verify snapshots/links. No device success is claimed.
 - Deny/allow notification permission; exercise quiet hours, rest days, DST,

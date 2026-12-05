@@ -678,6 +678,12 @@ export function JournalLogs() {
   );
 }
 export function JournalSettings() {
+  const { upgrade } = useLocalSearchParams<{ upgrade?: string }>();
+  useEffect(() => {
+    if (upgrade !== "widgets") return;
+    showPricing();
+    router.setParams({ upgrade: undefined });
+  }, [upgrade]);
   const c = useJournalColors();
   const store = useDaywriteStore();
   const [section, setSection] = useState("");

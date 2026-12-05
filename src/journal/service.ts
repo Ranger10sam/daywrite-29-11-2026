@@ -49,7 +49,7 @@ export async function reflect(
 ) {
   if (process.env.EXPO_PUBLIC_AI_MODE !== "remote")
     throw new Error(
-      "AI is off in local mode. You can save your reflection privately, or run dev:e2e for real AI.",
+      "AI reflections are unavailable. You can still save your moment privately.",
     );
   const { entries, habitRecords } = useJournal.getState();
   return invokeAuthenticated(

@@ -100,11 +100,6 @@ check(
   "Configure remote AI with an HTTPS provider",
 );
 check(
-  client.EXPO_PUBLIC_SHOW_TEST_TOOLS === "false" &&
-    server.JOURNAL_TEST_TOOLS === "false",
-  "Explicitly disable production test controls",
-);
-check(
   server.ALLOWED_ORIGINS?.split(",").every((origin) => {
     try {
       return (

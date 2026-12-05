@@ -100,7 +100,7 @@ function withPurchases<T>(
   const task = purchaseQueue.then(async () => {
     if (isLocalOnlyDevelopment())
       throw new Error(
-        "Use npm run dev:e2e and sign in to test real Google Play purchases.",
+        "Google Play purchases require a signed-in account and a Play Store build.",
       );
     const account = await getOfflineAccount();
     if (!account || generation !== getAccountGeneration())

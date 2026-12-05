@@ -5,7 +5,7 @@ Copy `.env.example` to `.env` on the release machine and fill the public Supabas
 - In Brevo, verify the sender under **Senders, Domains & Dedicated IPs** and enter its exact address as `BREVO_SENDER_EMAIL`. Generate an API key under **SMTP & API → API Keys** and save it as `BREVO_API_KEY`. [Brevo API key setup](https://developers.brevo.com/reference/quickstart-reference)
 - In Firebase **Project settings → General**, copy the **Project ID** to `FCM_PROJECT_ID` and download `google-services.json` for `com.ranger10sam.daywritemobile`. Its `project_info.project_id` must match. Enable the FCM HTTP v1 API and use a separate service account with permission to send to this Firebase project. Base64-encode the private service-account JSON into `FCM_SERVICE_ACCOUNT_BASE64`. [Firebase HTTP v1 setup](https://firebase.google.com/docs/cloud-messaging/send/v1-api)
 - If `JOURNAL_CRON_SECRET` is missing, generate it locally with `node -p "require('node:crypto').randomBytes(32).toString('hex')"`. Save the same value in server secrets and Vault. Reuse the existing value when a job is already configured. [Supabase scheduled functions](https://supabase.com/docs/guides/functions/schedule-functions)
-- In `.env`, set `EXPO_PUBLIC_AI_MODE=remote` and `EXPO_PUBLIC_SHOW_TEST_TOOLS=false`. In `.env.server`, set `AI_PROVIDER=remote`, `AI_API_BASE_URL=https://api.openai.com/v1`, `JOURNAL_TEST_TOOLS=false` and `ALLOWED_ORIGINS=https://formabit.in`. Use exact HTTPS browser origins, with no path or trailing slash.
+- In `.env`, set `EXPO_PUBLIC_AI_MODE=remote`. In `.env.server`, set `AI_PROVIDER=remote`, `AI_API_BASE_URL=https://api.openai.com/v1` and `ALLOWED_ORIGINS=https://formabit.in`. Use exact HTTPS browser origins, with no path or trailing slash.
 
 The app uses the Supabase project origin in `EXPO_PUBLIC_SUPABASE_URL` for Auth, journal backup and Edge Functions. The mobile app does not call `formabit.in/api`. Authentication callbacks and Pub/Sub URLs are configured independently. If you add a branded Supabase custom domain, register its `/auth/v1/callback` with Google before changing the app's Supabase origin. [Supabase Google sign-in](https://supabase.com/docs/guides/auth/social-sign-in/auth-google)
 
@@ -99,9 +99,3 @@ from cron.job_run_details
 where jobid = (select jobid from cron.job where jobname = 'daywrite-ai-balance-reset')
 order by start_time desc limit 5;
 ```
-
-### Temporary delivery tests
-
-On a linked test project, deploy `journal-delivery` and `summarize-journal` and set the server secret `JOURNAL_TEST_TOOLS=true`. Start the app with `npm run dev:e2e`. Under **Settings → Cloud & subscriptions → Integration tests**, choose **Generate a test week**. The preview shows seven synthetic moments from the last completed calendar week in the journal timezone and two habits with dated check-ins. It stays outside the journal database.
-
-Send a weekly review to the signed-in account’s verified email, send a Pro daily recap for the sample Sunday, or send a daily reminder to registered Android devices. Enable cloud notifications on the device first. Each trigger can run once per minute per account. Test emails include the provider’s model and reported token counts for each analysis call. The notification trigger uses FCM directly and does not call AI. When finished, set `JOURNAL_TEST_TOOLS=false` on the test project.

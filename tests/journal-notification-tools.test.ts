@@ -1,18 +1,13 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import {
-  cancelNotificationTests,
   enableJournalNotifications,
   notificationAccess,
-  scheduleNotificationTest,
 } from "../src/journal/notificationTools";
 const mock = vi.hoisted(() => ({
   permissions: vi.fn(),
   channel: vi.fn(),
   request: vi.fn(),
   settings: vi.fn(),
-  schedule: vi.fn(),
-  cancel: vi.fn(),
-  handler: vi.fn(),
   setChannel: vi.fn(),
   requestPermissions: vi.fn(),
 }));
@@ -29,10 +24,6 @@ vi.mock("expo-notifications", () => ({
   AndroidImportance: { NONE: 0, DEFAULT: 3 },
   setNotificationChannelAsync: mock.setChannel,
   requestPermissionsAsync: mock.requestPermissions,
-  scheduleNotificationAsync: mock.schedule,
-  cancelScheduledNotificationAsync: mock.cancel,
-  setNotificationHandler: mock.handler,
-  SchedulableTriggerInputTypes: { TIME_INTERVAL: "timeInterval" },
 }));
 
 beforeEach(() => {
@@ -68,44 +59,4 @@ it("requests permission when allowed and opens settings after permanent denial",
   mock.permissions.mockResolvedValue({ granted: false, canAskAgain: false });
   await enableJournalNotifications();
   expect(mock.settings).toHaveBeenCalledOnce();
-});
-it("schedules labelled, non-repeating tests on the real reminder channel", async () => {
-  await scheduleNotificationTest("habit", 5);
-  await scheduleNotificationTest("once", 15);
-  expect(mock.schedule).toHaveBeenNthCalledWith(
-    1,
-    expect.objectContaining({
-      identifier: "journal-test:habit",
-      content: expect.objectContaining({
-        title: "Test · Practice singing",
-        body: "After tea · 10 minutes",
-      }),
-      trigger: {
-        type: "timeInterval",
-        seconds: 5,
-        repeats: false,
-        channelId: "daywrite-gentle",
-      },
-    }),
-  );
-  expect(mock.schedule).toHaveBeenNthCalledWith(
-    2,
-    expect.objectContaining({
-      identifier: "journal-test:once",
-      trigger: expect.objectContaining({ seconds: 15, repeats: false }),
-    }),
-  );
-  expect(mock.handler).toHaveBeenCalled();
-});
-it("blocks tests without permission and cancels only diagnostic identifiers", async () => {
-  mock.permissions.mockResolvedValue({ granted: false, canAskAgain: false });
-  await expect(scheduleNotificationTest("habit", 5)).rejects.toThrow(
-    "Enable app notifications",
-  );
-  expect(mock.schedule).not.toHaveBeenCalled();
-  await cancelNotificationTests();
-  expect(mock.cancel.mock.calls.map(([id]) => id)).toEqual([
-    "journal-test:habit",
-    "journal-test:once",
-  ]);
 });

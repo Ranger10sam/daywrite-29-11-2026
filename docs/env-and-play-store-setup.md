@@ -84,7 +84,6 @@ The workspace still holds a few old proof-of-concept credentials, copied in for 
 | `EXPO_PUBLIC_GOOGLE_PLAY_PRODUCT_IDS` | Yes | `daywrite_pro` | `daywrite_pro` | [5.8](#58-create-the-subscription) |
 | `EXPO_PUBLIC_GOOGLE_PLAY_BASE_PLAN_IDS` | Yes | `monthly,yearly` | `monthly,yearly` | [5.8](#58-create-the-subscription) |
 | `EXPO_PUBLIC_AUTH_REDIRECT_URL` | Yes | `daywrite://auth/callback` | `daywrite://auth/callback` | [1](#1-supabase-development-project) |
-| `EXPO_PUBLIC_SHOW_TEST_TOOLS` | Yes | `false`. Development bundles always show the tools anyway. | `false` (set by `eas.json`) | [5.6](#56-eas-project-and-build-environments) |
 | `EXPO_PUBLIC_ENTITLEMENT_PUBLIC_KEY` | Optional | Blank | The production public key, if you enable offline Pro | [6.3](#63-offline-pro-signing-key) |
 | `EXPO_PUBLIC_API_BASE_URL` | No | Blank | Blank | Reserved; the app does not read it yet |
 | `EXPO_PUBLIC_AI_MODE` | Yes | `mock` (local rules, no AI) or `remote` (server AI). `dev:e2e` sets `remote`. | `remote` (set by `eas.json`) | [2](#2-openai) |
@@ -365,7 +364,7 @@ Skip this if you only build locally.
    npx eas-cli@27.11.0 env:set --environment production --name EXPO_PUBLIC_SUPABASE_URL --value https://YOUR_PROD_PROJECT_REF.supabase.co --visibility plaintext
    ```
 
-   `eas.json` already sets `EXPO_PUBLIC_DEV_AUTH_ENABLED`, `EXPO_PUBLIC_AI_MODE` and `EXPO_PUBLIC_SHOW_TEST_TOOLS` per profile. Test tools are on for `e2e` and `play-test` and off for `production`. You don't need to add those three to EAS.
+   `eas.json` already sets `EXPO_PUBLIC_DEV_AUTH_ENABLED` and `EXPO_PUBLIC_AI_MODE` per profile.
 
 ### 5.7 Build and upload the first bundle (internal testing)
 
@@ -381,8 +380,8 @@ npm run build:android:play-test
 
 1. A local release bundle reads env files in this order: `.env.production.local`, then `.env.local`, then `.env.production`, then `.env`.
 2. Create a gitignored `.env.production.local` with the values to compile into the release:
-   - For an internal-test build: your dev values plus `EXPO_PUBLIC_AI_MODE=remote` and `EXPO_PUBLIC_SHOW_TEST_TOOLS=true`.
-   - For closed testing or production: the prod values plus `EXPO_PUBLIC_SHOW_TEST_TOOLS=false`.
+   - For an internal-test build: your dev values plus `EXPO_PUBLIC_AI_MODE=remote`.
+   - For closed testing or production: the production values.
 3. Build:
 
    ```powershell
@@ -631,7 +630,7 @@ Never upload a `play-test` build (test tools enabled, development backend) to cl
    - prod Supabase URL and key
    - product IDs
    - Google auth flag, PostHog values and prod entitlement public key
-   - `EXPO_PUBLIC_AI_MODE=remote` and `EXPO_PUBLIC_SHOW_TEST_TOOLS=false`
+   - `EXPO_PUBLIC_AI_MODE=remote`
 
    Push it to EAS with `env:push --environment production` ([5.6](#56-eas-project-and-build-environments)), or let local release builds pick it up.
 6. Build with `npm run build:android` (or the local `bundleRelease`), upload to the closed or production track, and test a real purchase from a non-tester account before a wide rollout.
