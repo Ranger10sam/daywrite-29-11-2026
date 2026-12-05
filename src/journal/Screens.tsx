@@ -52,7 +52,7 @@ const settingsSections: { label: string; icon: AppIconName }[] = [
   { label: "Privacy", icon: "privacy" },
   { label: "Cloud & subscriptions", icon: "account" },
   { label: "AI Usage", icon: "insights" },
-  { label: "About Daywrite", icon: "about" },
+  { label: "About DayWrite", icon: "about" },
 ];
 function useEntries() {
   const owner = useDaywriteStore((s) => s.data.ownerId);
@@ -902,7 +902,7 @@ export function JournalSettings() {
           </JListText>
           {(
             [
-              ["mint", "Daywrite · Free"],
+              ["mint", "DayWrite · Free"],
               ["sage", "Sage · Free"],
               ["sunrise", "Peach sunrise · Pro"],
               ["aurora", "Lavender dusk · Pro"],
@@ -961,7 +961,7 @@ export function JournalSettings() {
         <>
           <JListText style={s.heading}>Your words belong to you.</JListText>
           <JListText>
-            Moments are saved on this device and backed up to your Daywrite
+            Moments are saved on this device and backed up to your DayWrite
             account when signed in. Android storage uses the app’s encrypted
             database. Private save skips entry-level AI.
           </JListText>
@@ -976,7 +976,7 @@ export function JournalSettings() {
           </JListText>
           <JListText>
             Voice uses your OS speech service, which may process audio remotely.
-            Daywrite does not store raw audio. Journal text and emotions are not
+            DayWrite does not store raw audio. Journal text and emotions are not
             sent to product analytics.
           </JListText>
           <JListText style={{ color: c.muted }}>
@@ -992,7 +992,7 @@ export function JournalSettings() {
             Feel it. Name it.{`\n`}Give it a little room.
           </JListText>
           <JListText>
-            Daywrite is a small place to record emotions, notice moments and
+            DayWrite is a small place to record emotions, notice moments and
             keep what you learn. Mood suggestions are reflections to review,
             never medical assessments.
           </JListText>

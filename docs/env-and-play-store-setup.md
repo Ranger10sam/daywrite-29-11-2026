@@ -1,6 +1,6 @@
 # Environment and Play Store setup guide
 
-This guide sets up Daywrite from scratch with **new accounts and new keys**. It covers every value in `.env` and `.env.server`, and everything needed to upload the app to Google Play. Google is now the sole sign-in provider: configure [Google OAuth](end-to-end-testing.md#4-configure-google-sign-in) immediately after the Supabase project, skip Brevo for authentication, and keep the Supabase Email provider disabled. Each step names the variables it fills.
+This guide sets up DayWrite from scratch with **new accounts and new keys**. It covers every value in `.env` and `.env.server`, and everything needed to upload the app to Google Play. Google is now the sole sign-in provider: configure [Google OAuth](end-to-end-testing.md#4-configure-google-sign-in) immediately after the Supabase project, skip Brevo for authentication, and keep the Supabase Email provider disabled. Each step names the variables it fills.
 
 Related documents:
 
@@ -23,7 +23,7 @@ Console menu names change over time. If a label differs slightly, look for the c
 
 ### Accounts you will create
 
-| Service | What Daywrite uses it for | Needed for |
+| Service | What DayWrite uses it for | Needed for |
 | --- | --- | --- |
 | [Supabase](https://supabase.com) | Accounts, database, sync, server functions | Everything beyond local guest mode |
 | [OpenAI Platform](https://platform.openai.com) | AI goal setup, planning and update interpretation | `EXPO_PUBLIC_AI_MODE=remote` |
@@ -100,7 +100,7 @@ The workspace still holds a few old proof-of-concept credentials, copied in for 
 | `ALLOWED_ORIGINS` | Recommended | `https://formabit.in,http://localhost:8081` | `https://formabit.in` | [2](#2-openai) |
 | `BREVO_API_KEY` | Yes for email | `xkeysib-...` | Same key or a separate one | [3](#3-brevo-email-and-the-supabase-email-hook) |
 | `BREVO_SENDER_EMAIL` | Yes for email | A verified sender, e.g. `no-reply@formabit.in` | Same | [3](#3-brevo-email-and-the-supabase-email-hook) |
-| `BREVO_SENDER_NAME` | Optional | `Daywrite` | `Daywrite` | [3](#3-brevo-email-and-the-supabase-email-hook) |
+| `BREVO_SENDER_NAME` | Optional | `DayWrite` | `DayWrite` | [3](#3-brevo-email-and-the-supabase-email-hook) |
 | `SEND_EMAIL_HOOK_SECRET` | Yes for email | From the **dev** project's hook | From the **prod** project's hook | [3](#3-brevo-email-and-the-supabase-email-hook) |
 | `AUTH_EMAIL_REDIRECT_ALLOWLIST` | Yes for email | `daywrite://auth/callback,http://localhost:8081/auth/callback` | `daywrite://auth/callback` | [3](#3-brevo-email-and-the-supabase-email-hook) |
 | `GOOGLE_PLAY_PACKAGE_NAME` | Yes for billing | `com.ranger10sam.daywritemobile` | Same | [5.2](#52-decide-what-to-do-with-the-package-name) |
@@ -166,11 +166,11 @@ Fills `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and
 
 Fills `AI_PROVIDER`, `AI_MODEL`, `AI_API_BASE_URL`, `OPENAI_API_KEY`, `AI_DAILY_TOKEN_BUDGET` and `ALLOWED_ORIGINS`, and checks `EXPO_PUBLIC_AI_MODE`.
 
-1. Sign in at [platform.openai.com](https://platform.openai.com). Create a project named `Daywrite`.
+1. Sign in at [platform.openai.com](https://platform.openai.com). Create a project named `DayWrite`.
 2. Under **Billing**, add a payment method or prepaid credits. API billing is separate from a ChatGPT subscription.
 3. Under **Limits**, set a monthly budget and an email alert, for example US$10–20 while testing. Make sure the project may use `gpt-4.1-mini`.
 4. Under **API keys**, click **Create new secret key**.
-   - Choose project `Daywrite` and a name like `daywrite-dev-supabase`.
+   - Choose project `DayWrite` and a name like `daywrite-dev-supabase`.
    - Copy the key immediately (`sk-proj-...`); it is shown only once.
    - Create a second key later for production.
 5. Fill `.env.server`:
@@ -226,7 +226,7 @@ Verify accounts, sync and AI at this point. Billing needs [step 5](#5-google-pla
 
 ### 5.2 Decide what to do with the package name
 
-Daywrite's package is `com.ranger10sam.daywritemobile`. Once a bundle with a given package name is uploaded anywhere on Google Play, that name belongs to that app forever. Search **All apps** in your Play Console for it, then follow the case that matches:
+DayWrite's package is `com.ranger10sam.daywritemobile`. Once a bundle with a given package name is uploaded anywhere on Google Play, that name belongs to that app forever. Search **All apps** in your Play Console for it, then follow the case that matches:
 
 | Situation | What to do |
 | --- | --- |
@@ -249,7 +249,7 @@ To rename the package (case C):
 ### 5.3 Create the app
 
 1. In **Home → Create app**:
-   - App name: `Daywrite`.
+   - App name: `DayWrite`.
    - Pick the default language.
    - Choose **App** and **Free**. The download is free and Pro is an in-app subscription; a free app cannot later become paid.
    - Accept the declarations.
@@ -407,7 +407,7 @@ Fills `GOOGLE_PLAY_PRODUCT_IDS`, `GOOGLE_PLAY_BASE_PLAN_IDS`, `EXPO_PUBLIC_GOOGL
 
 1. Go to **Monetize with Play → Products → Subscriptions → Create subscription**.
    - Product ID: `daywrite_pro`. Product IDs are permanent and can never be reused.
-   - Name: `Daywrite Pro`.
+   - Name: `DayWrite Pro`.
 2. Add base plan `monthly`: auto-renewing, billing period 1 month, price around US$3.99. Use **Set prices** to review local prices. Activate it.
 3. Add base plan `yearly`: auto-renewing, 1 year, around US$24.99. Activate it.
 4. Optional: add a 7-day free-trial offer to each base plan, with eligibility *new customer acquisition*. The app shows whatever offers Google says the user is eligible for.
@@ -424,7 +424,7 @@ Fills `GOOGLE_PLAY_SERVICE_ACCOUNT_BASE64` and checks `GOOGLE_PLAY_PACKAGE_NAME`
    - Then go to **Keys → Add key → Create new key → JSON**, which downloads the file. Store it outside the repository.
 4. In **Play Console → Users and permissions → Invite new users**:
    - Email: the service account's `client_email`, e.g. `daywrite-play-verifier@daywrite-play.iam.gserviceaccount.com`.
-   - Under **App permissions**, add Daywrite and grant **View financial data, orders, and cancellation survey responses** and **Manage orders and subscriptions**.
+   - Under **App permissions**, add DayWrite and grant **View financial data, orders, and cancellation survey responses** and **Manage orders and subscriptions**.
    - Invite. Linking a Cloud project under "API access" is no longer required. New permissions can take up to about 24 hours to take effect.
 5. Encode the whole JSON file as one base64 line and copy it to the clipboard:
 
@@ -536,7 +536,7 @@ Play requires a privacy policy URL and an account-deletion URL. The repository's
 
 | Item | Requirement |
 | --- | --- |
-| App name | Up to 30 characters, e.g. `Daywrite` |
+| App name | Up to 30 characters, e.g. `DayWrite` |
 | Short description | Up to 80 characters |
 | Full description | Up to 4,000 characters. Describe Free vs Pro honestly; don't promise results. |
 | App icon | 512 × 512 PNG, up to 1 MB. Export it from `assets/brand/icon.png`. |
@@ -555,7 +555,7 @@ Play requires a privacy policy URL and an account-deletion URL. The repository's
 | Target audience | 18+ (or 13+). Including under-13s brings in the Families policy. |
 | Account deletion | In-app path: **Profile → Account → Delete account permanently**. Web URL: `https://formabit.in/delete-account`. |
 | Data safety | See below. |
-| Health, financial features, government, news | Answer accurately. Daywrite tracks goals and habits but makes no medical claims and has no financial features. |
+| Health, financial features, government, news | Answer accurately. DayWrite tracks goals and habits but makes no medical claims and has no financial features. |
 
 Starting point for **Data safety**. Check it against the final privacy policy and the features you actually enable:
 
@@ -567,7 +567,7 @@ Starting point for **Data safety**. Check it against the final privacy policy an
 | Other user-generated content (goals, progress, notes) | Yes, when signed in | App functionality (sync) | Text you submit to AI features goes to OpenAI as a service provider. Disclose this in the privacy policy. |
 | Purchase history | Yes | App functionality | Subscription status and Play purchase tokens |
 | App interactions | Only if PostHog is configured **and** the user opts in | Analytics | Optional for the user |
-| Audio | Review | Speech input | Daywrite uses Android's speech recognition and does not keep raw audio. Declare according to how the device service and your privacy policy describe it. |
+| Audio | Review | Speech input | DayWrite uses Android's speech recognition and does not keep raw audio. Declare according to how the device service and your privacy policy describe it. |
 
 Also answer: data is **encrypted in transit** (yes), and users **can request deletion** (yes).
 

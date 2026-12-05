@@ -27,6 +27,6 @@ export function achievementShareText(input: AchievementCard): string {
       ? [`${card.currentValue} / ${card.targetValue} ${card.unit}`]
       : []),
     `${card.displayName ? `${card.displayName} · ` : ""}${card.date}`,
-    "Daywrite · One Day Closer · https://formabit.in",
+    "DayWrite · One Day Closer · https://formabit.in",
   ].join("\n");
 }

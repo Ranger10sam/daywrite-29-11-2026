@@ -14,7 +14,7 @@ Deno.serve(async request=>{
   await Promise.all(messages.map(async(message,index)=>{
    const [body,link]=message.textContent.split("\n\n")[0]!.split("\n");
    const template=brandedEmail(message.subject,"Your account",[{label:"",text:body!,link}],"If you didn’t request this change, you can ignore this email.");
-   const response=await fetch('https://api.brevo.com/v3/smtp/email',{method:'POST',headers:{'api-key':env('BREVO_API_KEY'),'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({sender:{email:env('BREVO_SENDER_EMAIL'),name:Deno.env.get('BREVO_SENDER_NAME')||'Daywrite'},to:[{email:message.to}],subject:message.subject,htmlContent:template.htmlContent,textContent:message.textContent,headers:{idempotencyKey:await emailIdempotencyKey(webhookId,index)}}),signal:AbortSignal.timeout(4500)});
+   const response=await fetch('https://api.brevo.com/v3/smtp/email',{method:'POST',headers:{'api-key':env('BREVO_API_KEY'),'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({sender:{email:env('BREVO_SENDER_EMAIL'),name:Deno.env.get('BREVO_SENDER_NAME')||'DayWrite'},to:[{email:message.to}],subject:message.subject,htmlContent:template.htmlContent,textContent:message.textContent,headers:{idempotencyKey:await emailIdempotencyKey(webhookId,index)}}),signal:AbortSignal.timeout(4500)});
    if(!response.ok){
     // Brevo reports duplicate idempotency keys as 400/409; only that specific code is success.
     const result=await response.json().catch(()=>({}));if(result.code!=='duplicate_parameter')throw new HttpError(503,'Authentication email could not be delivered. Retry shortly.');

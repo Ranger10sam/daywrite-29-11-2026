@@ -51,7 +51,7 @@ AI_DAILY_TOKEN_BUDGET=2000000
 # Optional retained email adapter; Google sign-in does not need these.
 BREVO_API_KEY=YOUR-PRIVATE-BREVO-API-KEY
 BREVO_SENDER_EMAIL=YOUR-VERIFIED-SENDER
-BREVO_SENDER_NAME=Daywrite
+BREVO_SENDER_NAME=DayWrite
 SEND_EMAIL_HOOK_SECRET=SECRET-FROM-SUPABASE-HOOK-SETUP
 AUTH_EMAIL_REDIRECT_ALLOWLIST=daywrite://auth/callback,http://localhost:8081/auth/callback
 GOOGLE_PLAY_PACKAGE_NAME=com.ranger10sam.daywritemobile
@@ -100,14 +100,14 @@ Enable **Google** as the only sign-in provider in the hosted Supabase dashboard.
 - `daywrite://auth/callback`
 - `http://localhost:8081/auth/callback` for optional browser testing.
 
-The app uses PKCE and system-browser OAuth on Android, and same-tab OAuth on web. The callback exchanges its one-use code once even if the root handler and callback screen both receive it. Google sign-in creates new accounts automatically; there are no Daywrite passwords, verification emails or password-reset screens. Account deletion requires a recent Google sign-in and a separate explicit confirmation.
+The app uses PKCE and system-browser OAuth on Android, and same-tab OAuth on web. The callback exchanges its one-use code once even if the root handler and callback screen both receive it. Google sign-in creates new accounts automatically; there are no DayWrite passwords, verification emails or password-reset screens. Account deletion requires a recent Google sign-in and a separate explicit confirmation.
 
 ## 4. Configure Google sign-in
 
 1. In Supabase **Authentication → Sign In / Providers → Google**, copy the callback URL shown there. It is normally `https://YOUR-DEV-PROJECT.supabase.co/auth/v1/callback`.
-2. In Google Cloud Console, select the intended project (an existing Firebase project is also a Google Cloud project). Open **Google Auth Platform**; complete Branding with Daywrite and your support/developer contact email.
+2. In Google Cloud Console, select the intended project (an existing Firebase project is also a Google Cloud project). Open **Google Auth Platform**; complete Branding with DayWrite and your support/developer contact email.
 3. Set Audience to External for personal Google accounts. While in Testing, add your testing Google accounts as test users. Configure only the basic `openid`, email and profile scopes in Data Access; no Gmail/Drive permissions are needed.
-4. Under Clients, create an OAuth client of type **Web application**, named `Daywrite Supabase Dev`. This browser-based Supabase flow uses a Web client on Android too.
+4. Under Clients, create an OAuth client of type **Web application**, named `DayWrite Supabase Dev`. This browser-based Supabase flow uses a Web client on Android too.
 5. Add `http://localhost:8081` to Authorized JavaScript origins for browser development. Add the exact **Supabase callback URL** from step 1 to Authorized redirect URIs. `daywrite://auth/callback` belongs in Supabase's redirect allowlist, not Google's Web-client redirect field.
 6. Copy the Google Client ID and Client Secret into Supabase's Google provider settings, enable Google, and save. Keep the client secret only in the provider settings; never put it in Expo env variables or commit it.
 7. Disable the Supabase Email provider. Keep Google nonce and email verification protections enabled. No Firebase SDK, google-services.json, Android OAuth client, or SHA fingerprint is needed for this browser-based sign-in integration. Signing is still required for your APK/AAB and Play distribution.
@@ -126,7 +126,7 @@ Brevo is now optional. The retained signed `send-auth-email` backend adapter is 
 7. Create a Pub/Sub **authenticated push subscription** targeting `https://YOUR-DEV-PROJECT.supabase.co/functions/v1/google-play-rtdn`. Choose its service-account identity and set the exact audience. Configure the required Pub/Sub service-agent token-creation permission. Set the corresponding audience and service-account email in the server secrets above.
 8. Send the Play/RTDN test notification and check successful delivery. The handler verifies Google's OIDC signature, issuer, audience and service-account email. Event types never directly grant access: it queries Google again.
 
-The app registers a SHA-256 account binding before purchase, sets it in Google's obfuscated account ID, and submits the purchase token for authenticated server verification. Tokens are private server records. One token cannot be claimed by another Daywrite account. Restore uses the original Daywrite account; there is no silent transfer between app accounts. New purchases are acknowledged server-side after verification. Pending payments never unlock Pro. Cancellation retains access only through Google's expiry; hold, pause, expiry and revocation do not grant access. Verified replacement tokens retire older ones.
+The app registers a SHA-256 account binding before purchase, sets it in Google's obfuscated account ID, and submits the purchase token for authenticated server verification. Tokens are private server records. One token cannot be claimed by another DayWrite account. Restore uses the original DayWrite account; there is no silent transfer between app accounts. New purchases are acknowledged server-side after verification. Pending payments never unlock Pro. Cancellation retains access only through Google's expiry; hold, pause, expiry and revocation do not grant access. Verified replacement tokens retire older ones.
 
 Add each purchase-testing Google account under **Play Console → License testing**, and separately add it to the internal-testing track when using that track. Accept the track's opt-in invitation with the same Play account. **Internal-test membership alone does not make purchases free.** Confirm that the purchase sheet identifies a test purchase and choose a Google test payment method. Use Play Billing Lab/license-test tools for renewal, failure, grace, cancellation and expiry scenarios.
 
@@ -209,9 +209,9 @@ Keep at least two offline backups of the keystore and its passwords. Losing them
 2. **AI:** use the live connection check, then describe twelve books next year → edit the proposed roadmap → confirm. Add a 320-page book starting at page 84. Log “another eighteen pages” and then “on page 110.” Confirm exact reviewed changes. Describe several activities and check explicit contribution/habit links. An ambiguous book reference must ask before saving.
 3. **Progress:** correct a log, undo the latest change, finish a book explicitly, change a book length, and inspect separate annual/book/effort metrics. Reload/restart. Confirm a repeated save does not duplicate work.
 4. **Planning/wellbeing:** create a flexible weekly habit, record partial work, add a planned break, pause/resume and change capacity. Opt in/out of check-in use and AI context. Delete check-ins and verify they cannot be restored through undo.
-5. **Cloud:** explicitly sync the companion roadmap. On a second device with the same Daywrite account, read it. Edit both copies and exercise the conflict review. Back up before choosing a replacement. Private check-ins/transcript notes remain local by design; legacy records sync separately.
-6. **Purchases:** verify the Free limit first → make a Google license-test purchase → confirm server-verified Pro → create the fifth goal → restart → restore on another device with the same Google/Daywrite accounts. A different Daywrite account must not claim the token. Test cancellation, payment pending/decline, grace/hold, expiry, refund/revocation and renewal via Play tools, observing server re-verification/RTDN.
-7. **Offline/native:** turn off connectivity and use manual logging, drafts, habits and backups. Reconnect and sync. Test Android speech permission denial/cancel/timeout, notifications/quiet hours and widgets on hardware. Raw audio is not retained by Daywrite.
+5. **Cloud:** explicitly sync the companion roadmap. On a second device with the same DayWrite account, read it. Edit both copies and exercise the conflict review. Back up before choosing a replacement. Private check-ins/transcript notes remain local by design; legacy records sync separately.
+6. **Purchases:** verify the Free limit first → make a Google license-test purchase → confirm server-verified Pro → create the fifth goal → restart → restore on another device with the same Google/DayWrite accounts. A different DayWrite account must not claim the token. Test cancellation, payment pending/decline, grace/hold, expiry, refund/revocation and renewal via Play tools, observing server re-verification/RTDN.
+7. **Offline/native:** turn off connectivity and use manual logging, drafts, habits and backups. Reconnect and sync. Test Android speech permission denial/cancel/timeout, notifications/quiet hours and widgets on hardware. Raw audio is not retained by DayWrite.
 
 Optional signed offline Pro tickets require the separate keypair setup in docs/backend.md. They are **production-purchase-only**; license-test subscriptions deliberately do not grant offline paid access. Test ordinary offline app behavior with the sandbox account; production offline Pro needs a controlled genuine production purchase and production signing setup. There is no local premium switch masquerading as an end-to-end purchase test.
 

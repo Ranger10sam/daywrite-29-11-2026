@@ -83,8 +83,8 @@ export function IntegrationSettings() {
     );
     toast(
       result.isPro
-        ? "Google Play verified Daywrite Pro."
-        : "No active Daywrite Pro subscription found.",
+        ? "Google Play verified DayWrite Pro."
+        : "No active DayWrite Pro subscription found.",
     );
   };
   const delivery = (body: object) =>
@@ -98,7 +98,7 @@ export function IntegrationSettings() {
     if (Platform.OS !== "android")
       throw new Error("Cloud notifications are available in the Android app.");
     if (enabled && !(await notificationService.requestPermission()))
-      throw new Error("Allow Daywrite notifications in Android settings.");
+      throw new Error("Allow DayWrite notifications in Android settings.");
     const n = await import("expo-notifications");
     const { data } = await n.getDevicePushTokenAsync();
     if (typeof data !== "string")
@@ -195,10 +195,10 @@ export function IntegrationSettings() {
       {Platform.OS === "android" && <NotificationSettings />}
       <JListText style={s.heading}>Google Play subscription</JListText>
       <JListText>
-        {pro ? "Daywrite Pro is active." : "You’re on the free plan."}
+        {pro ? "DayWrite Pro is active." : "You’re on the free plan."}
       </JListText>
       <JAction
-        label={pro ? "Manage subscription" : "Explore Daywrite Pro"}
+        label={pro ? "Manage subscription" : "Explore DayWrite Pro"}
         onPress={showPricing}
       />
       <View style={s.pair}>

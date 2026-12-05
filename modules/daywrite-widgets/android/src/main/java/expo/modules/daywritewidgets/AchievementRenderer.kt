@@ -46,7 +46,7 @@ object AchievementRenderer {
       val layout = StaticLayout.Builder.obtain(value, 0, value.length, tp, 888).setAlignment(Layout.Alignment.ALIGN_NORMAL).setMaxLines(maxLines).setEllipsize(TextUtils.TruncateAt.END).setLineSpacing(5f, 1f).build()
       canvas.save(); canvas.translate(96f, y); layout.draw(canvas); canvas.restore()
     }
-    textBlock("DAYWRITE", 34f, 90f, 1, muted, true)
+    textBlock("DayWrite", 34f, 90f, 1, muted, true)
     textBlock("A meaningful step forward.", 27f, 145f, 1, muted)
     paint.style = Paint.Style.STROKE; paint.strokeWidth = 22f
     paint.color = Color.parseColor(if (midnight) "#514A63" else "#DFE5DD")

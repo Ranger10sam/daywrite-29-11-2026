@@ -116,7 +116,7 @@ export function Screen({
         <Label
           style={{ fontFamily: "Nunito_800ExtraBold", letterSpacing: -0.5 }}
         >
-          Daywrite
+          DayWrite
         </Label>
       </View>
       {(title || back) && (

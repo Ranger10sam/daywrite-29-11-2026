@@ -76,7 +76,7 @@ async function openEncryptedDatabase(): Promise<SQLite.SQLiteDatabase> {
     );
     if (!cipher?.cipher_version?.trim())
       throw new Error(
-        "This build does not have SQLCipher enabled. Install a Daywrite development or release build with encrypted SQLite support.",
+        "This build does not have SQLCipher enabled. Install a DayWrite development or release build with encrypted SQLite support.",
       );
     await migrateDatabase(connection);
     return connection;

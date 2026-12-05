@@ -1,8 +1,8 @@
-# Daywrite journal MVP
+# DayWrite journal MVP
 
 The current product has four tabs: Today, Logs, Insights and Settings. Home offers a named, timezone-aware greeting, original reflective quote, five optional mood choices and entry points for events/learnings. The centered floating navigation adapts to phone/tablet widths. Journal modals use a dark scrim, safe-area spacing and padded, scrollable panels. Content stays left aligned; paired actions share a row and single primary actions stretch.
 
-Writing and voice both produce an editable original entry. The microphone button pulses subtly green while listening; interim speech results update the original text as the Android speech provider supplies them. Interim results are provider-dependent, not a guarantee of word-by-word delivery. The OS speech service may process audio remotely; Daywrite retains no raw audio. Web preview supports typing, not this native voice bridge.
+Writing and voice both produce an editable original entry. The microphone button pulses subtly green while listening; interim speech results update the original text as the Android speech provider supplies them. Interim results are provider-dependent, not a guarantee of word-by-word delivery. The OS speech service may process audio remotely; DayWrite retains no raw audio. Web preview supports typing, not this native voice bridge.
 
 Keep it private constructs a manual review without an entry-level AI call or invented events. Reflect with AI sends the current text, date, chosen mood and timezone to `interpret-journal`. The authenticated, quota-controlled function restricts output to personal life reflection; unrelated chatbot requests are rejected without losing the draft. The chosen mood remains authoritative. A genuine explicit contradiction can produce a gentle, reviewable question and requires confirmation before saving; mixed feelings and distress are not corrected or dismissed. Nothing is logged before Save to journal; original text is retained alongside the edited extraction.
 

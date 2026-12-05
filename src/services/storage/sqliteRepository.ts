@@ -52,7 +52,7 @@ export async function migrateDatabase(
   );
   if ((version?.user_version ?? 0) > 2)
     throw new Error(
-      "This database was created by a newer version of Daywrite. Update the app to open it.",
+      "This database was created by a newer version of DayWrite. Update the app to open it.",
     );
   await connection.execAsync(
     "PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; CREATE TABLE IF NOT EXISTS app_state (owner_id TEXT PRIMARY KEY, snapshot TEXT NOT NULL, updated_at TEXT NOT NULL); CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL); CREATE TABLE IF NOT EXISTS sync_outbox (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, operation TEXT NOT NULL); CREATE INDEX IF NOT EXISTS idx_outbox_owner ON sync_outbox(owner_id); PRAGMA user_version = 2;",

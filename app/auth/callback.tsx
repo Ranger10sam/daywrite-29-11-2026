@@ -44,7 +44,7 @@ export default function Callback() {
         onPress={() => router.replace("/auth")}
       />
       <Button
-        label="Continue to Daywrite"
+        label="Continue to DayWrite"
         variant="secondary"
         onPress={() => router.replace("/")}
       />

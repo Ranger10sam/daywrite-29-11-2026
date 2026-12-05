@@ -20,15 +20,15 @@ export function authEmails(raw:unknown,supabaseUrl:string,allowedRedirects:strin
  const redirect=e.redirect_to||allowedRedirects[0];if(!redirect||!allowedRedirects.includes(redirect))throw new HttpError(400,'Unapproved authentication redirect.');
  const link=(hash:string,type:string)=>{if(!hash)throw new HttpError(400,'Authentication email has no verification token.');const url=new URL('/auth/v1/verify',base);url.searchParams.set('token',hash);url.searchParams.set('type',type);url.searchParams.set('redirect_to',redirect);return url.toString();};
  const mail=(to:string,subject:string,text:string):AuthEmail=>({to,subject,textContent:`${text}\n\nIf you did not request this, you can ignore this email.\n\nDaywrite`});
- if(e.email_action_type==='reauthentication'){if(!/^\d{6,10}$/.test(e.token))throw new HttpError(400,'Invalid verification code.');return [mail(user.email,'Your Daywrite verification code',`Your one-time verification code is ${e.token}.`)];}
+ if(e.email_action_type==='reauthentication'){if(!/^\d{6,10}$/.test(e.token))throw new HttpError(400,'Invalid verification code.');return [mail(user.email,'Your DayWrite verification code',`Your one-time verification code is ${e.token}.`)];}
  if(e.email_action_type==='email_change'){
   if(!user.new_email)throw new HttpError(400,'New email address is missing.');
   const results:AuthEmail[]=[];
-  if(e.token_hash_new&&e.token_new)results.push(mail(user.email,'Confirm your Daywrite email change',`Confirm changing your current email:\n${link(e.token_hash_new,'email_change')}`));
-  results.push(mail(user.new_email,'Confirm your new Daywrite email',`Confirm your new email:\n${link(e.token_hash,'email_change')}`));return results;
+  if(e.token_hash_new&&e.token_new)results.push(mail(user.email,'Confirm your DayWrite email change',`Confirm changing your current email:\n${link(e.token_hash_new,'email_change')}`));
+  results.push(mail(user.new_email,'Confirm your new DayWrite email',`Confirm your new email:\n${link(e.token_hash,'email_change')}`));return results;
  }
- const types:Record<string,string>={signup:'Confirm your Daywrite account',recovery:'Reset your Daywrite password',magiclink:'Sign in to Daywrite',invite:'Your Daywrite invitation',email:'Confirm your Daywrite email'};
+ const types:Record<string,string>={signup:'Confirm your DayWrite account',recovery:'Reset your DayWrite password',magiclink:'Sign in to DayWrite',invite:'Your DayWrite invitation',email:'Confirm your DayWrite email'};
  if(types[e.email_action_type])return [mail(user.email,types[e.email_action_type]!,`${types[e.email_action_type]}:\n${link(e.token_hash,e.email_action_type)}`)];
- if(e.email_action_type.endsWith('_notification'))return [mail(user.email,'Daywrite account security notice','A security-related change was made to your Daywrite account. If this was not you, reset your password and contact support.')];
+ if(e.email_action_type.endsWith('_notification'))return [mail(user.email,'DayWrite account security notice','A security-related change was made to your DayWrite account. If this was not you, reset your password and contact support.')];
  throw new HttpError(400,'Unsupported authentication email type.');
 }

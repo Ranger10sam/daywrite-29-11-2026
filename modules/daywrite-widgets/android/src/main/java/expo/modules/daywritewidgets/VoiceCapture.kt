@@ -10,7 +10,7 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import expo.modules.kotlin.Promise
 
-/** OS recognition owns audio; Daywrite never writes raw recordings to disk. */
+/** OS recognition owns audio; DayWrite never writes raw recordings to disk. */
 class VoiceCapture(private val emit: (Map<String, Any>) -> Unit = {}) {
   private var silence = 0
   private val grace = object : Runnable { override fun run() { if (pending == null) return; silence++; if(silence >= 3) { recognizer?.stopListening(); return }; emit(mapOf("remaining" to (3-silence))); main.postDelayed(this,1000) } }

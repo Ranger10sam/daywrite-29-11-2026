@@ -60,7 +60,7 @@ const namespaceAwareAutolinkingCommand = `ex.autolinkLibrariesFromCommand(
     )`;
 
 const config: ExpoConfig = {
-  name: "Daywrite",
+  name: "DayWrite",
   slug: "daywrite",
   version: "2.0.0",
   scheme: "daywrite",
@@ -72,7 +72,7 @@ const config: ExpoConfig = {
     package: "com.ranger10sam.daywritemobile",
     googleServicesFile:
       process.env.GOOGLE_SERVICES_JSON || "./credentials/google-services.json",
-    // Starts above the previous Daywrite POC's 1.2.1 / 6; every Play upload needs a higher code.
+    // Starts above the previous DayWrite POC's 1.2.1 / 6; every Play upload needs a higher code.
     versionCode: 7,
     adaptiveIcon: {
       foregroundImage: "./assets/brand/adaptive-foreground.png",
@@ -94,7 +94,7 @@ const config: ExpoConfig = {
   web: {
     bundler: "metro",
     output: "single",
-    name: "Daywrite — One Day Closer",
+    name: "DayWrite — One Day Closer",
   },
   plugins: [
     "expo-router",

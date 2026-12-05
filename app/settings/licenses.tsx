@@ -38,7 +38,7 @@ export default function Licenses() {
           React, React Native, Expo, Expo Router, Zustand, Zod, Supabase,
           Reanimated, React Native SVG, Google Play Billing, PostHog and Noble
           provide the foundations. Their package licenses are retained in
-          distributed dependencies. The Daywrite brand icon is original vector
+          distributed dependencies. The DayWrite brand icon is original vector
           artwork.
         </Label>
         <Button

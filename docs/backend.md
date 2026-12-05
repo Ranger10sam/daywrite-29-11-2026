@@ -1,4 +1,4 @@
-# Daywrite backend and public pages
+# DayWrite backend and public pages
 
 The source is implemented; nothing in this folder has been deployed by this task. Local rules-based app mode needs no Supabase or AI credentials. Cloud accounts, synchronization and remote planning require the setup below.
 
@@ -36,7 +36,7 @@ Per UTC day the default server quota is four requests for Free and 30 for Pro, w
 
 ## Direct Google Play and real-service testing
 
-The app uses Google's native Play Billing library directly. The removed intermediary SDK is no longer a dependency, and the retired webhook returns 410. The server verifies purchase tokens with purchases.subscriptionsv2.get, checks the SHA-256 Daywrite account binding, validates configured product/base-plan IDs, persists private ownership and acknowledges valid new subscriptions. Authenticated Pub/Sub RTDN re-queries Google for lifecycle changes; notification types never directly grant access.
+The app uses Google's native Play Billing library directly. The removed intermediary SDK is no longer a dependency, and the retired webhook returns 410. The server verifies purchase tokens with purchases.subscriptionsv2.get, checks the SHA-256 DayWrite account binding, validates configured product/base-plan IDs, persists private ownership and acknowledges valid new subscriptions. Authenticated Pub/Sub RTDN re-queries Google for lifecycle changes; notification types never directly grant access.
 
 Apply `202611300002_google_play.sql` and `202611300003_provider_testing.sql`. The new policy requires Google purchase provenance, so retained old-provider rows cannot unlock access until Google re-verification. No existing progress or purchase history is deleted. Token ownership, timestamps, multiple subscriptions and superseded tokens are handled server-side. Production rejects sandbox grants; only the isolated development policy permits verified license-test subscriptions. No client flag grants premium.
 

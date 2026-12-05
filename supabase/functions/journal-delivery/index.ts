@@ -71,7 +71,7 @@ async function push(
             data: { body: JSON.stringify({ ...destination, owner }) },
             notification: destination.kind === "upgrade"
               ? {
-                title: "Daywrite Pro",
+                title: "DayWrite Pro",
                 body:
                   "Want to revisit your day? Explore automatic evening reflections with Pro.",
               }
@@ -196,7 +196,7 @@ async function email(
       { label: "Your day", text: summary.summary },
       { label: "For tomorrow", text: summary.suggestion },
     ],
-    "You can change recap email preferences in Daywrite Settings.",
+    "You can change recap email preferences in DayWrite Settings.",
     owner + ":" + date + ":recap",
   );
 }
@@ -250,7 +250,7 @@ async function subscriptionEmails() {
         await sendBrandedEmail(
           user.email,
           purchased
-            ? "Welcome to Daywrite Pro"
+            ? "Welcome to DayWrite Pro"
             : "Your Pro renewal was cancelled",
           row.environment === "SANDBOX"
             ? "Google Play · Test subscription"
@@ -258,7 +258,7 @@ async function subscriptionEmails() {
           [{
             label: purchased ? "Your subscription" : "What happens next",
             text: purchased
-              ? "Google Play confirmed your Daywrite Pro subscription. Find your daily reflections in Insights."
+              ? "Google Play confirmed your DayWrite Pro subscription. Find your daily reflections in Insights."
               : expiry
               ? "Your renewal is off. Your current subscription period ends on " +
                 expiry + " (UTC)."
@@ -266,7 +266,7 @@ async function subscriptionEmails() {
           }, {
             label: "Manage your plan",
             text:
-              "Open Google Play, tap your profile, then Payments & subscriptions → Subscriptions → Daywrite.",
+              "Open Google Play, tap your profile, then Payments & subscriptions → Subscriptions → DayWrite.",
           }],
           "You received this email because your Google Play subscription changed.",
           row.id,

@@ -61,7 +61,7 @@ export function PricingModal() {
     try {
       if (Platform.OS !== "android")
         throw new Error(
-          "Plans are available in the Google Play version of Daywrite.",
+          "Plans are available in the Google Play version of DayWrite.",
         );
       if (!(await authService.getSession()))
         throw new Error("Sign in with Google to see plans for your account.");
@@ -114,7 +114,7 @@ export function PricingModal() {
     return (
       <JournalModal title="Your subscription" compact onClose={close}>
         <View style={{ padding: 22, gap: 14 }}>
-          <JListText style={s.heading}>Daywrite Pro is active</JListText>
+          <JListText style={s.heading}>DayWrite Pro is active</JListText>
           {expires && (
             <JListText>
               Access through {new Date(expires).toLocaleDateString()}
@@ -150,7 +150,7 @@ export function PricingModal() {
       );
       if (result.isPro) {
         usePricing.setState({ owner: null });
-        toast("Daywrite Pro is active.");
+        toast("DayWrite Pro is active.");
       } else toast("Google Play has not confirmed the subscription yet.");
     } catch (e) {
       toast(
@@ -163,7 +163,7 @@ export function PricingModal() {
     }
   };
   return (
-    <JournalModal title="Daywrite Pro" onClose={close} busy={busy}>
+    <JournalModal title="DayWrite Pro" onClose={close} busy={busy}>
       <ScrollView contentContainerStyle={{ padding: 22, gap: 18 }}>
         <JListText style={s.heading}>Your journal, on your time.</JListText>
         <View style={s.pair}>
@@ -201,7 +201,7 @@ export function PricingModal() {
           }}
         >
           <JListText style={{ color: "#F2D7B8", fontFamily: "Nunito_700Bold" }}>
-            DAYWRITE PRO
+            DayWrite PRO
           </JListText>
           <JListText style={{ color: "white", fontSize: 32, lineHeight: 40 }}>
             {offer?.price || (loading ? "Loading…" : "Unavailable")}

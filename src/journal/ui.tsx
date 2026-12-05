@@ -388,7 +388,7 @@ export function JournalScreen({
                 letterSpacing: -0.5,
               }}
             >
-              Daywrite
+              DayWrite
             </JListText>
             <JListText
               style={{ marginLeft: "auto", fontSize: 11, color: c.muted }}

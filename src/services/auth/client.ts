@@ -128,7 +128,7 @@ export function requireSupabase(): SupabaseClient {
   const active = getSupabase();
   if (!active)
     throw new Error(
-      "Cloud account services are not configured. You can keep using Daywrite on this device.",
+      "Cloud account services are not configured. You can keep using DayWrite on this device.",
     );
   return active;
 }

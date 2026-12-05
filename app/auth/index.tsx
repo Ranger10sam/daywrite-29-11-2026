@@ -30,7 +30,7 @@ export default function Auth() {
             lineHeight: 40,
           }}
         >
-          Welcome to Daywrite.
+          Welcome to DayWrite.
         </JListText>
         <JListText style={s.heading}>Your story deserves space.</JListText>
         <JListText style={{ color: c.muted }}>

@@ -1,4 +1,4 @@
-# Daywrite — a mood journal
+# DayWrite — a mood journal
 
 The current MVP is a private journal for emotions, daily events and learnings: **Today · Logs · Insights · Settings**. Write or speak, optionally ask mood-aware AI to extract a reflection, review it, and save it under its timezone-aware calendar date. Insights revisits full days and offers optional completed-day AI recaps with a gentle next-day suggestion. Signed-in users with remote AI get automatic recaps by default (turn them off in Insights): they run at local midnight while the app is open, or catch up on the last 7 completed days the next time it opens. Failed recaps retry with backoff. Today logging, light/dark appearance and Sage are free; past-date logging and additional palettes require verified Pro. Future-date logging is blocked for everyone. Legacy goal, habit and roadmap screens remain inactive.
 
@@ -6,7 +6,7 @@ See [the journal MVP architecture and deployment notes](docs/journal-mvp.md). Jo
 
 ---
 
-# Daywrite — One Day Closer
+# DayWrite — One Day Closer
 
 An Android-first, local-first adaptive goal companion built with Expo SDK 58, React Native, Expo Router and strict TypeScript. Describe an ambition, review a roadmap, speak or type what happened, and confirm accurate progress without starting a timer.
 
@@ -16,7 +16,7 @@ The adaptive revamp includes reviewed activity capture, nested roadmaps, book po
 
 ## Try the adaptive reading flow
 
-1. Start the app and choose **Tell Daywrite**. In default local mock mode, try “I want to read twelve books next year.” Review and save the annual roadmap.
+1. Start the app and choose **Tell DayWrite**. In default local mock mode, try “I want to read twelve books next year.” Review and save the annual roadmap.
 2. Open **Roadmap**, add a child goal, and enter the book title, total pages and optional starting page. Starting partway through does not create new activity.
 3. Write “I read another eighteen pages of Atomic Habits”, or select your book as context. Review the extracted amount and optional habit links, then confirm.
 4. “I’m on page 84 now” sets a position rather than adding 84 pages. Rereading records activity without advancing position. Explicitly finishing a book is separate from merely reaching its final page.
@@ -24,7 +24,7 @@ The adaptive revamp includes reviewed activity capture, nested roadmaps, book po
 
 Local mock interpretation is a limited development rule set, clearly labeled; it is not a general offline AI model. General roadmap generation and multi-activity interpretation require `EXPO_PUBLIC_AI_MODE=remote`, enabled development Auth, configured Supabase, deployed `interpret-update`, and server-only provider configuration. Unsupported or ambiguous mock input remains editable and offers manual entry.
 
-Android voice uses the OS speech recognition service after agreement and microphone permission. The OS provider may process audio remotely. Daywrite saves no raw audio; the editable transcript enters the same review flow. **Rebuild the native development client for this revamp**, since its microphone permission and Kotlin module changed. Web supports typing/keyboard dictation and clearly reports in-app voice as unavailable.
+Android voice uses the OS speech recognition service after agreement and microphone permission. The OS provider may process audio remotely. DayWrite saves no raw audio; the editable transcript enters the same review flow. **Rebuild the native development client for this revamp**, since its microphone permission and Kotlin module changed. Web supports typing/keyboard dictation and clearly reports in-app voice as unavailable.
 
 Data upgrades from v1 to v2 without resetting journeys, progress, notes, owners or the legacy outbox. New backups are v2; v1 backups remain importable. Older app versions cannot open the newer native database safely. Keep an exported backup before upgrading across PCs. Git transfers source, not your device database.
 
@@ -57,7 +57,7 @@ To test real Google sign-in, cloud sync or purchases in development, set `EXPO_P
 
 ### Test on a physical Android device
 
-Install a Daywrite **development build** once; Expo Go cannot load this app's SQLCipher configuration or its custom native widgets. Choose either:
+Install a DayWrite **development build** once; Expo Go cannot load this app's SQLCipher configuration or its custom native widgets. Choose either:
 
 - **Local build, no Expo account required:** install Android Studio/SDK and the compatible Java toolchain, enable USB debugging on your phone, connect and authorize it, then run `npm run dev:android`. This builds and installs the app on the selected device and starts Metro.
 - **Cloud build:** configure the owner's EAS project with `npx eas-cli@27.11.0 login` and `npx eas-cli@27.11.0 init`, then run `npm run dev:build:android`. This requires an Expo account. Download and install the generated development APK; this workspace has not produced that native APK yet.
@@ -167,7 +167,7 @@ No signing secrets belong in the repository. No build has been uploaded to Googl
 8. Custom IANA schedule dates are preserved; Today combines date labels in the selected personal timezone. Traveling users with journeys in multiple timezones should review each journey's local schedule; instant-converted multi-zone agendas require additional device QA.
 9. Source checks and JS bundling do not prove native compilation, signed AAB success, Play approval or production readiness. Follow [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md).
 
-Support: [hello@formabit.in](mailto:hello@formabit.in). Fonts retain OFL notices under `assets/licenses/`; the Daywrite book/leaf brand artwork is original.
+Support: [hello@formabit.in](mailto:hello@formabit.in). Fonts retain OFL notices under `assets/licenses/`; the DayWrite book/leaf brand artwork is original.
 
 Dependency selection references: [Expo SDK compatibility](https://docs.expo.dev/versions/latest/), [Expo SDK 58](https://expo.dev/sdk/58). The installed compatibility map in `node_modules/expo/bundledNativeModules.json` was used when Expo's online compatibility lookup failed on the host certificate chain.
 

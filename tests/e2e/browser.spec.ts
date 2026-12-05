@@ -382,7 +382,7 @@ test("floating tabs stay centered and rapid switching does not hide scenes", asy
   await expect(
     page.getByRole("button", { name: "Appearance", exact: true }),
   ).toBeVisible();
-  for (const name of ["Appearance", "Privacy", "Account", "About Daywrite"]) {
+  for (const name of ["Appearance", "Privacy", "Account", "About DayWrite"]) {
     await page.getByRole("button", { name, exact: true }).click();
     await expect(
       page.getByRole("heading", { name: `Settings / ${name}`, exact: true }),
@@ -418,5 +418,5 @@ test("journal sheet dismisses from the backdrop and handle, and free Insights op
   await page.getByRole("tab",{name:"Insights",exact:true}).click();
   await expect(page.getByRole("tab",{name:"Weekly",exact:true})).toHaveAttribute("aria-selected","true");
   await page.getByRole("tab",{name:"Daily · Pro"}).click();
-  await expect(page.getByRole("button",{name:"Explore Daywrite Pro",exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Explore DayWrite Pro",exact:true})).toBeVisible();
 });

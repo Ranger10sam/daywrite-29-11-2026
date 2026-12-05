@@ -201,7 +201,7 @@ Reference APIs: [Expo local modules](https://docs.expo.dev/modules/get-started/)
 
 ## Adaptive companion voice and widgets
 
-The revamp adds Android `SpeechRecognizer` through the existing local Expo module. It needs `RECORD_AUDIO` permission, a speech-recognition service and an updated native development build. The OS provider may send audio to its own servers. Daywrite does not create raw recording files. Captured text is editable before the normal proposal/review/confirmation flow. Permission failure, interruption, unavailable service, timeout and cancellation keep the existing text draft usable. Web uses text/keyboard dictation and an explicit in-app-voice unavailable message.
+The revamp adds Android `SpeechRecognizer` through the existing local Expo module. It needs `RECORD_AUDIO` permission, a speech-recognition service and an updated native development build. The OS provider may send audio to its own servers. DayWrite does not create raw recording files. Captured text is editable before the normal proposal/review/confirmation flow. Permission failure, interruption, unavailable service, timeout and cancellation keep the existing text draft usable. Web uses text/keyboard dictation and an explicit in-app-voice unavailable message.
 
 The app requests partial results and retains the latest non-empty transcript if
 the recognizer returns no match or a speech timeout. Partial transcripts may be

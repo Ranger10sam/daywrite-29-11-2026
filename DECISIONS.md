@@ -16,7 +16,7 @@
 - An activity owns time once; named contributions attach outcome-specific values. A book's starting position is baseline, not newly performed work. Explicit completed-book aggregation can traverse checkpoints and respects the annual window.
 - AI proposes; deterministic validation and transactional confirmation apply. Timers are optional. Future intentions, ambiguous quantities and mismatched units cannot silently become progress.
 - Plan within a shared daily budget, reserve existing commitments, retain historical habit schedules and offer changes instead of catch-up debt. Check-in availability only influences guidance when enabled.
-- Check-ins remain local/backups, with separate opt-in for AI context. Raw audio is not persisted by Daywrite. OS speech recognition may process audio remotely, which is disclosed before permission.
+- Check-ins remain local/backups, with separate opt-in for AI context. Raw audio is not persisted by DayWrite. OS speech recognition may process audio remotely, which is disclosed before permission.
 - Use manual whole-workspace CAS for new roadmap sync, not an unsafe last-write-wins merge into the legacy sync protocol. Conflict review offers explicit device/cloud replacement with backup guidance. Lost-response retries are idempotent.
 - Web speech capture reports unavailable and keeps typing/keyboard dictation usable. Android voice needs a rebuilt native client and device QA; source checks are not that evidence.
 

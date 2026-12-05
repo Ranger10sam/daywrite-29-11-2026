@@ -77,7 +77,7 @@ export async function decryptBackup(
     throw new Error("This backup exceeds the import limit.");
   const parsed = envelopeSchema.safeParse(JSON.parse(serialized));
   if (!parsed.success)
-    throw new Error("This is not a supported encrypted Daywrite backup.");
+    throw new Error("This is not a supported encrypted DayWrite backup.");
   const envelope = parsed.data;
   const key = await pbkdf2Async(
     sha256,

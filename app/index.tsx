@@ -63,7 +63,7 @@ export default function Index() {
       if (live) {
         setFailure(true);
         toast(
-          "Could not check your Daywrite account. Reconnect and try again.",
+          "Could not check your DayWrite account. Reconnect and try again.",
           "error",
         );
       }
@@ -96,5 +96,5 @@ export default function Index() {
         />
       </JournalScreen>
     );
-  return <ActivityIndicator accessibilityLabel="Opening Daywrite" />;
+  return <ActivityIndicator accessibilityLabel="Opening DayWrite" />;
 }

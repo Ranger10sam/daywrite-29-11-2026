@@ -41,7 +41,7 @@ export async function invokeAuthenticated<T>(
           JOURNAL_WEEK_LIMIT: "Your moment reflection allowance for this week has been used. Check Settings → AI Usage for your next reset. You can still save privately.",
           JOURNAL_DAY_LIMIT: "Your moment reflection allowance for today has been used. Check Settings → AI Usage for your next reset. You can still save privately.",
           JOURNAL_RECAP_LIMIT: "Your recap allowance has been used. Check Settings → AI Usage for your next reset. Your saved recaps are still available.",
-          JOURNAL_PRO_REQUIRED: "This reflection requires Daywrite Pro. Your moments and habit history remain available.",
+          JOURNAL_PRO_REQUIRED: "This reflection requires DayWrite Pro. Your moments and habit history remain available.",
           JOURNAL_CAPACITY: "AI is at capacity today. Your draft is safe and you can save privately.",
           JOURNAL_OFF_TOPIC:
             "This space is for your own life reflections. Write about what happened or how you feel; your draft is safe.",

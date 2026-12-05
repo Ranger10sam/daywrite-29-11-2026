@@ -170,7 +170,7 @@ export function JournalInsights() {
               With Pro, wake up to a reflection on yesterday’s moments and one
               thought to carry forward.
             </JListText>
-            <JAction label="Explore Daywrite Pro" onPress={showPricing} />
+            <JAction label="Explore DayWrite Pro" onPress={showPricing} />
           </View>
         ) : (
           <View style={{ gap: 12 }}>

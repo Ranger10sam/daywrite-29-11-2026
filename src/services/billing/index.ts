@@ -296,7 +296,7 @@ export const billingService = {
         );
       if (purchase.accountId !== accountId)
         throw new Error(
-          "The purchase account could not be matched. Restore it in the original Daywrite account.",
+          "The purchase account could not be matched. Restore it in the original DayWrite account.",
         );
       if (!(await stillCurrent(ownerId, generation))) return free(ownerId);
       await verifyToken(purchase.token, ownerId, generation);
@@ -319,7 +319,7 @@ export const billingService = {
         )
       )
         throw new Error(
-          "A purchase belongs to another Daywrite account. Sign in to the purchasing account to restore it.",
+          "A purchase belongs to another DayWrite account. Sign in to the purchasing account to restore it.",
         );
       return (await stillCurrent(ownerId, generation))
         ? billingService.refreshEntitlement()

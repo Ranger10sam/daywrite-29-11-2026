@@ -1,6 +1,6 @@
 # Architecture
 
-Daywrite is an Android-first Expo Router application with a browser preview. The current checkout was created from an empty GitHub repository. Android identity: `com.ranger10sam.daywritemobile`.
+DayWrite is an Android-first Expo Router application with a browser preview. The current checkout was created from an empty GitHub repository. Android identity: `com.ranger10sam.daywritemobile`.
 
 ## Application boundary
 

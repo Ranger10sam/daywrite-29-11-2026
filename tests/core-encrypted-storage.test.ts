@@ -5,6 +5,7 @@ const native = vi.hoisted(() => ({
   key: null as string | null,
   cipher: "4.10.0" as string | undefined,
   calls: [] as string[],
+  secureNames: [] as string[],
   closed: 0,
   holdSnapshot: undefined as Promise<void> | undefined,
   snapshotStarted: undefined as (() => void) | undefined,
@@ -12,11 +13,13 @@ const native = vi.hoisted(() => ({
   failRollbackOnce: false,
 }));
 vi.mock("expo-secure-store", () => ({
-  getItemAsync: async () => {
+  getItemAsync: async (name: string) => {
+    native.secureNames.push(name);
     native.calls.push("secure:get");
     return native.key;
   },
-  setItemAsync: async (_name: string, value: string) => {
+  setItemAsync: async (name: string, value: string) => {
+    native.secureNames.push(name);
     native.calls.push("secure:set");
     native.key = value;
   },
@@ -76,6 +79,7 @@ beforeEach(() => {
   native.key = null;
   native.cipher = "4.10.0";
   native.calls = [];
+  native.secureNames = [];
   native.closed = 0;
   native.holdSnapshot = undefined;
   native.snapshotStarted = undefined;
@@ -209,6 +213,15 @@ describe("native encrypted connection adapter (mocked bridge, not SQLCipher veri
       "PRAGMA user_version",
       "migrate",
     ]);
+  });
+  it("opens existing encrypted data with its original secure key and database name", async () => {
+    native.key = "a".repeat(64);
+    const { getEncryptedDatabase } =
+      await import("../src/services/storage/encryptedDatabase");
+    await getEncryptedDatabase();
+    expect(native.secureNames).toEqual(["daywrite.database-key.v1"]);
+    expect(native.calls).toContain("open:daywrite.encrypted.db");
+    expect(native.calls).not.toContain("secure:set");
   });
   it("refuses a build without SQLCipher before schema access", async () => {
     native.cipher = undefined;

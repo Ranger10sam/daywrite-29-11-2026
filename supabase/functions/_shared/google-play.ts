@@ -29,7 +29,7 @@ const PlaySchema=z.object({subscriptionState:z.string(),acknowledgementState:z.s
 export function playEntitlement(raw:unknown,products:string[],plans:string[],now=Date.now()){
   const data=PlaySchema.parse(raw);
   const items=data.lineItems.filter(x=>products.includes(x.productId)&&!!x.offerDetails&&plans.includes(x.offerDetails.basePlanId)).sort((a,b)=>Date.parse(b.expiryTime??'1970-01-01T00:00:00Z')-Date.parse(a.expiryTime??'1970-01-01T00:00:00Z'));
-  if(!items.length)throw new HttpError(400,'This purchase is not a configured Daywrite subscription.');
+  if(!items.length)throw new HttpError(400,'This purchase is not a configured DayWrite subscription.');
   const item=items[0]!;
   const active=['SUBSCRIPTION_STATE_ACTIVE','SUBSCRIPTION_STATE_IN_GRACE_PERIOD','SUBSCRIPTION_STATE_CANCELED'].includes(data.subscriptionState)&&Date.parse(item.expiryTime!)>now;
   return {state:data.subscriptionState,active,expiresAt:item.expiryTime??null,product:item.productId,basePlan:item.offerDetails!.basePlanId,environment:data.testPurchase!=null?'SANDBOX':'PRODUCTION',accountId:data.externalAccountIdentifiers?.obfuscatedExternalAccountId,acknowledge:active&&data.acknowledgementState==='ACKNOWLEDGEMENT_STATE_PENDING',linkedToken:data.linkedPurchaseToken};

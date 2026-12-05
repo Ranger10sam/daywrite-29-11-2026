@@ -1,4 +1,4 @@
-# Daywrite implementation tracker
+# DayWrite implementation tracker
 
 Status vocabulary: Not started, In progress, Blocked, Completed, Verified. Verified requires recorded test evidence. External integrations tested with mocks remain unverified against real services.
 

@@ -84,7 +84,7 @@ export function buildJournalWidget(
     }
   const habits = habitDefinitions(owned, records, owner);
   const routine: Record<string, { planned: number; done: number }> = {};
-  // Cache upcoming schedules so the launcher can roll over while Daywrite is closed.
+  // Cache upcoming schedules so the launcher can roll over while DayWrite is closed.
   for (let offset = pro ? -6 : 0; offset < 8; offset++) {
     const day = shiftDay(date, offset);
     let planned = 0,
@@ -183,7 +183,7 @@ export function buildWidgetSnapshot(
         minutes: step.minutes,
         url: "daywrite://",
       };
-    snapshot.companionSummary = `${liveActivities(companion).filter((a) => a.date === today).length} activities recorded today. Open Daywrite to review your next step.`;
+    snapshot.companionSummary = `${liveActivities(companion).filter((a) => a.date === today).length} activities recorded today. Open DayWrite to review your next step.`;
     snapshot.journeys.push(
       ...companion.nodes
         .filter((n) => !n.parentId && !n.paused)
